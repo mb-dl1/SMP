@@ -550,6 +550,39 @@ body.has-client .client-pill{display:inline-flex;}
 .client-pill strong{color:var(--text);font-weight:700;}
 .client-pill-switch{cursor:pointer;color:#a5b4fc;font-weight:600;padding:2px 8px;border-radius:7px;transition:var(--transition-fast);border:1px solid transparent;}
 .client-pill-switch:hover{color:#c7d2fe;background:rgba(99,102,241,0.1);border-color:rgba(99,102,241,0.25);}
+
+/* ── MODULE TABS ── */
+body:not(.has-client) .module-tabs{display:none;}
+.module-tabs{background:var(--topbar);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border-bottom:1px solid var(--border);padding:0 32px;display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;}
+.module-tabs::-webkit-scrollbar{display:none;}
+.mod-tab{display:flex;align-items:center;gap:8px;padding:12px 14px;border:none;background:transparent;color:var(--sub);font-family:'Inter',sans-serif;font-size:12px;font-weight:600;cursor:pointer;border-bottom:2px solid transparent;transition:var(--transition-fast);white-space:nowrap;letter-spacing:.2px;}
+.mod-tab:hover{color:var(--text);}
+.mod-tab.active{color:#a5b4fc;border-bottom-color:#6366f1;}
+.mod-tab svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0;}
+.mod-tab .mod-tab-badge{font-size:8px;font-weight:700;padding:2px 6px;border-radius:5px;letter-spacing:.4px;text-transform:uppercase;background:rgba(245,158,11,0.14);color:#fbbf24;border:1px solid rgba(245,158,11,0.25);margin-left:2px;}
+
+/* Hide filters bar for modules that don't use it */
+body.module-no-filters .filters{display:none;}
+
+/* ── MODULE EMPTY STATES (Ads/Goals scaffolds) ── */
+.mod-empty{padding:48px 32px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:16px;max-width:680px;margin:0 auto;}
+.mod-empty-icon{width:56px;height:56px;border-radius:16px;background:linear-gradient(135deg,#6366f1,#8b5cf6);display:flex;align-items:center;justify-content:center;color:#fff;font-size:24px;box-shadow:0 8px 28px rgba(99,102,241,0.35);}
+.mod-empty-title{font-size:18px;font-weight:800;color:var(--text);letter-spacing:-.3px;}
+.mod-empty-sub{font-size:13px;color:var(--sub);line-height:1.65;max-width:520px;}
+.mod-empty-sub code{background:var(--light);padding:2px 7px;border-radius:5px;font-family:'JetBrains Mono',monospace;font-size:11px;color:#a5b4fc;}
+.mod-empty-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;width:100%;margin-top:8px;}
+.mod-empty-kpi{background:var(--card);border:1px dashed var(--card-b);border-radius:var(--radius-md);padding:14px;text-align:left;opacity:.7;}
+.mod-empty-kpi-label{font-size:9px;font-weight:700;color:var(--sub);text-transform:uppercase;letter-spacing:.6px;margin-bottom:6px;}
+.mod-empty-kpi-val{font-family:'JetBrains Mono',monospace;font-size:18px;font-weight:700;color:var(--sub);}
+
+/* Reports module */
+.rep-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;}
+.rep-card{background:var(--card);backdrop-filter:blur(16px);border:1px solid var(--card-b);border-radius:var(--radius-lg);padding:20px;display:flex;flex-direction:column;gap:10px;}
+.rep-card-title{font-size:13px;font-weight:700;color:var(--text);}
+.rep-card-sub{font-size:11px;color:var(--sub);line-height:1.6;}
+.rep-card-btn{margin-top:auto;padding:10px 14px;background:linear-gradient(135deg,#6366f1,#8b5cf6);color:#fff;border:none;border-radius:9px;font-size:12px;font-weight:700;cursor:pointer;font-family:'Inter',sans-serif;transition:var(--transition-fast);box-shadow:0 3px 12px rgba(99,102,241,0.3);}
+.rep-card-btn:hover{transform:translateY(-2px);box-shadow:0 6px 18px rgba(99,102,241,0.4);}
+.rep-card-btn:disabled{opacity:.45;cursor:not-allowed;transform:none;box-shadow:none;background:var(--light);color:var(--sub);}
 </style>
 </head>
 <body>
@@ -631,6 +664,9 @@ body.has-client .client-pill{display:inline-flex;}
       </div>
     </div>
   </div>
+
+  <!-- MODULE TABS (visible only after a client is selected) -->
+  <div class="module-tabs" id="moduleTabs"></div>
 
   <!-- FILTERS -->
   <div class="filters">
@@ -961,6 +997,38 @@ function getFilters(){var ds=document.getElementById('dateStart').value||'';var 
 function _token(){return localStorage.getItem('dash_token')||'';}
 var ACTIVE_CLIENT=null;
 var CLIENTS=[];
+var ACTIVE_MODULE='content';
+
+var MODULES=[
+  {id:'content', label:'Content',  icon:'<svg viewBox="0 0 24 24"><path d="M3 3h18v4H3z"/><path d="M3 11h12v10H3z"/><path d="M17 11h4v10h-4z"/></svg>'},
+  {id:'audience',label:'Audience', icon:'<svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>'},
+  {id:'ads',     label:'Meta Ads', icon:'<svg viewBox="0 0 24 24"><path d="M3 11l18-7-7 18-2-9-9-2z"/></svg>', badge:'Soon'},
+  {id:'goals',   label:'Goals',    icon:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>', badge:'Soon'},
+  {id:'reports', label:'Reports',  icon:'<svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M16 13H8"/><path d="M16 17H8"/><path d="M10 9H8"/></svg>'}
+];
+var STATIC_MODULES={ads:1,goals:1,reports:1}; // don't need server data
+
+function renderModuleTabs(){
+  var bar=document.getElementById('moduleTabs');
+  if(!bar)return;
+  bar.innerHTML=MODULES.map(function(m){
+    var badge=m.badge?'<span class="mod-tab-badge">'+m.badge+'</span>':'';
+    return '<button class="mod-tab'+(m.id===ACTIVE_MODULE?' active':'')+'" data-module="'+m.id+'">'+m.icon+'<span>'+m.label+'</span>'+badge+'</button>';
+  }).join('');
+  bar.querySelectorAll('.mod-tab').forEach(function(b){
+    b.addEventListener('click',function(){selectModule(b.getAttribute('data-module'));});
+  });
+}
+function selectModule(id){
+  if(!MODULES.some(function(m){return m.id===id;}))id='content';
+  ACTIVE_MODULE=id;
+  if(ACTIVE_CLIENT){try{localStorage.setItem('dash_module_'+ACTIVE_CLIENT,id);}catch(e){}}
+  renderModuleTabs();
+  document.body.classList.toggle('module-no-filters', !!STATIC_MODULES[id]);
+  if(STATIC_MODULES[id]){renderActiveModule(null);}
+  else if(CURRENT_DATA){renderActiveModule(CURRENT_DATA);}
+  else{loadData();}
+}
 
 function initClients(){
   google.script.run
@@ -1008,8 +1076,15 @@ function selectClient(id){
   try{localStorage.setItem('dash_client',id);}catch(e){}
   document.body.classList.add('has-client');
   document.getElementById('clientPillName').textContent=client.name;
+  var savedModule=null;
+  try{savedModule=localStorage.getItem('dash_module_'+id);}catch(e){}
+  ACTIVE_MODULE=(savedModule && MODULES.some(function(m){return m.id===savedModule;}))?savedModule:'content';
+  renderModuleTabs();
+  document.body.classList.toggle('module-no-filters', !!STATIC_MODULES[ACTIVE_MODULE]);
+  CURRENT_DATA=null;
   window._firstLoad=true;
-  loadData();
+  if(STATIC_MODULES[ACTIVE_MODULE]){renderActiveModule(null);}
+  else{loadData();}
 }
 function clearClient(){
   ACTIVE_CLIENT=null;
@@ -1036,7 +1111,7 @@ function loadData(){
   google.script.run.withSuccessHandler(renderDashboard).withFailureHandler(function(err){document.getElementById('mainContent').innerHTML='<div class="empty">Eroare: '+(err&&err.message?err.message:err)+'</div>';}).getDashboardData(getFilters(),_token(),ACTIVE_CLIENT);
 }
 
-/* ── RENDER DASHBOARD ── */
+/* ── RENDER DASHBOARD (dispatch) ── */
 function renderDashboard(data){
   CURRENT_DATA=data;
   if(data.dbLastUpdate){DB_LAST_DATE=parseDMY(data.dbLastUpdate);}else{DB_LAST_DATE=new Date();}
@@ -1054,30 +1129,108 @@ function renderDashboard(data){
   cc.innerHTML=data.countries.map(function(c){return'<option '+(c===selC?'selected':'')+'>'+c+'</option>';}).join('');
   var now=new Date();
   document.getElementById('lastUpdate').innerHTML='Actualizat: '+now.toLocaleTimeString('ro-RO')+(data.dbLastUpdate?' &nbsp;·&nbsp; DB: '+data.dbLastUpdate+' <span style="display:inline-block;width:7px;height:7px;background:#10b981;border-radius:50%;margin-left:3px;vertical-align:middle;animation:pulse 2s infinite"></span>':'');
+  renderActiveModule(data);
+  if(window._onRefreshDone){window._onRefreshDone();window._onRefreshDone=null;}
+}
+
+function renderActiveModule(data){
+  switch(ACTIVE_MODULE){
+    case 'audience': renderAudienceModule(data); break;
+    case 'ads':      renderAdsModule(); break;
+    case 'goals':    renderGoalsModule(); break;
+    case 'reports':  renderReportsModule(); break;
+    case 'content':
+    default:         renderContentModule(data);
+  }
+}
+
+function _kpiBlock(data){
   var kpiKeys=['reach','views','reactions','linkClicks','comments','shares','engagementRate'];
   var kpiLabels=['Reach','Vizualizări','Reacții','Link Clicks','Comentarii','Share-uri','Engage Rate'];
-  var kpiHtml=kpiKeys.map(function(key,i){var curr=data.kpis[key]||0;var prev=data.prevKpis?(data.prevKpis[key]||0):0;var diff=prev>0?Math.round((curr-prev)/prev*100):null;var badge='';if(diff!==null){var cls=diff>=0?'pos':'neg';var arrow=diff>=0?'▲':'▼';badge='<div class="kpi-badge '+cls+'">'+arrow+' '+Math.abs(diff)+'% vs luna prec.</div>';}var valStr=(key==='engagementRate')?curr.toFixed(2)+'%':fmt(curr);return'<div class="kpi-card"><div class="kpi-accent"></div><div class="kpi-body"><div class="kpi-label">'+kpiLabels[i]+'</div><div class="kpi-val">'+valStr+'</div>'+badge+'</div></div>';}).join('');
+  return '<div class="kpi-grid">'+kpiKeys.map(function(key,i){
+    var curr=data.kpis[key]||0;var prev=data.prevKpis?(data.prevKpis[key]||0):0;
+    var diff=prev>0?Math.round((curr-prev)/prev*100):null;
+    var badge='';if(diff!==null){var cls=diff>=0?'pos':'neg';var arrow=diff>=0?'▲':'▼';badge='<div class="kpi-badge '+cls+'">'+arrow+' '+Math.abs(diff)+'% vs luna prec.</div>';}
+    var valStr=(key==='engagementRate')?curr.toFixed(2)+'%':fmt(curr);
+    return '<div class="kpi-card"><div class="kpi-accent"></div><div class="kpi-body"><div class="kpi-label">'+kpiLabels[i]+'</div><div class="kpi-val">'+valStr+'</div>'+badge+'</div></div>';
+  }).join('')+'</div>';
+}
+
+function renderContentModule(data){
   var countryData=data.byCountry.filter(function(r){return r.country&&r.country.toLowerCase()!=='unknown';});
   var maxReach=countryData.length?countryData[0].reach:1;
   var countryRows=countryData.map(function(r,i){return'<tr><td><div class="country-cell"><div class="dot" style="background:'+COLORS[i%COLORS.length]+'"></div>'+r.country+'</div></td><td><div class="bar-wrap">'+fmt(r.reach)+'<div class="bar-bg"><div class="bar-fill" style="width:'+Math.round(r.reach/maxReach*100)+'%"></div></div></div></td><td>'+fmt(r.views)+'</td><td>'+fmt(r.reactions)+'</td><td>'+fmt(r.comments)+'</td><td>'+fmt(r.shares)+'</td><td>'+fmt(r.linkClicks)+'</td></tr>';}).join('');
   var top10Html=data.top10.map(function(p,i){return'<div class="post-row"><div class="p-rank">'+(i+1)+'</div><div class="p-main"><div class="p-page">'+p.pagina+'</div><div class="p-desc">'+p.descriere+'</div></div><div class="p-country">'+p.country+'</div><div class="p-num big">'+fmt(p.reach)+'</div><div class="p-num">'+fmt(p.views)+'</div><div class="p-num">'+(p.linkClicks?fmt(p.linkClicks):'—')+'</div><div class="p-num">'+p.engagementRate.toFixed(2)+'%</div><div class="p-link">'+(p.link?'<a href="'+p.link+'" target="_blank">↗</a>':'—')+'</div></div>';}).join('');
-
   document.getElementById('mainContent').innerHTML=
-    '<div class="kpi-grid">'+kpiHtml+'</div>'+
+    _kpiBlock(data)+
     '<div class="two-col">'+
       '<div><div class="section-title">🌍 Performanță pe Țară</div><div class="table-wrap">'+(data.byCountry.length?'<table><thead><tr><th>Țară</th><th>Reach</th><th>Vizualizări</th><th>Reacții</th><th>Comentarii</th><th>Shares</th><th>Clicks</th></tr></thead><tbody>'+countryRows+'</tbody></table>':'<div class="empty">Nu există date</div>')+'</div></div>'+
-      '<div class="col-stack">'+
-        '<div><div class="section-title">📈 Evoluție Reach în Timp</div><div class="glass-card" id="lineChartWrap"><div class="chart-legend"><div class="legend-item"><div class="legend-dot" style="background:#6366f1"></div>Reach</div><div class="legend-item"><div class="legend-dash" style="background:#8b5cf6"></div>Vizualizări</div></div><div id="lineChartContainer"></div></div></div>'+
-        '<div><div class="section-title">👥 Daily Growth — Urmăritori</div><div id="followersCard"></div></div>'+
-      '</div>'+
+      '<div><div class="section-title">📈 Evoluție Reach în Timp</div><div class="glass-card" id="lineChartWrap"><div class="chart-legend"><div class="legend-item"><div class="legend-dot" style="background:#6366f1"></div>Reach</div><div class="legend-item"><div class="legend-dash" style="background:#8b5cf6"></div>Vizualizări</div></div><div id="lineChartContainer"></div></div></div>'+
     '</div>'+
     '<div><div class="section-title">🏆 Top 5 Țări după Reach</div><div class="glass-card" id="barChartWrap"></div></div>'+
     '<div><div class="section-title">📋 Top 10 Postări după Reach</div><div class="glass-card" style="padding:0;overflow:hidden"><div class="post-hdr"><div>#</div><div>Pagina / Descriere</div><div>Țară</div><div style="text-align:right">Reach</div><div style="text-align:right">Views</div><div style="text-align:right">Clicks</div><div style="text-align:right">ER %</div><div>🔗</div></div>'+(data.top10.length?top10Html:'<div class="empty">Nu există date</div>')+'</div></div>';
-
   renderLineChart(data.chartData);
   renderBarChart(countryData.slice(0,5));
+}
+
+function renderAudienceModule(data){
+  document.getElementById('mainContent').innerHTML=
+    '<div><div class="section-title">👥 Daily Growth — Urmăritori</div><div id="followersCard"></div></div>';
   renderFollowers(data.followersData);
-  if(window._onRefreshDone){window._onRefreshDone();window._onRefreshDone=null;}
+}
+
+function renderAdsModule(){
+  document.getElementById('mainContent').innerHTML=
+    '<div class="mod-empty">'+
+      '<div class="mod-empty-icon">📢</div>'+
+      '<div class="mod-empty-title">Meta Ads — în pregătire</div>'+
+      '<div class="mod-empty-sub">Acest modul va analiza campaniile plătite din Meta Ads. Pentru a-l activa, exportă raportul din Ads Manager și lipește datele într-un tab nou cu numele <code>'+(ACTIVE_CLIENT||'<slug>')+'-fb-ads</code> în spreadsheet-ul <code>smp-db</code>. Backend-ul îl va detecta automat la următorul refresh.</div>'+
+      '<div class="mod-empty-grid">'+
+        ['Spend','Impresii','Reach plătit','CPM','CPC','CTR','ROAS','Conversii'].map(function(l){
+          return '<div class="mod-empty-kpi"><div class="mod-empty-kpi-label">'+l+'</div><div class="mod-empty-kpi-val">—</div></div>';
+        }).join('')+
+      '</div>'+
+    '</div>';
+}
+
+function renderGoalsModule(){
+  document.getElementById('mainContent').innerHTML=
+    '<div class="mod-empty">'+
+      '<div class="mod-empty-icon">🎯</div>'+
+      '<div class="mod-empty-title">Goals & Pacing — în pregătire</div>'+
+      '<div class="mod-empty-sub">Setează ținte lunare per client (reach, follower delta, engagement rate, ROAS) și urmărește pacing-ul în timp real. Pentru a activa modulul, creează un tab <code>'+(ACTIVE_CLIENT||'<slug>')+'-goals</code> cu coloanele: <code>Metric</code>, <code>Period</code> (YYYY-MM), <code>Target</code>.</div>'+
+      '<div class="mod-empty-grid">'+
+        ['Reach lunar','Followers noi','Engage rate','ROAS Ads'].map(function(l){
+          return '<div class="mod-empty-kpi"><div class="mod-empty-kpi-label">'+l+' / Țintă</div><div class="mod-empty-kpi-val">— / —</div></div>';
+        }).join('')+
+      '</div>'+
+    '</div>';
+}
+
+function renderReportsModule(){
+  var hasData=!!CURRENT_DATA;
+  document.getElementById('mainContent').innerHTML=
+    '<div style="padding:24px 0;display:flex;flex-direction:column;gap:18px;">'+
+      '<div class="rep-grid">'+
+        '<div class="rep-card">'+
+          '<div class="rep-card-title">📊 Export CSV — Top 10 postări</div>'+
+          '<div class="rep-card-sub">Descarcă topul postărilor pentru perioada și clientul selectat. Necesită ca modulul Content să fi fost încărcat cel puțin o dată.</div>'+
+          '<button class="rep-card-btn" id="repBtnCsvTop10"'+(hasData?'':' disabled')+'>Descarcă CSV</button>'+
+        '</div>'+
+        '<div class="rep-card">'+
+          '<div class="rep-card-title">📅 Snapshot săptămânal</div>'+
+          '<div class="rep-card-sub">Generează un raport HTML/PDF cu KPIs, top postări și creșterea audienței pentru ultima săptămână. <strong>În pregătire.</strong></div>'+
+          '<button class="rep-card-btn" disabled>Coming soon</button>'+
+        '</div>'+
+        '<div class="rep-card">'+
+          '<div class="rep-card-title">🗓️ Snapshot lunar</div>'+
+          '<div class="rep-card-sub">Versiune extinsă a snapshot-ului săptămânal: comparații cu luna precedentă, evoluția pe țări, top creative. <strong>În pregătire.</strong></div>'+
+          '<button class="rep-card-btn" disabled>Coming soon</button>'+
+        '</div>'+
+      '</div>'+
+    '</div>';
+  var csvBtn=document.getElementById('repBtnCsvTop10');
+  if(csvBtn) csvBtn.addEventListener('click',downloadCSV);
 }
 
 function downloadCSV(){
