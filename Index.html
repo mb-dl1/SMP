@@ -673,6 +673,65 @@ body.module-no-filters .filters{display:none;}
 /* KPI badge tooltip showing prior period dates */
 .kpi-badge[title]{cursor:help;}
 
+/* ── TOPICS & HASHTAGS ── */
+.topics-grid{display:grid;grid-template-columns:1.4fr 1fr;gap:14px;}
+@media(max-width:900px){.topics-grid{grid-template-columns:1fr;}}
+.tags-list{display:flex;flex-direction:column;gap:6px;}
+.tag-row{display:grid;grid-template-columns:1fr 1fr 60px 60px;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--border);}
+.tag-row:last-child{border-bottom:none;}
+.tag-name{font-family:'JetBrains Mono',monospace;font-size:12px;color:#a5b4fc;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.tag-bar-track{height:18px;background:var(--light);border-radius:6px;overflow:hidden;}
+.tag-bar-fill{height:100%;border-radius:6px;background:linear-gradient(90deg,#06b6d4,#6366f1);display:flex;align-items:center;justify-content:flex-end;padding-right:8px;color:#fff;font-size:9px;font-weight:700;font-family:'JetBrains Mono',monospace;white-space:nowrap;transition:width 0.7s cubic-bezier(0.4,0,0.2,1);}
+.tag-count,.tag-er{font-family:'JetBrains Mono',monospace;font-size:11px;text-align:right;}
+.tag-count{color:var(--sub);}
+.tag-er{color:#34d399;font-weight:700;}
+.tag-empty{padding:24px;text-align:center;color:var(--sub);font-size:12px;line-height:1.7;}
+.tag-empty strong{color:var(--text);}
+.tag-meta-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:10px;}
+.tag-meta{background:var(--light);border:1px solid var(--border);border-radius:10px;padding:10px 12px;}
+.tag-meta-label{font-size:9px;font-weight:700;color:var(--sub);text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px;}
+.tag-meta-val{font-family:'JetBrains Mono',monospace;font-size:18px;font-weight:700;color:var(--text);}
+
+/* External listening (scaffold) */
+.lst-card{background:var(--card);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid var(--card-b);border-radius:var(--radius-lg);padding:18px;display:flex;flex-direction:column;gap:10px;}
+.lst-hdr{display:flex;align-items:center;gap:9px;}
+.lst-icon{width:30px;height:30px;border-radius:8px;background:rgba(245,158,11,0.14);border:1px solid rgba(245,158,11,0.28);display:flex;align-items:center;justify-content:center;color:#fbbf24;flex-shrink:0;font-size:14px;}
+.lst-title{font-size:12px;font-weight:700;color:var(--text);}
+.lst-pill{font-size:8px;font-weight:700;padding:2px 7px;border-radius:5px;letter-spacing:.4px;text-transform:uppercase;background:rgba(245,158,11,0.14);color:#fbbf24;border:1px solid rgba(245,158,11,0.25);margin-left:auto;}
+.lst-body{font-size:12px;color:var(--sub);line-height:1.65;}
+.lst-body code{background:var(--light);padding:1px 6px;border-radius:5px;font-family:'JetBrains Mono',monospace;font-size:10px;color:#a5b4fc;}
+.lst-features{display:flex;flex-direction:column;gap:7px;margin-top:6px;}
+.lst-feat{display:flex;align-items:center;gap:9px;font-size:11px;color:var(--sub);}
+.lst-feat::before{content:'';width:5px;height:5px;border-radius:50%;background:rgba(245,158,11,0.7);flex-shrink:0;}
+
+/* ── MINI FOLLOWERS CHART ── */
+.mini-fl-wrap{display:grid;grid-template-columns:1fr 220px;gap:18px;align-items:center;}
+@media(max-width:768px){.mini-fl-wrap{grid-template-columns:1fr;gap:12px;}}
+.mini-fl-svg{width:100%;}
+.mini-fl-stats{display:flex;flex-direction:column;gap:8px;padding-left:14px;border-left:1px solid var(--border);}
+@media(max-width:768px){.mini-fl-stats{padding-left:0;border-left:none;border-top:1px solid var(--border);padding-top:10px;}}
+.mini-fl-row{display:flex;justify-content:space-between;align-items:baseline;gap:8px;}
+.mini-fl-label{font-size:9px;font-weight:700;color:var(--sub);text-transform:uppercase;letter-spacing:.5px;}
+.mini-fl-val{font-family:'JetBrains Mono',monospace;font-size:16px;font-weight:700;color:var(--text);}
+.mini-fl-delta{font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:700;}
+.mini-fl-delta.pos{color:#34d399;}.mini-fl-delta.neg{color:#f87171;}
+
+/* ── INTEGRATIONS MODULE ── */
+.int-wrap{display:flex;flex-direction:column;gap:24px;padding:8px 0 28px;}
+.int-hero{text-align:center;padding:24px 16px 8px;display:flex;flex-direction:column;align-items:center;gap:10px;max-width:680px;margin:0 auto;}
+.int-hero-title{font-size:20px;font-weight:800;color:var(--text);letter-spacing:-.4px;}
+.int-hero-sub{font-size:13px;color:var(--sub);line-height:1.65;max-width:560px;}
+.int-cat{display:flex;flex-direction:column;gap:10px;}
+.int-cat-title{font-size:10px;font-weight:700;color:var(--sub);text-transform:uppercase;letter-spacing:.7px;display:flex;align-items:center;gap:9px;}
+.int-cat-title::before{content:'';width:3px;height:12px;background:linear-gradient(180deg,#6366f1,#8b5cf6);border-radius:2px;}
+.int-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px;}
+.int-card{background:var(--card);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid var(--card-b);border-radius:var(--radius-md);padding:14px;display:flex;flex-direction:column;gap:8px;transition:var(--transition-fast);position:relative;}
+.int-card:hover{transform:translateY(-2px);border-color:rgba(99,102,241,0.3);box-shadow:0 10px 24px rgba(99,102,241,0.12);}
+.int-icon{width:34px;height:34px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:800;color:#fff;flex-shrink:0;}
+.int-name{font-size:12px;font-weight:700;color:var(--text);}
+.int-desc{font-size:10px;color:var(--sub);line-height:1.55;}
+.int-status{position:absolute;top:10px;right:10px;font-size:8px;font-weight:700;padding:2px 6px;border-radius:5px;letter-spacing:.4px;text-transform:uppercase;background:rgba(245,158,11,0.14);color:#fbbf24;border:1px solid rgba(245,158,11,0.25);}
+
 /* ── ENGAGEMENT DONUT ── */
 .eng-donut-wrap{display:flex;align-items:center;gap:18px;padding:6px 0;flex-wrap:wrap;}
 .eng-donut-svg{flex-shrink:0;}
@@ -760,6 +819,12 @@ body.module-no-filters .filters{display:none;}
       <span class="nav-label">YouTube</span>
       <span class="sb-badge"></span>
       <span class="sb-tooltip">YouTube <em style="font-size:9px;opacity:.6;margin-left:4px">Soon</em></span>
+    </div>
+    <div class="nav-item disabled">
+      <svg viewBox="0 0 24 24" fill="#8b8bab" width="22" height="22"><path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 0 1-2.063-2.065 2.062 2.062 0 0 1 2.063-2.063 2.062 2.062 0 0 1 2.063 2.063 2.062 2.062 0 0 1-2.063 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/></svg>
+      <span class="nav-label">LinkedIn</span>
+      <span class="sb-badge"></span>
+      <span class="sb-tooltip">LinkedIn <em style="font-size:9px;opacity:.6;margin-left:4px">Soon</em></span>
     </div>
   </div>
 
@@ -1157,13 +1222,14 @@ var CLIENTS=[];
 var ACTIVE_MODULE='content';
 
 var MODULES=[
-  {id:'content', label:'Content',  icon:'<svg viewBox="0 0 24 24"><path d="M3 3h18v4H3z"/><path d="M3 11h12v10H3z"/><path d="M17 11h4v10h-4z"/></svg>'},
-  {id:'audience',label:'Audience', icon:'<svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>'},
-  {id:'ads',     label:'Meta Ads', icon:'<svg viewBox="0 0 24 24"><path d="M3 11l18-7-7 18-2-9-9-2z"/></svg>', badge:'Soon'},
-  {id:'goals',   label:'Goals',    icon:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>', badge:'Soon'},
-  {id:'reports', label:'Reports',  icon:'<svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M16 13H8"/><path d="M16 17H8"/><path d="M10 9H8"/></svg>'}
+  {id:'content', label:'Content',     icon:'<svg viewBox="0 0 24 24"><path d="M3 3h18v4H3z"/><path d="M3 11h12v10H3z"/><path d="M17 11h4v10h-4z"/></svg>'},
+  {id:'audience',label:'Audience',    icon:'<svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>'},
+  {id:'ads',     label:'Meta Ads',    icon:'<svg viewBox="0 0 24 24"><path d="M3 11l18-7-7 18-2-9-9-2z"/></svg>', badge:'Soon'},
+  {id:'goals',   label:'Goals',       icon:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>', badge:'Soon'},
+  {id:'reports', label:'Reports',     icon:'<svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M16 13H8"/><path d="M16 17H8"/><path d="M10 9H8"/></svg>'},
+  {id:'integrations',label:'Integrations',icon:'<svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>', badge:'Soon'}
 ];
-var STATIC_MODULES={ads:1,goals:1,reports:1}; // don't need server data
+var STATIC_MODULES={ads:1,goals:1,reports:1,integrations:1}; // don't need server data
 
 function renderModuleTabs(){
   var bar=document.getElementById('moduleTabs');
@@ -1293,12 +1359,13 @@ function renderDashboard(data){
 
 function renderActiveModule(data){
   switch(ACTIVE_MODULE){
-    case 'audience': renderAudienceModule(data); break;
-    case 'ads':      renderAdsModule(); break;
-    case 'goals':    renderGoalsModule(); break;
-    case 'reports':  renderReportsModule(); break;
+    case 'audience':    renderAudienceModule(data); break;
+    case 'ads':         renderAdsModule(); break;
+    case 'goals':       renderGoalsModule(); break;
+    case 'reports':     renderReportsModule(); break;
+    case 'integrations':renderIntegrationsModule(); break;
     case 'content':
-    default:         renderContentModule(data);
+    default:            renderContentModule(data);
   }
 }
 
@@ -1400,6 +1467,7 @@ function renderContentModule(data){
   document.getElementById('mainContent').innerHTML=
     renderSummaryCard(data)+
     _kpiBlock(data)+
+    '<div><div class="section-title">📈 Trend Urmăritori (perioada selectată)</div><div class="glass-card" id="miniFollowersWrap"></div></div>'+
     '<div class="bw-grid">'+_bwCardHtml(data.bestPost,'best')+_bwCardHtml(data.worstPost,'worst')+'</div>'+
     '<div class="two-col">'+
       '<div><div class="section-title">📈 Evoluție Reach în Timp</div><div class="glass-card" id="lineChartWrap"><div class="chart-legend"><div class="legend-item"><div class="legend-dot" style="background:#6366f1"></div>Reach</div><div class="legend-item"><div class="legend-dash" style="background:#8b5cf6"></div>Vizualizări</div></div><div id="lineChartContainer"></div></div></div>'+
@@ -1410,16 +1478,164 @@ function renderContentModule(data){
       '<div><div class="section-title">📊 Distribuție Reach</div><div class="glass-card" id="reachHistWrap"></div></div>'+
     '</div>'+
     '<div><div class="section-title">📑 Performanță pe Tip Postare</div><div class="glass-card" id="postTypeWrap"></div></div>'+
+    '<div><div class="section-title">🏷️ Topics & Hashtags</div><div class="glass-card" id="topicsWrap"></div></div>'+
     '<div><div class="section-title">⏰ Cel mai bun moment pentru postare</div><div class="glass-card" id="heatmapWrap"></div></div>'+
     '<div><div class="section-title">📋 Top 10 Postări după Reach</div><div class="glass-card" style="padding:0;overflow:hidden"><div class="post-hdr"><div>#</div><div>Pagina / Descriere</div><div>Țară</div><div style="text-align:right">Reach</div><div style="text-align:right">Views</div><div style="text-align:right">Clicks</div><div style="text-align:right">ER %</div><div>🔗</div></div>'+(data.top10.length?top10Html:'<div class="empty">Nu există date</div>')+'</div></div>'+
     '<div><div class="section-title">⚡ Cadență Postări</div><div class="cad-strip" id="cadenceWrap"></div></div>';
+  renderMiniFollowers(data.followersData);
   renderLineChart(data.chartData);
   renderEngagementDonut(data.engagementMix);
   renderDayOfWeek(data.byDow||[]);
   renderPostTypeBars(data.byType);
   renderReachHistogram(data.reachBuckets);
+  renderTopics(data.topics||{});
   renderHeatmap(data.byHour);
   renderCadence(data.cadence||{});
+}
+
+/* ── Mini followers chart (compact version of Audience chart) ── */
+function renderMiniFollowers(fd){
+  var wrap=document.getElementById('miniFollowersWrap');
+  if(!wrap)return;
+  var dv=(fd && fd.all && fd.all.dailyValues)||[];
+  if(!dv.length){
+    wrap.innerHTML='<div class="empty" style="padding:20px;line-height:1.65">Datele de urmăritori nu sunt disponibile.<br><small>Adaugă un tab <code>'+_esc(ACTIVE_CLIENT||'<slug>')+'-fb-fl</code> cu exportul Meta Audience pentru a vedea trendul.</small></div>';
+    return;
+  }
+  var W=720,H=80,PL=4,PR=4,PT=6,PB=6;
+  var gW=W-PL-PR,gH=H-PT-PB,n=dv.length;
+  var maxV=Math.max(1,Math.max.apply(null,dv.map(function(d){return d.value;})));
+  var minV=Math.min(0,Math.min.apply(null,dv.map(function(d){return d.value;})));
+  var span=Math.max(1,maxV-minV);
+  var xStep=n>1?gW/(n-1):0;
+  function rx(i){return PL+(n>1?i*xStep:gW/2);}
+  function ry(v){return PT+gH-((v-minV)/span)*gH;}
+  var pts=dv.map(function(d,i){return{x:rx(i),y:ry(d.value)};});
+  var path='M'+pts[0].x+','+pts[0].y;
+  for(var i=1;i<pts.length;i++){
+    var mx=(pts[i-1].x+pts[i].x)/2;
+    path+=' C'+mx+','+pts[i-1].y+' '+mx+','+pts[i].y+' '+pts[i].x+','+pts[i].y;
+  }
+  var area=path+' L'+pts[n-1].x+','+(PT+gH)+' L'+PL+','+(PT+gH)+' Z';
+  var svg='<svg viewBox="0 0 '+W+' '+H+'" preserveAspectRatio="none" class="mini-fl-svg" style="height:80px"><defs><linearGradient id="mflg" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#10b981" stop-opacity="0.3"/><stop offset="100%" stop-color="#10b981" stop-opacity="0"/></linearGradient></defs><path d="'+area+'" fill="url(#mflg)"/><path d="'+path+'" fill="none" stroke="#10b981" stroke-width="2" stroke-linecap="round"/></svg>';
+
+  var total=fd.all.total||0, avg=fd.all.avgPerDay||0, prevDiff=fd.all.prevDiff||0, prevPct=fd.all.prevPct;
+  var pctStr=(prevPct!==null && prevPct!==undefined && !isNaN(prevPct))?((prevDiff>=0?'+':'')+prevPct+'%'):'—';
+  var pctCls=prevDiff>0?'pos':(prevDiff<0?'neg':'');
+  var stats=
+    '<div class="mini-fl-row"><span class="mini-fl-label">Total</span><span class="mini-fl-val">'+fmt(total)+'</span></div>'+
+    '<div class="mini-fl-row"><span class="mini-fl-label">Pe zi</span><span class="mini-fl-val">+'+fmt(avg)+'</span></div>'+
+    '<div class="mini-fl-row"><span class="mini-fl-label">vs prec.</span><span class="mini-fl-delta '+pctCls+'">'+pctStr+'</span></div>';
+
+  wrap.innerHTML='<div class="mini-fl-wrap">'+svg+'<div class="mini-fl-stats">'+stats+'</div></div>';
+}
+
+/* ── Topics & Hashtags ── */
+function renderTopics(t){
+  var wrap=document.getElementById('topicsWrap');
+  if(!wrap)return;
+  var topHashtags=(t.topHashtags||[]);
+  var totalPosts=t.totalPosts||0;
+  var withHashtag=t.postsWithHashtag||0;
+  var unique=t.uniqueHashtags||0;
+  var withoutPct=totalPosts>0?Math.round((totalPosts-withHashtag)/totalPosts*100):0;
+
+  var leftHtml;
+  if(!topHashtags.length){
+    leftHtml='<div class="tag-empty"><strong>Nu am detectat hashtag-uri în descrierile postărilor.</strong><br><br>Pentru a debloca această secțiune, include <code>#hashtag</code>-uri în textul postărilor — extragerea se face automat la fiecare refresh.</div>';
+  } else {
+    var maxR=topHashtags[0].avgReach||1;
+    leftHtml='<div class="tags-list">'+
+      '<div class="pt-hdr"><div>Hashtag</div><div>Reach mediu</div><div>Postări</div><div>ER mediu</div></div>'+
+      topHashtags.map(function(h){
+        var pct=Math.max(4,Math.round(h.avgReach/maxR*100));
+        return '<div class="tag-row"><div class="tag-name">'+_esc(h.tag)+'</div><div class="tag-bar-track"><div class="tag-bar-fill" style="width:'+pct+'%">'+fmt(h.avgReach)+'</div></div><div class="tag-count">'+h.count+'×</div><div class="tag-er">'+h.avgEr.toFixed(2)+'%</div></div>';
+      }).join('')+
+    '</div>';
+  }
+
+  var rightHtml=
+    '<div class="tag-meta-grid">'+
+      '<div class="tag-meta"><div class="tag-meta-label">Hashtag-uri unice</div><div class="tag-meta-val">'+unique+'</div></div>'+
+      '<div class="tag-meta"><div class="tag-meta-label">% fără hashtag</div><div class="tag-meta-val">'+withoutPct+'%</div></div>'+
+    '</div>'+
+    '<div class="lst-card">'+
+      '<div class="lst-hdr"><div class="lst-icon">👂</div><div class="lst-title">Listening extern</div><span class="lst-pill">Soon</span></div>'+
+      '<div class="lst-body">Această secțiune analizează doar conținutul propriu al paginii. Pentru a urmări <strong>menționări externe</strong>, <strong>sentiment</strong> și <strong>discuții despre brand</strong> în afara paginii, e nevoie de:</div>'+
+      '<div class="lst-features">'+
+        '<div class="lst-feat">Meta Graph API + Page Access Token (pentru comentarii și menționări)</div>'+
+        '<div class="lst-feat">Sentiment AI (Gemini / Claude) aplicat pe comentarii</div>'+
+        '<div class="lst-feat">Mentions provider (Talkwalker, Brandwatch, Mention.com)</div>'+
+      '</div>'+
+    '</div>';
+
+  wrap.innerHTML='<div class="topics-grid"><div>'+leftHtml+'</div><div>'+rightHtml+'</div></div>';
+}
+
+/* ── Integrations module ── */
+function renderIntegrationsModule(){
+  var groups=[
+    { title:'CRM',                  items:[
+      {n:'HubSpot',     i:'H', c:'#ff7a59', d:'Sincronizează contacte și activitate.'},
+      {n:'Salesforce',  i:'S', c:'#00a1e0', d:'Conectează lead-urile la pipeline.'},
+      {n:'Pipedrive',   i:'P', c:'#000',    d:'Activitate socială per deal.'}
+    ]},
+    { title:'Project Management',   items:[
+      {n:'Asana',       i:'A', c:'#f06a6a', d:'Task-uri create din comentarii/menționări.'},
+      {n:'Trello',      i:'T', c:'#0079bf', d:'Card-uri pentru planul editorial.'},
+      {n:'Notion',      i:'N', c:'#000',    d:'Sync notițe și planificări.'},
+      {n:'Jira',        i:'J', c:'#0052cc', d:'Tichete pentru bug-uri și feedback.'}
+    ]},
+    { title:'Communication',        items:[
+      {n:'Slack',          i:'#', c:'#4a154b', d:'Notificări și rapoarte zilnice.'},
+      {n:'Microsoft Teams',i:'T', c:'#5059c9', d:'Alerte și mențiuni în canale.'},
+      {n:'Discord',        i:'D', c:'#5865f2', d:'Notificări pentru community managers.'}
+    ]},
+    { title:'Video & Creative',     items:[
+      {n:'Vidyard',     i:'V', c:'#ed3030', d:'Statistici pentru video pe site.'},
+      {n:'Loom',        i:'L', c:'#625df5', d:'Atașează walkthroughs la rapoarte.'},
+      {n:'Adobe CC',    i:'Ai',c:'#fa0f00', d:'Sincronizează asset-urile creative.'},
+      {n:'Canva',       i:'C', c:'#00c4cc', d:'Design + publicare directă.'}
+    ]},
+    { title:'Influencer & Outreach',items:[
+      {n:'Upfluence',   i:'U', c:'#5b3df3', d:'Identifică creatori potriviți.'},
+      {n:'Aspire',      i:'A', c:'#000',    d:'Campanii cu creatori locali.'}
+    ]},
+    { title:'DAM & Storage',        items:[
+      {n:'Widen',           i:'W', c:'#0d9bdb', d:'Asset library cu metadate.'},
+      {n:'Bynder',          i:'B', c:'#00a4f0', d:'Brand portal centralizat.'},
+      {n:'Google Drive',    i:'D', c:'#0f9d58', d:'Snapshot-uri și exporturi.'}
+    ]},
+    { title:'Marketing & Analytics',items:[
+      {n:'Google My Business',i:'G',c:'#4285f4',d:'Reviews și posts locale.'},
+      {n:'Google Analytics',  i:'A',c:'#e8710a',d:'Atribuie traficul social.'},
+      {n:'Mailchimp',         i:'M',c:'#ffe01b',d:'Segmente bazate pe engagement social.'},
+      {n:'Looker Studio',     i:'L',c:'#4285f4',d:'Rapoarte custom multi-source.'}
+    ]}
+  ];
+  var html='<div class="int-wrap">'+
+    '<div class="int-hero">'+
+      '<div class="mod-empty-icon">🔗</div>'+
+      '<div class="int-hero-title">Integrations</div>'+
+      '<div class="int-hero-sub">Conectează dashboard-ul cu uneltele pe care echipa le folosește deja: CRM, project management, comunicare, asset management. Toate sunt în pregătire — alege ce vrei să prioritizez la următoarea iterație.</div>'+
+    '</div>'+
+    groups.map(function(g){
+      return '<div class="int-cat">'+
+        '<div class="int-cat-title">'+_esc(g.title)+'</div>'+
+        '<div class="int-grid">'+
+          g.items.map(function(it){
+            return '<div class="int-card">'+
+              '<div class="int-status">Soon</div>'+
+              '<div class="int-icon" style="background:'+it.c+'">'+_esc(it.i)+'</div>'+
+              '<div class="int-name">'+_esc(it.n)+'</div>'+
+              '<div class="int-desc">'+_esc(it.d)+'</div>'+
+            '</div>';
+          }).join('')+
+        '</div>'+
+      '</div>';
+    }).join('')+
+  '</div>';
+  document.getElementById('mainContent').innerHTML=html;
 }
 
 /* ── Engagement donut ── */

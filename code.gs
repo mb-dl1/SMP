@@ -331,6 +331,8 @@ function getDashboardData(filters, token, clientId) {
   const byHour = new Array(7 * 24).fill(0).map(() => ({ count: 0, totalReach: 0 }));
   const byDow  = new Array(7).fill(0).map(() => ({ count: 0, totalReach: 0, totalEng: 0 }));
   const reachBuckets = [0, 0, 0, 0, 0];
+  const hashtagAgg = {};                                    // hashtag(lowercase) → { display, count, totalReach, totalEng }
+  let postsWithHashtag = 0;
   let bestPost = null, worstPost = null;
   let curPostCount = 0, prevPostCount = 0;
   const curDates = [];                                       // for cadence stats
@@ -393,6 +395,26 @@ function getDashboardData(filters, token, clientId) {
       }
 
       reachBuckets[reachBucketIdx_(reachVal)]++;
+
+      // hashtag aggregation (from description column, if present)
+      if (COL.descriere != null) {
+        const hashtags = extractHashtags_(r[COL.descriere]);
+        if (hashtags.length) {
+          postsWithHashtag++;
+          const eng = (Number(r[COL.reactions]) || 0) + (Number(r[COL.comments]) || 0) + (Number(r[COL.shares]) || 0);
+          // Use a Set to count each hashtag once per post even if it appears multiple times.
+          const seen = new Set();
+          hashtags.forEach(h => {
+            const key = h.toLowerCase();
+            if (seen.has(key)) return;
+            seen.add(key);
+            if (!hashtagAgg[key]) hashtagAgg[key] = { display: h, count: 0, totalReach: 0, totalEng: 0 };
+            hashtagAgg[key].count++;
+            hashtagAgg[key].totalReach += reachVal;
+            hashtagAgg[key].totalEng   += eng;
+          });
+        }
+      }
 
       // best / worst post tracking
       const postSnapshot = () => buildPostSnapshot_(r, tz, COL);
@@ -469,6 +491,20 @@ function getDashboardData(filters, token, clientId) {
       { label: '10k–25k', count: reachBuckets[3] },
       { label: '25k+',    count: reachBuckets[4] }
     ],
+    topics: {
+      totalPosts:        curPostCount,
+      postsWithHashtag,
+      uniqueHashtags:    Object.keys(hashtagAgg).length,
+      topHashtags:       Object.values(hashtagAgg)
+                           .map(v => ({
+                             tag:      v.display,
+                             count:    v.count,
+                             avgReach: Math.round(v.totalReach / v.count),
+                             avgEr:    v.totalReach > 0 ? (v.totalEng / v.totalReach) * 100 : 0
+                           }))
+                           .sort((a, b) => b.avgReach - a.avgReach)
+                           .slice(0, 12)
+    },
     followersData: getFollowersData_(filters, client),
     countries:  COL.country != null ? uniqueList_(rows.map(r => r[COL.country]), ['Unknown', 'Country']) : ['Toate'],
     postTypes:  COL.tip     != null ? uniqueList_(rows.map(r => r[COL.tip]),     ['Tip']) : ['Toate'],
@@ -559,6 +595,19 @@ function buildSummary_(cur, prev, curN, prevN, byType, prevStart, prevEnd, tz) {
   };
 }
 
+// Extract hashtags from a free-text post description.
+// Matches "#" followed by Latin letters (incl Romanian diacritics), digits and underscores.
+// Strips a trailing punctuation. Returns the original case (we'll lowercase only for grouping).
+function extractHashtags_(text) {
+  if (!text) return [];
+  const s = String(text);
+  const matches = s.match(/#[A-Za-z0-9_À-ſ]+/g);
+  if (!matches) return [];
+  return matches
+    .map(t => t.replace(/[.,;:!?)\]]+$/, ''))
+    .filter(t => t.length > 1 && t.length <= 60);
+}
+
 function reachBucketIdx_(r) {
   if (r < 1000)  return 0;
   if (r < 5000)  return 1;
@@ -602,6 +651,7 @@ function emptyDashboardResponse_() {
       { label: '5k–10k', count: 0 }, { label: '10k–25k', count: 0 },
       { label: '25k+', count: 0 }
     ],
+    topics: { totalPosts: 0, postsWithHashtag: 0, uniqueHashtags: 0, topHashtags: [] },
     followersData: emptyFollowers_(),
     countries: ['Toate'], postTypes: ['Toate'],
     dbLastUpdate: ''
