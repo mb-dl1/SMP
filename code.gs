@@ -2,7 +2,8 @@
 
 // ── PROPERTY KEYS ──────────────────────────────────────
 const PROP = {
-  spreadsheetId : 'SPREADSHEET_ID',
+  clients       : 'CLIENTS',          // JSON: [{id,name,spreadsheetId}, ...]
+  adminSheetId  : 'ADMIN_SHEET_ID',   // optional: spreadsheet for cross-client audit log
   rootPwHash    : 'ROOT_PW_HASH',
   guestPwHash   : 'GUEST_PW_HASH',
   adminEmail    : 'ADMIN_EMAIL',
@@ -28,15 +29,29 @@ const LOGIN_FAIL_WINDOW_MIN = 10;
 const LOGIN_FAIL_MAX        = 5;
 const SESSION_DAYS          = 30;
 
-// ── REQUEST-SCOPED DB HANDLE ───────────────────────────
-let _db = null;
-function getDb_() {
-  if (_db) return _db;
-  const id = props_().getProperty(PROP.spreadsheetId);
-  if (!id) throw new Error('SPREADSHEET_ID is not set in Script Properties.');
-  return (_db = SpreadsheetApp.openById(id));
-}
+// ── CLIENTS / DB HANDLES ───────────────────────────────
 function props_() { return PropertiesService.getScriptProperties(); }
+
+function getClientsConfig_() {
+  const raw = props_().getProperty(PROP.clients);
+  if (!raw) return [];
+  try {
+    const arr = JSON.parse(raw);
+    return Array.isArray(arr) ? arr : [];
+  } catch (e) { return []; }
+}
+
+function findClient_(clientId) {
+  return getClientsConfig_().find(c => c && c.id === clientId) || null;
+}
+
+function getDb_(clientId) {
+  if (!clientId) throw new Error('Niciun client selectat.');
+  const c = findClient_(clientId);
+  if (!c) throw new Error('Client necunoscut: ' + clientId);
+  if (!c.spreadsheetId) throw new Error('Spreadsheet-ul pentru "' + c.name + '" nu este conectat încă.');
+  return SpreadsheetApp.openById(c.spreadsheetId);
+}
 function withLock_(fn) {
   const lock = LockService.getScriptLock();
   lock.waitLock(5000);
@@ -65,16 +80,34 @@ function getBrandConfig() {
   };
 }
 
+// Public, token-gated: list of clients for the picker.
+// Returns name + connected flag only — never leaks raw spreadsheet IDs to the frontend.
+function getClients(token) {
+  requireAuth_(token);
+  return getClientsConfig_().map(c => ({
+    id:        c.id   || '',
+    name:      c.name || '',
+    connected: !!c.spreadsheetId
+  })).filter(c => c.id && c.name);
+}
+
 // ── ONE-TIME SETUP CHECK ───────────────────────────────
 // Set required Properties via Project Settings → Script Properties,
 // then run this from the editor to verify nothing is missing.
 function checkSetup() {
-  const required = [PROP.spreadsheetId, PROP.rootPwHash, PROP.guestPwHash, PROP.adminEmail];
+  const required = [PROP.rootPwHash, PROP.guestPwHash, PROP.adminEmail];
   const missing  = required.filter(k => !props_().getProperty(k));
-  if (missing.length) {
-    throw new Error('Missing Script Properties: ' + missing.join(', '));
+  if (missing.length) throw new Error('Missing Script Properties: ' + missing.join(', '));
+
+  const raw = props_().getProperty(PROP.clients);
+  if (!raw) { Logger.log('⚠️ CLIENTS not set — picker will be empty.'); }
+  else {
+    try {
+      const arr = JSON.parse(raw);
+      if (!Array.isArray(arr)) throw new Error('CLIENTS must be a JSON array.');
+      Logger.log('✅ Setup OK. ' + arr.length + ' client(s) configured.');
+    } catch (e) { throw new Error('CLIENTS is not valid JSON: ' + e.message); }
   }
-  Logger.log('✅ Setup OK.');
 }
 
 // Helper for the operator to set a password hash without storing the
@@ -204,10 +237,10 @@ function requireAuth_(token) {
 }
 
 // ── DASHBOARD DATA ─────────────────────────────────────
-function getDashboardData(filters, token) {
+function getDashboardData(filters, token, clientId) {
   requireAuth_(token);
 
-  const ss = getDb_();
+  const ss = getDb_(clientId);
   const fb = ss.getSheetByName(SHEETS.fb);
   if (!fb) throw new Error("Sheet '" + SHEETS.fb + "' not found.");
 
@@ -279,7 +312,7 @@ function getDashboardData(filters, token) {
     chartData:  Object.entries(monthly)
                   .sort(([a], [b]) => a.localeCompare(b))
                   .map(([month, v]) => ({ month, reach: v.reach, views: v.views })),
-    followersData: getFollowersData_(filters),
+    followersData: getFollowersData_(filters, ss),
     countries:  uniqueList_(rows.map(r => r[COL.country]), ['Unknown', 'Country']),
     postTypes:  uniqueList_(rows.map(r => r[COL.tip]),     ['Tip']),
     dbLastUpdate: maxDate ? Utilities.formatDate(maxDate, tz, 'dd/MM/yyyy') : ''
@@ -351,9 +384,9 @@ function uniqueList_(values, exclude) {
 
 // ── FOLLOWERS (RAW_IMPORT) ─────────────────────────────
 // Layout: row1 sep=|Country|sep=|Country2…  row3 Date|Primary|Date|Primary…  row4+ data.
-function getFollowersData_(filters) {
+function getFollowersData_(filters, ss) {
   try {
-    const sheet = getDb_().getSheetByName(SHEETS.followers);
+    const sheet = ss.getSheetByName(SHEETS.followers);
     if (!sheet) return emptyFollowers_();
 
     const lastCol = sheet.getLastColumn();
@@ -486,13 +519,17 @@ function computePrevFollowers_(matrix, ct, dateStart, dateEnd, dataStart, lastRo
 }
 
 // ── AUDIT LOG ──────────────────────────────────────────
+// Writes to ADMIN_SHEET_ID if configured; otherwise logs to Apps Script Logger only.
 function writeAuditLog(entry) {
   try {
-    const ss = getDb_();
+    const adminId = props_().getProperty(PROP.adminSheetId);
+    if (!adminId) { Logger.log('audit: ' + JSON.stringify(entry)); return; }
+
+    const ss = SpreadsheetApp.openById(adminId);
     let sheet = ss.getSheetByName(SHEETS.audit);
     if (!sheet) {
       sheet = ss.insertSheet(SHEETS.audit);
-      const headers = ['Timestamp', 'Operator', 'Actiune', 'Tara Filtru', 'Data Start', 'Data End', 'Detalii'];
+      const headers = ['Timestamp', 'Operator', 'Actiune', 'Client', 'Tara Filtru', 'Data Start', 'Data End', 'Detalii'];
       sheet.getRange(1, 1, 1, headers.length).setValues([headers])
         .setFontWeight('bold').setBackground('#1a1a2e').setFontColor('#ffffff');
       sheet.setColumnWidths(1, headers.length, 140);
@@ -503,13 +540,14 @@ function writeAuditLog(entry) {
       Utilities.formatDate(new Date(), tz, 'dd/MM/yyyy HH:mm:ss'),
       entry.operator || 'Necunoscut',
       entry.action   || '',
+      entry.client   || '—',
       entry.country  || '—',
       entry.dateStart|| '—',
       entry.dateEnd  || '—',
       entry.details  || ''
     ]);
     const lr = sheet.getLastRow();
-    sheet.getRange(lr, 1, 1, 7).setBackground(lr % 2 === 0 ? '#f8f9ff' : '#ffffff');
+    sheet.getRange(lr, 1, 1, 8).setBackground(lr % 2 === 0 ? '#f8f9ff' : '#ffffff');
     const colorMap = { LOGIN: '#05a87e', LOGIN_FAIL: '#d00000', REFRESH: '#4361ee', FILTER: '#f77f00' };
     if (colorMap[entry.action]) {
       sheet.getRange(lr, 3).setFontColor(colorMap[entry.action]).setFontWeight('bold');
