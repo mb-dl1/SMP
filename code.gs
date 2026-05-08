@@ -313,11 +313,15 @@ function getDashboardData(filters, token, clientId) {
 
   const tz = Session.getScriptTimeZone();
 
-  // Single pass over rows: build current/prev KPIs, byCountry, monthly chart, last-update.
+  // Single pass over rows: build current/prev KPIs, byCountry, monthly chart, last-update,
+  // plus content-module aggregations (by type, by hour, reach distribution).
   const cur = blankKpis_();
   const prev = blankKpis_();
   const byCountry = {};
   const monthly = {};
+  const byType = {};                                        // type → { count, totalReach, totalEng }
+  const byHour = new Array(7 * 24).fill(0).map(() => ({ count: 0, totalReach: 0 }));
+  const reachBuckets = [0, 0, 0, 0, 0];                     // <1k, 1k-5k, 5k-10k, 10k-25k, 25k+
   let maxDate = null;
   const filtered = [];
 
@@ -349,6 +353,28 @@ function getDashboardData(filters, token, clientId) {
       if (!monthly[mk]) monthly[mk] = { reach: 0, views: 0 };
       monthly[mk].reach += Number(r[COL.reach]) || 0;
       monthly[mk].views += Number(r[COL.views]) || 0;
+
+      // ── post-type aggregation ──
+      if (COL.tip != null) {
+        const t = (r[COL.tip] || '').toString().trim() || 'Necunoscut';
+        if (!byType[t]) byType[t] = { count: 0, totalReach: 0, totalEng: 0 };
+        const eng = (Number(r[COL.reactions]) || 0) + (Number(r[COL.comments]) || 0) + (Number(r[COL.shares]) || 0);
+        byType[t].count++;
+        byType[t].totalReach += reachVal;
+        byType[t].totalEng   += eng;
+      }
+
+      // ── day-of-week × hour heatmap (Mon=0…Sun=6) ──
+      if (rDate && !isNaN(rDate.getTime())) {
+        const dow  = (rDate.getDay() + 6) % 7;              // shift Sun=0 → Mon=0
+        const hour = rDate.getHours();
+        const slot = byHour[dow * 24 + hour];
+        slot.count++;
+        slot.totalReach += reachVal;
+      }
+
+      // ── reach distribution histogram ──
+      reachBuckets[reachBucketIdx_(reachVal)]++;
     }
 
     if (matchesFilters && rDate && rDate >= prevStart && rDate <= prevEnd) {
@@ -366,11 +392,46 @@ function getDashboardData(filters, token, clientId) {
     chartData:  Object.entries(monthly)
                   .sort(([a], [b]) => a.localeCompare(b))
                   .map(([month, v]) => ({ month, reach: v.reach, views: v.views })),
+    byType:     Object.entries(byType)
+                  .map(([type, v]) => ({
+                    type,
+                    count:    v.count,
+                    avgReach: Math.round(v.totalReach / v.count),
+                    avgEr:    v.totalReach > 0 ? (v.totalEng / v.totalReach) * 100 : 0
+                  }))
+                  .sort((a, b) => b.avgReach - a.avgReach),
+    byHour:     byHour.map((v, i) => ({
+                  dow:      Math.floor(i / 24),
+                  hour:     i % 24,
+                  count:    v.count,
+                  avgReach: v.count > 0 ? Math.round(v.totalReach / v.count) : 0
+                })),
+    engagementMix: {
+      reactions:  cur.reactions,
+      comments:   cur.comments,
+      shares:     cur.shares,
+      linkClicks: cur.linkClicks
+    },
+    reachBuckets: [
+      { label: '<1k',     count: reachBuckets[0] },
+      { label: '1k–5k',   count: reachBuckets[1] },
+      { label: '5k–10k',  count: reachBuckets[2] },
+      { label: '10k–25k', count: reachBuckets[3] },
+      { label: '25k+',    count: reachBuckets[4] }
+    ],
     followersData: getFollowersData_(filters, client),
     countries:  COL.country != null ? uniqueList_(rows.map(r => r[COL.country]), ['Unknown', 'Country']) : ['Toate'],
     postTypes:  COL.tip     != null ? uniqueList_(rows.map(r => r[COL.tip]),     ['Tip']) : ['Toate'],
     dbLastUpdate: maxDate ? Utilities.formatDate(maxDate, tz, 'dd/MM/yyyy') : ''
   };
+}
+
+function reachBucketIdx_(r) {
+  if (r < 1000)  return 0;
+  if (r < 5000)  return 1;
+  if (r < 10000) return 2;
+  if (r < 25000) return 3;
+  return 4;
 }
 
 function blankKpis_() {
@@ -395,6 +456,14 @@ function emptyDashboardResponse_() {
   return {
     kpis: blankKpis_(), prevKpis: blankKpis_(),
     byCountry: [], top10: [], chartData: [],
+    byType: [],
+    byHour: new Array(7 * 24).fill(0).map((_, i) => ({ dow: Math.floor(i / 24), hour: i % 24, count: 0, avgReach: 0 })),
+    engagementMix: { reactions: 0, comments: 0, shares: 0, linkClicks: 0 },
+    reachBuckets: [
+      { label: '<1k', count: 0 }, { label: '1k–5k', count: 0 },
+      { label: '5k–10k', count: 0 }, { label: '10k–25k', count: 0 },
+      { label: '25k+', count: 0 }
+    ],
     followersData: emptyFollowers_(),
     countries: ['Toate'], postTypes: ['Toate'],
     dbLastUpdate: ''

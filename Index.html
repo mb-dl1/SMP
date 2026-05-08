@@ -583,6 +583,52 @@ body.module-no-filters .filters{display:none;}
 .rep-card-btn{margin-top:auto;padding:10px 14px;background:linear-gradient(135deg,#6366f1,#8b5cf6);color:#fff;border:none;border-radius:9px;font-size:12px;font-weight:700;cursor:pointer;font-family:'Inter',sans-serif;transition:var(--transition-fast);box-shadow:0 3px 12px rgba(99,102,241,0.3);}
 .rep-card-btn:hover{transform:translateY(-2px);box-shadow:0 6px 18px rgba(99,102,241,0.4);}
 .rep-card-btn:disabled{opacity:.45;cursor:not-allowed;transform:none;box-shadow:none;background:var(--light);color:var(--sub);}
+
+/* ── ENGAGEMENT DONUT ── */
+.eng-donut-wrap{display:flex;align-items:center;gap:18px;padding:6px 0;flex-wrap:wrap;}
+.eng-donut-svg{flex-shrink:0;}
+.eng-donut-legend{display:flex;flex-direction:column;gap:9px;flex:1;min-width:160px;}
+.eng-leg-item{display:flex;align-items:center;gap:8px;font-size:11px;}
+.eng-leg-dot{width:9px;height:9px;border-radius:50%;flex-shrink:0;}
+.eng-leg-name{flex:1;color:var(--text);font-weight:500;}
+.eng-leg-val{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--sub);}
+.eng-leg-pct{font-family:'JetBrains Mono',monospace;font-size:11px;color:#a5b4fc;font-weight:700;min-width:42px;text-align:right;}
+
+/* ── POST TYPE BARS ── */
+.pt-hdr,.pt-row{display:grid;grid-template-columns:100px 1fr 60px 70px;gap:10px;align-items:center;}
+.pt-hdr{font-size:9px;font-weight:700;color:var(--sub);text-transform:uppercase;letter-spacing:.6px;padding-bottom:8px;border-bottom:1px solid var(--border);margin-bottom:4px;}
+.pt-hdr div:nth-child(3),.pt-hdr div:nth-child(4){text-align:right;}
+.pt-row{padding:9px 0;border-bottom:1px solid var(--border);}
+.pt-row:last-child{border-bottom:none;}
+.pt-name{font-size:12px;font-weight:600;color:var(--text);}
+.pt-bar-track{height:22px;background:var(--light);border-radius:7px;overflow:hidden;}
+.pt-bar-fill{height:100%;border-radius:7px;display:flex;align-items:center;padding:0 9px;color:#fff;font-size:10px;font-weight:700;font-family:'JetBrains Mono',monospace;white-space:nowrap;transition:width 0.7s cubic-bezier(0.4,0,0.2,1);}
+.pt-count,.pt-er{font-family:'JetBrains Mono',monospace;font-size:11px;text-align:right;}
+.pt-count{color:var(--sub);}
+.pt-er{color:#a5b4fc;font-weight:700;}
+
+/* ── REACH HISTOGRAM ── */
+.rh-row{display:grid;grid-template-columns:90px 1fr 56px;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--border);}
+.rh-row:last-child{border-bottom:none;}
+.rh-label{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--text);font-weight:600;}
+.rh-bar-track{height:18px;background:var(--light);border-radius:6px;overflow:hidden;}
+.rh-bar-fill{height:100%;border-radius:6px;background:linear-gradient(90deg,#6366f1,#8b5cf6);transition:width 0.7s cubic-bezier(0.4,0,0.2,1);}
+.rh-count{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--sub);text-align:right;font-weight:700;}
+
+/* ── HEATMAP (best time to post) ── */
+.hm-wrap{display:grid;grid-template-columns:32px 1fr;gap:8px;}
+.hm-yax{display:grid;grid-template-rows:repeat(7,1fr);gap:2px;padding-top:1px;}
+.hm-yax > div{font-size:9px;font-weight:700;color:var(--sub);text-transform:uppercase;display:flex;align-items:center;justify-content:flex-end;padding-right:6px;letter-spacing:.4px;}
+.hm-body{display:flex;flex-direction:column;gap:4px;}
+.hm-grid{display:grid;grid-template-columns:repeat(24,1fr);grid-template-rows:repeat(7,1fr);gap:2px;}
+.hm-cell{aspect-ratio:1;min-height:16px;border-radius:3px;background:var(--light);transition:transform 0.12s ease;border:1px solid transparent;}
+.hm-cell.has-data{cursor:pointer;}
+.hm-cell.has-data:hover{transform:scale(1.35);z-index:5;border-color:rgba(255,255,255,0.4);box-shadow:0 4px 14px rgba(99,102,241,0.45);}
+.hm-xax{display:grid;grid-template-columns:repeat(24,1fr);font-size:8px;color:var(--sub);text-align:center;letter-spacing:.3px;}
+.hm-xax > div{padding-top:3px;}
+.hm-empty{padding:36px;text-align:center;color:var(--sub);font-size:12px;line-height:1.7;}
+.hm-empty strong{color:var(--text);}
+.hm-empty code{background:var(--light);padding:1px 6px;border-radius:5px;font-family:'JetBrains Mono',monospace;font-size:10px;color:#a5b4fc;}
 </style>
 </head>
 <body>
@@ -1157,20 +1203,125 @@ function _kpiBlock(data){
 }
 
 function renderContentModule(data){
-  var countryData=data.byCountry.filter(function(r){return r.country&&r.country.toLowerCase()!=='unknown';});
-  var maxReach=countryData.length?countryData[0].reach:1;
-  var countryRows=countryData.map(function(r,i){return'<tr><td><div class="country-cell"><div class="dot" style="background:'+COLORS[i%COLORS.length]+'"></div>'+r.country+'</div></td><td><div class="bar-wrap">'+fmt(r.reach)+'<div class="bar-bg"><div class="bar-fill" style="width:'+Math.round(r.reach/maxReach*100)+'%"></div></div></div></td><td>'+fmt(r.views)+'</td><td>'+fmt(r.reactions)+'</td><td>'+fmt(r.comments)+'</td><td>'+fmt(r.shares)+'</td><td>'+fmt(r.linkClicks)+'</td></tr>';}).join('');
   var top10Html=data.top10.map(function(p,i){return'<div class="post-row"><div class="p-rank">'+(i+1)+'</div><div class="p-main"><div class="p-page">'+p.pagina+'</div><div class="p-desc">'+p.descriere+'</div></div><div class="p-country">'+p.country+'</div><div class="p-num big">'+fmt(p.reach)+'</div><div class="p-num">'+fmt(p.views)+'</div><div class="p-num">'+(p.linkClicks?fmt(p.linkClicks):'—')+'</div><div class="p-num">'+p.engagementRate.toFixed(2)+'%</div><div class="p-link">'+(p.link?'<a href="'+p.link+'" target="_blank">↗</a>':'—')+'</div></div>';}).join('');
   document.getElementById('mainContent').innerHTML=
     _kpiBlock(data)+
     '<div class="two-col">'+
-      '<div><div class="section-title">🌍 Performanță pe Țară</div><div class="table-wrap">'+(data.byCountry.length?'<table><thead><tr><th>Țară</th><th>Reach</th><th>Vizualizări</th><th>Reacții</th><th>Comentarii</th><th>Shares</th><th>Clicks</th></tr></thead><tbody>'+countryRows+'</tbody></table>':'<div class="empty">Nu există date</div>')+'</div></div>'+
       '<div><div class="section-title">📈 Evoluție Reach în Timp</div><div class="glass-card" id="lineChartWrap"><div class="chart-legend"><div class="legend-item"><div class="legend-dot" style="background:#6366f1"></div>Reach</div><div class="legend-item"><div class="legend-dash" style="background:#8b5cf6"></div>Vizualizări</div></div><div id="lineChartContainer"></div></div></div>'+
+      '<div><div class="section-title">💬 Mix Engagement</div><div class="glass-card" id="engDonutWrap"></div></div>'+
     '</div>'+
-    '<div><div class="section-title">🏆 Top 5 Țări după Reach</div><div class="glass-card" id="barChartWrap"></div></div>'+
+    '<div class="two-col">'+
+      '<div><div class="section-title">📑 Performanță pe Tip Postare</div><div class="glass-card" id="postTypeWrap"></div></div>'+
+      '<div><div class="section-title">📊 Distribuție Reach</div><div class="glass-card" id="reachHistWrap"></div></div>'+
+    '</div>'+
+    '<div><div class="section-title">⏰ Cel mai bun moment pentru postare</div><div class="glass-card" id="heatmapWrap"></div></div>'+
     '<div><div class="section-title">📋 Top 10 Postări după Reach</div><div class="glass-card" style="padding:0;overflow:hidden"><div class="post-hdr"><div>#</div><div>Pagina / Descriere</div><div>Țară</div><div style="text-align:right">Reach</div><div style="text-align:right">Views</div><div style="text-align:right">Clicks</div><div style="text-align:right">ER %</div><div>🔗</div></div>'+(data.top10.length?top10Html:'<div class="empty">Nu există date</div>')+'</div></div>';
   renderLineChart(data.chartData);
-  renderBarChart(countryData.slice(0,5));
+  renderEngagementDonut(data.engagementMix);
+  renderPostTypeBars(data.byType);
+  renderReachHistogram(data.reachBuckets);
+  renderHeatmap(data.byHour);
+}
+
+/* ── Engagement donut ── */
+function renderEngagementDonut(mix){
+  var wrap=document.getElementById('engDonutWrap');
+  if(!wrap)return;
+  var data=[
+    {key:'reactions',  label:'Reacții',     color:'#ec4899'},
+    {key:'comments',   label:'Comentarii',  color:'#f59e0b'},
+    {key:'shares',     label:'Share-uri',   color:'#10b981'},
+    {key:'linkClicks', label:'Link Clicks', color:'#06b6d4'}
+  ].map(function(d){return Object.assign(d,{value:(mix&&mix[d.key])||0});});
+  var total=data.reduce(function(s,d){return s+d.value;},0);
+  if(!total){wrap.innerHTML='<div class="empty">Nu există date</div>';return;}
+  var size=180,r=68,cx=size/2,cy=size/2,circ=2*Math.PI*r,offset=0;
+  var segs=data.map(function(d){
+    var len=(d.value/total)*circ;
+    var s='<circle cx="'+cx+'" cy="'+cy+'" r="'+r+'" fill="none" stroke="'+d.color+'" stroke-width="20" stroke-dasharray="'+len+' '+(circ-len)+'" stroke-dashoffset="'+(-offset)+'" transform="rotate(-90 '+cx+' '+cy+')"/>';
+    offset+=len; return s;
+  }).join('');
+  var legend=data.map(function(d){
+    var pct=Math.round(d.value/total*100);
+    return '<div class="eng-leg-item"><span class="eng-leg-dot" style="background:'+d.color+'"></span><span class="eng-leg-name">'+d.label+'</span><span class="eng-leg-val">'+fmt(d.value)+'</span><span class="eng-leg-pct">'+pct+'%</span></div>';
+  }).join('');
+  wrap.innerHTML='<div class="eng-donut-wrap"><svg class="eng-donut-svg" width="'+size+'" height="'+size+'">'+segs+'<text x="'+cx+'" y="'+(cy-4)+'" text-anchor="middle" font-size="10" fill="var(--sub)" font-family="Inter" font-weight="700" letter-spacing="1.2">TOTAL</text><text x="'+cx+'" y="'+(cy+18)+'" text-anchor="middle" font-size="20" fill="var(--text)" font-family="JetBrains Mono" font-weight="700">'+fmt(total)+'</text></svg><div class="eng-donut-legend">'+legend+'</div></div>';
+}
+
+/* ── Post-type performance ── */
+function renderPostTypeBars(byType){
+  var wrap=document.getElementById('postTypeWrap');
+  if(!wrap)return;
+  if(!byType||!byType.length){wrap.innerHTML='<div class="empty">Nu există date pe tip postare</div>';return;}
+  var maxR=byType[0].avgReach||1;
+  var rows=byType.map(function(t,i){
+    var pct=Math.max(4,Math.round(t.avgReach/maxR*100));
+    var color=BAR_COLORS[i%BAR_COLORS.length];
+    return '<div class="pt-row"><div class="pt-name">'+(t.type||'—')+'</div><div class="pt-bar-track"><div class="pt-bar-fill" style="width:'+pct+'%;background:'+color+'">'+fmt(t.avgReach)+'</div></div><div class="pt-count">'+t.count+'×</div><div class="pt-er">'+t.avgEr.toFixed(2)+'%</div></div>';
+  }).join('');
+  wrap.innerHTML='<div class="pt-hdr"><div>Tip</div><div>Reach mediu</div><div>Postări</div><div>ER mediu</div></div>'+rows;
+}
+
+/* ── Reach distribution histogram ── */
+function renderReachHistogram(buckets){
+  var wrap=document.getElementById('reachHistWrap');
+  if(!wrap)return;
+  if(!buckets||!buckets.length){wrap.innerHTML='<div class="empty">Nu există date</div>';return;}
+  var max=Math.max.apply(null,buckets.map(function(b){return b.count;}));
+  if(!max){wrap.innerHTML='<div class="empty">Nu există date</div>';return;}
+  wrap.innerHTML=buckets.map(function(b){
+    var pct=Math.round(b.count/max*100);
+    return '<div class="rh-row"><div class="rh-label">'+b.label+'</div><div class="rh-bar-track"><div class="rh-bar-fill" style="width:'+pct+'%"></div></div><div class="rh-count">'+b.count+'</div></div>';
+  }).join('');
+}
+
+/* ── Best time to post heatmap ── */
+function renderHeatmap(byHour){
+  var wrap=document.getElementById('heatmapWrap');
+  if(!wrap)return;
+  if(!byHour||!byHour.length){wrap.innerHTML='<div class="hm-empty">Nu există date</div>';return;}
+  var totalPosts=byHour.reduce(function(s,c){return s+c.count;},0);
+  if(!totalPosts){wrap.innerHTML='<div class="hm-empty">Nu există postări în perioada selectată</div>';return;}
+  // Detect "no hour info" — >90% of posts at hour 0 → user likely has Q (date only) instead of G (publish time)
+  var hour0=0;
+  byHour.forEach(function(c){ if(c.hour===0) hour0+=c.count; });
+  if(hour0/totalPosts > 0.9){
+    wrap.innerHTML='<div class="hm-empty"><strong>Heatmap-ul are nevoie de timestamp-uri cu oră.</strong><br>Coloana de dată din qr-tab pare să conțină doar data, nu și ora. Schimbă <code>Q</code> cu <code>G</code> (Publish time) în formula QUERY și reîncarcă.</div>';
+    return;
+  }
+  var maxAvg=Math.max.apply(null,byHour.map(function(c){return c.avgReach;}));
+  var WD=['Lu','Ma','Mi','Jo','Vi','Sâ','Du'];
+  var yax=WD.map(function(d){return '<div>'+d+'</div>';}).join('');
+  var cells='';
+  for(var dow=0;dow<7;dow++){
+    for(var h=0;h<24;h++){
+      var c=byHour[dow*24+h];
+      var op=(c.count>0 && maxAvg>0)?Math.max(0.18,c.avgReach/maxAvg):0;
+      var cls=c.count>0?'hm-cell has-data':'hm-cell';
+      var bg=c.count>0?'background:rgba(99,102,241,'+op.toFixed(2)+');':'';
+      cells+='<div class="'+cls+'" style="'+bg+'" data-dow="'+dow+'" data-h="'+h+'" data-count="'+c.count+'" data-avg="'+c.avgReach+'"></div>';
+    }
+  }
+  var xax='';
+  for(var x=0;x<24;x++){xax+='<div>'+(x%4===0?x:'')+'</div>';}
+  wrap.innerHTML='<div class="hm-wrap"><div class="hm-yax">'+yax+'</div><div class="hm-body"><div class="hm-grid">'+cells+'</div><div class="hm-xax">'+xax+'</div></div></div>';
+  var tt=document.getElementById('tooltip');
+  if(!tt)return;
+  wrap.querySelectorAll('.hm-cell.has-data').forEach(function(cell){
+    cell.addEventListener('mouseenter',function(){
+      var dow=parseInt(cell.getAttribute('data-dow'),10);
+      var h=parseInt(cell.getAttribute('data-h'),10);
+      var n=parseInt(cell.getAttribute('data-count'),10);
+      var a=parseInt(cell.getAttribute('data-avg'),10);
+      tt.innerHTML='<strong>'+WD[dow]+' '+(h<10?'0':'')+h+':00</strong><br>📝 '+n+' postări<br>📊 Reach mediu: '+fmt(a);
+      tt.style.opacity='1';
+    });
+    cell.addEventListener('mousemove',function(e){
+      tt.style.left=(e.clientX+14)+'px';
+      tt.style.top=(e.clientY-58)+'px';
+    });
+    cell.addEventListener('mouseleave',function(){tt.style.opacity='0';});
+  });
 }
 
 function renderAudienceModule(data){
