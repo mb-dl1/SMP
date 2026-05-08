@@ -1134,19 +1134,26 @@ function getFilters(){var ds=document.getElementById('dateStart').value||'';var 
         });
         cell.addEventListener('click',function(e){
           e.stopPropagation();
-          if(!rangeStart || (!pickingEnd && rangeEnd!==null)){
-            // Prima click: start
-            rangeStart=dt; rangeEnd=null; pickingEnd=true; hoverDate=null;
-            updateDisplay(); clearActiveShortcut(); renderDays();
-          } else {
-            // A doua click: end
-            if(dt < rangeStart){ rangeEnd=rangeStart; rangeStart=dt; }
-            else { rangeEnd=dt; }
-            pickingEnd=false; hoverDate=null;
-            updateDisplay(); clearActiveShortcut(); renderDays();
-            // Auto-trigger după selecție completă
-            setTimeout(function(){ close(); loadData(); }, 220);
-          }
+          try {
+            if(!rangeStart || (!pickingEnd && rangeEnd!==null)){
+              // Prima click: start
+              rangeStart=dt; rangeEnd=null; pickingEnd=true; hoverDate=null;
+              updateDisplay(); clearActiveShortcut(); renderDays();
+            } else {
+              // A doua click: end
+              if(dt < rangeStart){ rangeEnd=rangeStart; rangeStart=dt; }
+              else { rangeEnd=dt; }
+              pickingEnd=false; hoverDate=null;
+              updateDisplay(); clearActiveShortcut();
+              try { renderDays(); } catch(err) { console.error('renderDays error:', err); }
+              // Auto-trigger after complete selection. loadData first so any
+              // error in close() can't suppress the refresh.
+              setTimeout(function(){
+                try { loadData(); } catch(err) { console.error('loadData error:', err); }
+                try { close(); }   catch(err) { console.error('close error:', err); }
+              }, 180);
+            }
+          } catch(err) { console.error('cal cell click error:', err); }
         });
       });
     } else {
