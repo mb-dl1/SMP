@@ -585,6 +585,153 @@ body.module-no-filters .filters{display:none;}
 .rep-card-btn:hover{transform:translateY(-2px);box-shadow:0 6px 18px rgba(99,102,241,0.4);}
 .rep-card-btn:disabled{opacity:.45;cursor:not-allowed;transform:none;box-shadow:none;background:var(--light);color:var(--sub);}
 
+/* ── BUG REPORT ── */
+.bug-btn{display:flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:9px;border:1px solid var(--card-b);background:var(--card);color:var(--sub);cursor:pointer;transition:var(--transition-fast);}
+.bug-btn:hover{color:#fbbf24;border-color:rgba(245,158,11,0.35);background:rgba(245,158,11,0.08);transform:translateY(-1px);}
+.bug-btn svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
+.bug-modal-body{display:flex;flex-direction:column;gap:14px;}
+.bug-textarea{width:100%;min-height:120px;background:var(--input-bg);border:1px solid var(--card-b);border-radius:9px;padding:11px 14px;font-family:'Inter',sans-serif;font-size:13px;color:var(--text);outline:none;resize:vertical;transition:var(--transition-fast);line-height:1.55;}
+.bug-textarea:focus{border-color:rgba(99,102,241,0.5);box-shadow:0 0 0 3px rgba(99,102,241,0.1);}
+.bug-textarea::placeholder{color:var(--sub);}
+.bug-context{background:var(--light);border:1px solid var(--border);border-radius:9px;padding:11px 13px;font-size:11px;color:var(--sub);line-height:1.7;font-family:'JetBrains Mono',monospace;}
+.bug-context-row{display:flex;gap:8px;}
+.bug-context-key{color:var(--sub);min-width:70px;flex-shrink:0;font-weight:600;text-transform:uppercase;letter-spacing:.4px;font-size:9px;align-self:center;}
+.bug-context-val{color:var(--text);word-break:break-all;flex:1;}
+.bug-hint{font-size:10px;color:var(--sub);line-height:1.6;}
+.bug-actions{display:flex;gap:8px;justify-content:flex-end;}
+.bug-cancel{padding:9px 16px;border-radius:9px;border:1px solid var(--border);background:var(--light);color:var(--sub);font-size:12px;font-weight:600;cursor:pointer;font-family:'Inter',sans-serif;transition:var(--transition-fast);}
+.bug-cancel:hover{color:var(--text);border-color:rgba(255,255,255,0.15);}
+.bug-submit{padding:9px 18px;border-radius:9px;border:none;background:linear-gradient(135deg,#6366f1,#8b5cf6);color:#fff;font-size:12px;font-weight:700;cursor:pointer;font-family:'Inter',sans-serif;transition:var(--transition-fast);box-shadow:0 3px 12px rgba(99,102,241,0.35);}
+.bug-submit:hover{transform:translateY(-1px);box-shadow:0 6px 18px rgba(99,102,241,0.45);}
+.bug-submit:disabled{opacity:.5;cursor:not-allowed;transform:none;box-shadow:none;}
+.bug-submit.success{background:linear-gradient(135deg,#10b981,#059669);box-shadow:0 3px 12px rgba(16,185,129,0.35);}
+
+/* Toast (used by bug report success/failure) */
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(20px);background:rgba(10,10,28,0.97);border:1px solid rgba(99,102,241,0.3);color:var(--text);padding:11px 18px;border-radius:10px;font-size:12px;font-weight:600;z-index:10000;box-shadow:0 12px 36px rgba(0,0,0,0.5);opacity:0;transition:opacity 0.25s ease,transform 0.25s ease;pointer-events:none;display:flex;align-items:center;gap:8px;}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+.toast.success{border-color:rgba(16,185,129,0.4);}
+.toast.error{border-color:rgba(239,68,68,0.4);}
+
+/* ── PERIOD SUMMARY CARD ── */
+.sum-card{background:linear-gradient(135deg,rgba(99,102,241,0.08),rgba(139,92,246,0.04));border:1px solid rgba(99,102,241,0.18);border-radius:var(--radius-lg);padding:18px 22px;display:flex;flex-direction:column;gap:8px;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);}
+.sum-period{font-size:10px;font-weight:700;color:var(--sub);text-transform:uppercase;letter-spacing:.7px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+.sum-period strong{color:#a5b4fc;font-weight:700;}
+.sum-period .sum-prev{opacity:.7;}
+.sum-narrative{font-size:14px;line-height:1.65;color:var(--text);font-weight:500;}
+.sum-narrative strong{color:#a5b4fc;font-weight:700;}
+.sum-narrative .sum-up{color:#34d399;font-weight:700;}
+.sum-narrative .sum-down{color:#f87171;font-weight:700;}
+
+/* ── BEST / WORST POST ── */
+.bw-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+@media(max-width:900px){.bw-grid{grid-template-columns:1fr;}}
+.bw-card{background:var(--card);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid var(--card-b);border-radius:var(--radius-lg);padding:18px 20px;display:flex;flex-direction:column;gap:11px;position:relative;overflow:hidden;}
+.bw-card.bw-best{border-color:rgba(16,185,129,0.28);}
+.bw-card.bw-best::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,#10b981,#34d399);}
+.bw-card.bw-worst{border-color:rgba(239,68,68,0.28);}
+.bw-card.bw-worst::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,#ef4444,#f87171);}
+.bw-hdr{display:flex;align-items:center;justify-content:space-between;gap:10px;}
+.bw-title{font-size:11px;font-weight:700;color:var(--sub);text-transform:uppercase;letter-spacing:.7px;display:flex;align-items:center;gap:7px;}
+.bw-best .bw-title{color:#34d399;}
+.bw-worst .bw-title{color:#f87171;}
+.bw-pill{font-size:9px;font-weight:700;text-transform:uppercase;padding:3px 8px;border-radius:5px;letter-spacing:.5px;background:var(--light);color:var(--sub);}
+.bw-meta{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--sub);display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
+.bw-meta .dot-sep{opacity:.4;}
+.bw-page{font-size:13px;font-weight:700;color:var(--text);}
+.bw-desc{font-size:12px;color:var(--sub);line-height:1.55;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;}
+.bw-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding-top:10px;border-top:1px solid var(--border);}
+.bw-stat{display:flex;flex-direction:column;gap:2px;}
+.bw-stat-label{font-size:8px;font-weight:700;color:var(--sub);text-transform:uppercase;letter-spacing:.5px;}
+.bw-stat-val{font-family:'JetBrains Mono',monospace;font-size:14px;font-weight:700;color:var(--text);}
+.bw-best .bw-stat-val{color:#34d399;}
+.bw-worst .bw-stat-val{color:#f87171;}
+.bw-link{position:absolute;top:14px;right:14px;color:#a5b4fc;text-decoration:none;font-size:14px;opacity:.7;transition:var(--transition-fast);}
+.bw-link:hover{opacity:1;transform:scale(1.15);}
+
+/* ── DAY OF WEEK ── */
+.dow-row{display:grid;grid-template-columns:42px 1fr 50px;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid var(--border);}
+.dow-row:last-child{border-bottom:none;}
+.dow-name{font-size:11px;font-weight:700;color:var(--text);text-transform:uppercase;letter-spacing:.4px;}
+.dow-bar-track{height:18px;background:var(--light);border-radius:6px;overflow:hidden;}
+.dow-bar-fill{height:100%;border-radius:6px;background:linear-gradient(90deg,#6366f1,#8b5cf6);display:flex;align-items:center;justify-content:flex-end;padding-right:8px;color:#fff;font-size:9px;font-weight:700;font-family:'JetBrains Mono',monospace;white-space:nowrap;transition:width 0.7s cubic-bezier(0.4,0,0.2,1);}
+.dow-count{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--sub);text-align:right;}
+
+/* ── CADENCE FOOTER STRIP ── */
+.cad-strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;background:var(--card);border:1px solid var(--card-b);border-radius:var(--radius-lg);padding:14px 18px;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);}
+.cad-stat{display:flex;flex-direction:column;gap:3px;}
+.cad-stat-label{font-size:9px;font-weight:700;color:var(--sub);text-transform:uppercase;letter-spacing:.5px;}
+.cad-stat-val{font-family:'JetBrains Mono',monospace;font-size:18px;font-weight:700;color:var(--text);}
+.cad-stat-sub{font-size:10px;color:var(--sub);}
+.cad-grade{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:9px;font-family:'JetBrains Mono',monospace;font-size:16px;font-weight:800;color:#fff;}
+.cad-grade.gA{background:linear-gradient(135deg,#10b981,#059669);}
+.cad-grade.gB{background:linear-gradient(135deg,#22d3ee,#0891b2);}
+.cad-grade.gC{background:linear-gradient(135deg,#f59e0b,#d97706);}
+.cad-grade.gD{background:linear-gradient(135deg,#f97316,#ea580c);}
+.cad-grade.gF{background:linear-gradient(135deg,#ef4444,#dc2626);}
+.cad-grade.gNA{background:var(--light);color:var(--sub);}
+
+/* KPI badge tooltip showing prior period dates */
+.kpi-badge[title]{cursor:help;}
+
+/* ── TOPICS & HASHTAGS ── */
+.topics-grid{display:grid;grid-template-columns:1.4fr 1fr;gap:14px;}
+@media(max-width:900px){.topics-grid{grid-template-columns:1fr;}}
+.tags-list{display:flex;flex-direction:column;gap:6px;}
+.tag-row{display:grid;grid-template-columns:1fr 1fr 60px 60px;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--border);}
+.tag-row:last-child{border-bottom:none;}
+.tag-name{font-family:'JetBrains Mono',monospace;font-size:12px;color:#a5b4fc;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.tag-bar-track{height:18px;background:var(--light);border-radius:6px;overflow:hidden;}
+.tag-bar-fill{height:100%;border-radius:6px;background:linear-gradient(90deg,#06b6d4,#6366f1);display:flex;align-items:center;justify-content:flex-end;padding-right:8px;color:#fff;font-size:9px;font-weight:700;font-family:'JetBrains Mono',monospace;white-space:nowrap;transition:width 0.7s cubic-bezier(0.4,0,0.2,1);}
+.tag-count,.tag-er{font-family:'JetBrains Mono',monospace;font-size:11px;text-align:right;}
+.tag-count{color:var(--sub);}
+.tag-er{color:#34d399;font-weight:700;}
+.tag-empty{padding:24px;text-align:center;color:var(--sub);font-size:12px;line-height:1.7;}
+.tag-empty strong{color:var(--text);}
+.tag-meta-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:10px;}
+.tag-meta{background:var(--light);border:1px solid var(--border);border-radius:10px;padding:10px 12px;}
+.tag-meta-label{font-size:9px;font-weight:700;color:var(--sub);text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px;}
+.tag-meta-val{font-family:'JetBrains Mono',monospace;font-size:18px;font-weight:700;color:var(--text);}
+
+/* External listening (scaffold) */
+.lst-card{background:var(--card);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid var(--card-b);border-radius:var(--radius-lg);padding:18px;display:flex;flex-direction:column;gap:10px;}
+.lst-hdr{display:flex;align-items:center;gap:9px;}
+.lst-icon{width:30px;height:30px;border-radius:8px;background:rgba(245,158,11,0.14);border:1px solid rgba(245,158,11,0.28);display:flex;align-items:center;justify-content:center;color:#fbbf24;flex-shrink:0;font-size:14px;}
+.lst-title{font-size:12px;font-weight:700;color:var(--text);}
+.lst-pill{font-size:8px;font-weight:700;padding:2px 7px;border-radius:5px;letter-spacing:.4px;text-transform:uppercase;background:rgba(245,158,11,0.14);color:#fbbf24;border:1px solid rgba(245,158,11,0.25);margin-left:auto;}
+.lst-body{font-size:12px;color:var(--sub);line-height:1.65;}
+.lst-body code{background:var(--light);padding:1px 6px;border-radius:5px;font-family:'JetBrains Mono',monospace;font-size:10px;color:#a5b4fc;}
+.lst-features{display:flex;flex-direction:column;gap:7px;margin-top:6px;}
+.lst-feat{display:flex;align-items:center;gap:9px;font-size:11px;color:var(--sub);}
+.lst-feat::before{content:'';width:5px;height:5px;border-radius:50%;background:rgba(245,158,11,0.7);flex-shrink:0;}
+
+/* ── MINI FOLLOWERS CHART ── */
+.mini-fl-wrap{display:grid;grid-template-columns:1fr 220px;gap:18px;align-items:center;}
+@media(max-width:768px){.mini-fl-wrap{grid-template-columns:1fr;gap:12px;}}
+.mini-fl-svg{width:100%;}
+.mini-fl-stats{display:flex;flex-direction:column;gap:8px;padding-left:14px;border-left:1px solid var(--border);}
+@media(max-width:768px){.mini-fl-stats{padding-left:0;border-left:none;border-top:1px solid var(--border);padding-top:10px;}}
+.mini-fl-row{display:flex;justify-content:space-between;align-items:baseline;gap:8px;}
+.mini-fl-label{font-size:9px;font-weight:700;color:var(--sub);text-transform:uppercase;letter-spacing:.5px;}
+.mini-fl-val{font-family:'JetBrains Mono',monospace;font-size:16px;font-weight:700;color:var(--text);}
+.mini-fl-delta{font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:700;}
+.mini-fl-delta.pos{color:#34d399;}.mini-fl-delta.neg{color:#f87171;}
+
+/* ── INTEGRATIONS MODULE ── */
+.int-wrap{display:flex;flex-direction:column;gap:24px;padding:8px 0 28px;}
+.int-hero{text-align:center;padding:24px 16px 8px;display:flex;flex-direction:column;align-items:center;gap:10px;max-width:680px;margin:0 auto;}
+.int-hero-title{font-size:20px;font-weight:800;color:var(--text);letter-spacing:-.4px;}
+.int-hero-sub{font-size:13px;color:var(--sub);line-height:1.65;max-width:560px;}
+.int-cat{display:flex;flex-direction:column;gap:10px;}
+.int-cat-title{font-size:10px;font-weight:700;color:var(--sub);text-transform:uppercase;letter-spacing:.7px;display:flex;align-items:center;gap:9px;}
+.int-cat-title::before{content:'';width:3px;height:12px;background:linear-gradient(180deg,#6366f1,#8b5cf6);border-radius:2px;}
+.int-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px;}
+.int-card{background:var(--card);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid var(--card-b);border-radius:var(--radius-md);padding:14px;display:flex;flex-direction:column;gap:8px;transition:var(--transition-fast);position:relative;}
+.int-card:hover{transform:translateY(-2px);border-color:rgba(99,102,241,0.3);box-shadow:0 10px 24px rgba(99,102,241,0.12);}
+.int-icon{width:34px;height:34px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:800;color:#fff;flex-shrink:0;}
+.int-name{font-size:12px;font-weight:700;color:var(--text);}
+.int-desc{font-size:10px;color:var(--sub);line-height:1.55;}
+.int-status{position:absolute;top:10px;right:10px;font-size:8px;font-weight:700;padding:2px 6px;border-radius:5px;letter-spacing:.4px;text-transform:uppercase;background:rgba(245,158,11,0.14);color:#fbbf24;border:1px solid rgba(245,158,11,0.25);}
+
 /* ── ENGAGEMENT DONUT ── */
 .eng-donut-wrap{display:flex;align-items:center;gap:18px;padding:6px 0;flex-wrap:wrap;}
 .eng-donut-svg{flex-shrink:0;}
@@ -673,6 +820,12 @@ body.module-no-filters .filters{display:none;}
       <span class="sb-badge"></span>
       <span class="sb-tooltip">YouTube <em style="font-size:9px;opacity:.6;margin-left:4px">Soon</em></span>
     </div>
+    <div class="nav-item disabled">
+      <svg viewBox="0 0 24 24" fill="#8b8bab" width="22" height="22"><path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 0 1-2.063-2.065 2.062 2.062 0 0 1 2.063-2.063 2.062 2.062 0 0 1 2.063 2.063 2.062 2.062 0 0 1-2.063 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/></svg>
+      <span class="nav-label">LinkedIn</span>
+      <span class="sb-badge"></span>
+      <span class="sb-tooltip">LinkedIn <em style="font-size:9px;opacity:.6;margin-left:4px">Soon</em></span>
+    </div>
   </div>
 
   <!-- Footer -->
@@ -703,6 +856,9 @@ body.module-no-filters .filters{display:none;}
         <a class="social-btn social-btn-li" id="socialLI" href="#" target="_blank" rel="noopener" title="LinkedIn"><svg viewBox="0 0 24 24"><path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 0 1-2.063-2.065 2.062 2.062 0 0 1 2.063-2.063 2.062 2.062 0 0 1 2.063 2.063 2.062 2.062 0 0 1-2.063 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/></svg></a>
       </div>
       <button class="icon-btn" id="btnExportCSV" title="Exportă datele în format CSV"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2-2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>Export CSV</button>
+      <button class="bug-btn" id="btnBugReport" title="Raportează un bug" aria-label="Raportează un bug">
+        <svg viewBox="0 0 24 24"><path d="M8 2l1.88 1.88"/><path d="M14.12 3.88L16 2"/><path d="M9 7.13v-1a3.003 3.003 0 0 1 6 0v1"/><path d="M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6z"/><path d="M12 20v-9"/><path d="M6.53 9C4.6 8.8 3 7.1 3 5"/><path d="M6 13H2"/><path d="M3 21c0-2.1 1.7-3.9 3.8-4"/><path d="M20.97 5c0 2.1-1.6 3.8-3.5 4"/><path d="M22 13h-4"/><path d="M17.2 17c2.1.1 3.8 1.9 3.8 4"/></svg>
+      </button>
       <button class="icon-btn" id="btnRefreshDB" title="Reîncarcă datele"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15"/></svg>Reîncarcă</button>
       <div class="theme-toggle" id="themeSwitch" title="Schimbă tema" role="button" tabindex="0" aria-label="Schimbă tema">
         <span class="tt-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"></path></svg></span>
@@ -755,11 +911,6 @@ body.module-no-filters .filters{display:none;}
           <!-- Single range calendar dropdown -->
           <div class="cal-dropdown cal-range-dropdown" id="calRange"></div>
         </div>
-        <div class="f-bar-sep"></div>
-        <div class="f-bar-field">
-          <span class="f-bar-label">Țară</span>
-          <select class="f-bar-select" id="countryFilter"><option>Toate</option></select>
-        </div>
         <button class="f-search-btn" id="btnSearch">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
           Search
@@ -789,6 +940,30 @@ body.module-no-filters .filters{display:none;}
 <div class="fw-tooltip" id="fwTooltipEl"></div>
 <div class="tooltip" id="tooltip"></div>
 
+<!-- Bug report modal -->
+<div class="modal" id="bugModal" aria-hidden="true" style="position:fixed;inset:0;display:none;align-items:center;justify-content:center;z-index:9990;padding:18px;">
+  <div class="modal-back" id="bugModalBack" style="position:absolute;inset:0;background:rgba(0,0,0,0.65);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);"></div>
+  <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="bugTitle" style="position:relative;width:100%;max-width:520px;">
+    <div class="modal-hdr" style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
+      <div class="modal-title" id="bugTitle" style="font-size:14px;font-weight:800;color:var(--text);letter-spacing:-.2px;">🐛 Raportează un bug</div>
+      <button class="modal-close" type="button" id="bugModalClose" aria-label="Închide" style="width:32px;height:32px;border-radius:9px;border:1px solid var(--border);background:var(--light);color:var(--sub);cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:13px;">✕</button>
+    </div>
+    <div class="bug-modal-body">
+      <textarea class="bug-textarea" id="bugDescription" placeholder="Descrie problema: ce încercai să faci, ce s-a întâmplat, ce te așteptai să se întâmple. Cu cât mai detaliat, cu atât e mai ușor de reprodus." maxlength="5000"></textarea>
+      <div class="bug-context" id="bugContextBox"></div>
+      <div class="bug-hint">Contextul de mai sus se atașează automat la raport — client activ, modul, filtre, browser. Apasă <strong>Cmd/Ctrl+Enter</strong> pentru trimitere rapidă.</div>
+      <div class="bug-actions">
+        <button class="bug-cancel" type="button" id="bugCancel">Anulează</button>
+        <button class="bug-submit" type="button" id="bugSubmit">Trimite raportul</button>
+      </div>
+    </div>
+  </div>
+</div>
+<style>.modal#bugModal.show{display:flex !important;animation:fadeIn 0.2s ease;}</style>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
 <script>
 var COLORS=['#6366f1','#8b5cf6','#ec4899','#06b6d4','#10b981','#f59e0b','#e63946','#2ec4b6','#ff9f1c','#457b9d'];
 var BAR_COLORS=['#6366f1','#8b5cf6','#ec4899','#06b6d4','#10b981'];
@@ -805,7 +980,7 @@ function fmtDMY(d){return pad2(d.getDate())+'/'+pad2(d.getMonth()+1)+'/'+d.getFu
 function fmtISO(d){return d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate());}
 function parseDMY(s){if(!s)return null;s=s.trim();var m=s.match(/^(\d{1,2})[\/\.\-](\d{1,2})[\/\.\-](\d{4})$/);if(!m)return null;var dd=parseInt(m[1],10),mm=parseInt(m[2],10),yy=parseInt(m[3],10);var d=new Date(yy,mm-1,dd);if(d.getFullYear()!==yy||d.getMonth()!==mm-1||d.getDate()!==dd)return null;return d;}
 function fmt(n){if(!n||isNaN(n))return'0';return Number(n).toLocaleString('ro-RO');}
-function getFilters(){var ds=document.getElementById('dateStart').value||'';var de=document.getElementById('dateEnd').value||'';return{dateStart:ds,dateEnd:de,country:document.getElementById('countryFilter').value};}
+function getFilters(){var ds=document.getElementById('dateStart').value||'';var de=document.getElementById('dateEnd').value||'';return{dateStart:ds,dateEnd:de};}
 
 /* ── RANGE CALENDAR PICKER ── */
 (function(){
@@ -1047,13 +1222,14 @@ var CLIENTS=[];
 var ACTIVE_MODULE='content';
 
 var MODULES=[
-  {id:'content', label:'Content',  icon:'<svg viewBox="0 0 24 24"><path d="M3 3h18v4H3z"/><path d="M3 11h12v10H3z"/><path d="M17 11h4v10h-4z"/></svg>'},
-  {id:'audience',label:'Audience', icon:'<svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>'},
-  {id:'ads',     label:'Meta Ads', icon:'<svg viewBox="0 0 24 24"><path d="M3 11l18-7-7 18-2-9-9-2z"/></svg>', badge:'Soon'},
-  {id:'goals',   label:'Goals',    icon:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>', badge:'Soon'},
-  {id:'reports', label:'Reports',  icon:'<svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M16 13H8"/><path d="M16 17H8"/><path d="M10 9H8"/></svg>'}
+  {id:'content', label:'Content',     icon:'<svg viewBox="0 0 24 24"><path d="M3 3h18v4H3z"/><path d="M3 11h12v10H3z"/><path d="M17 11h4v10h-4z"/></svg>'},
+  {id:'audience',label:'Audience',    icon:'<svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>'},
+  {id:'ads',     label:'Meta Ads',    icon:'<svg viewBox="0 0 24 24"><path d="M3 11l18-7-7 18-2-9-9-2z"/></svg>', badge:'Soon'},
+  {id:'goals',   label:'Goals',       icon:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>', badge:'Soon'},
+  {id:'reports', label:'Reports',     icon:'<svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M16 13H8"/><path d="M16 17H8"/><path d="M10 9H8"/></svg>'},
+  {id:'integrations',label:'Integrations',icon:'<svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>', badge:'Soon'}
 ];
-var STATIC_MODULES={ads:1,goals:1,reports:1}; // don't need server data
+var STATIC_MODULES={ads:1,goals:1,reports:1,integrations:1}; // don't need server data
 
 function renderModuleTabs(){
   var bar=document.getElementById('moduleTabs');
@@ -1175,8 +1351,6 @@ function renderDashboard(data){
     loadData(); return;
   }
   window._firstLoad=false;
-  var cc=document.getElementById('countryFilter');var selC=cc.value;
-  cc.innerHTML=data.countries.map(function(c){return'<option '+(c===selC?'selected':'')+'>'+c+'</option>';}).join('');
   var now=new Date();
   document.getElementById('lastUpdate').innerHTML='Actualizat: '+now.toLocaleTimeString('ro-RO')+(data.dbLastUpdate?' &nbsp;·&nbsp; DB: '+data.dbLastUpdate+' <span style="display:inline-block;width:7px;height:7px;background:#10b981;border-radius:50%;margin-left:3px;vertical-align:middle;animation:pulse 2s infinite"></span>':'');
   renderActiveModule(data);
@@ -1185,46 +1359,283 @@ function renderDashboard(data){
 
 function renderActiveModule(data){
   switch(ACTIVE_MODULE){
-    case 'audience': renderAudienceModule(data); break;
-    case 'ads':      renderAdsModule(); break;
-    case 'goals':    renderGoalsModule(); break;
-    case 'reports':  renderReportsModule(); break;
+    case 'audience':    renderAudienceModule(data); break;
+    case 'ads':         renderAdsModule(); break;
+    case 'goals':       renderGoalsModule(); break;
+    case 'reports':     renderReportsModule(); break;
+    case 'integrations':renderIntegrationsModule(); break;
     case 'content':
-    default:         renderContentModule(data);
+    default:            renderContentModule(data);
   }
 }
 
 function _kpiBlock(data){
   var kpiKeys=['reach','views','reactions','linkClicks','comments','shares','engagementRate'];
   var kpiLabels=['Reach','Vizualizări','Reacții','Link Clicks','Comentarii','Share-uri','Engage Rate'];
+  var prevLabel=data.prevPeriod?data.prevPeriod.label:null;
   return '<div class="kpi-grid">'+kpiKeys.map(function(key,i){
     var curr=data.kpis[key]||0;var prev=data.prevKpis?(data.prevKpis[key]||0):0;
-    var diff=prev>0?Math.round((curr-prev)/prev*100):null;
-    var badge='';if(diff!==null){var cls=diff>=0?'pos':'neg';var arrow=diff>=0?'▲':'▼';badge='<div class="kpi-badge '+cls+'">'+arrow+' '+Math.abs(diff)+'% vs luna prec.</div>';}
+    var diff=(prevLabel && prev>0)?Math.round((curr-prev)/prev*100):null;
+    var badge='';
+    if(diff!==null){
+      var cls=diff>=0?'pos':'neg';
+      var arrow=diff>=0?'▲':'▼';
+      badge='<div class="kpi-badge '+cls+'" title="vs '+prevLabel+'">'+arrow+' '+Math.abs(diff)+'% vs perioada anterioară</div>';
+    }
     var valStr=(key==='engagementRate')?curr.toFixed(2)+'%':fmt(curr);
     return '<div class="kpi-card"><div class="kpi-accent"></div><div class="kpi-body"><div class="kpi-label">'+kpiLabels[i]+'</div><div class="kpi-val">'+valStr+'</div>'+badge+'</div></div>';
   }).join('')+'</div>';
 }
 
+function _periodLabel(){
+  var ds=document.getElementById('dateStart').value;
+  var de=document.getElementById('dateEnd').value;
+  function f(iso){if(!iso)return '';var p=iso.split('-');return p[2]+'/'+p[1]+'/'+p[0];}
+  return (ds && de) ? (f(ds)+' – '+f(de)) : 'tot intervalul';
+}
+
+function _arrow(delta){
+  if(delta===null||delta===undefined||isNaN(delta))return '';
+  var cls=delta>=0?'sum-up':'sum-down';
+  var arr=delta>=0?'▲':'▼';
+  return ' (<span class="'+cls+'">'+arr+' '+Math.abs(delta)+'%</span>)';
+}
+
+function renderSummaryCard(data){
+  var s=data.summary||{};
+  var prev=data.prevPeriod;
+  var periodLine='Perioadă: <strong>'+_periodLabel()+'</strong>'+
+    (prev?' <span class="sum-prev">· vs '+_esc(prev.label)+'</span>':'');
+  var topTypeStr=s.topType?'<strong>'+_esc(s.topType.type)+'</strong> ('+fmt(s.topType.avgReach)+' reach mediu)':'—';
+  var narrative='Au fost publicate <strong>'+s.posts+'</strong> postări'+_arrow(s.postsDelta)+', '+
+    'generând <strong>'+fmt(s.reach)+'</strong> reach total'+_arrow(s.reachDelta)+
+    ' și <strong>'+fmt(s.views)+'</strong> vizualizări'+_arrow(s.viewsDelta)+'. '+
+    'Engagement rate mediu: <strong>'+s.engagementRate.toFixed(2)+'%</strong>. '+
+    'Cel mai performant tip: '+topTypeStr+'.';
+  if(!s.posts){narrative='Nu există postări în perioada selectată.';}
+  return '<div class="sum-card"><div class="sum-period">'+periodLine+'</div><div class="sum-narrative">'+narrative+'</div></div>';
+}
+
+function _bwCardHtml(p, kind){
+  if(!p)return '<div class="bw-card '+(kind==='best'?'bw-best':'bw-worst')+'"><div class="bw-title">'+(kind==='best'?'🏆 Cea mai bună postare':'📉 Postare cu underperformance')+'</div><div class="empty" style="padding:20px 0">Nu există date</div></div>';
+  var icon=kind==='best'?'🏆':'📉';
+  var title=kind==='best'?'Cea mai bună postare':'Postare cu underperformance';
+  var typePill=p.type?'<span class="bw-pill">'+_esc(p.type)+'</span>':'';
+  var linkBtn=p.link?'<a class="bw-link" href="'+_esc(p.link)+'" target="_blank" title="Deschide postarea">↗</a>':'';
+  return '<div class="bw-card '+(kind==='best'?'bw-best':'bw-worst')+'">'+linkBtn+
+    '<div class="bw-hdr"><div class="bw-title">'+icon+' '+title+'</div>'+typePill+'</div>'+
+    '<div class="bw-meta">'+_esc(p.data||'')+'<span class="dot-sep">·</span>'+_esc(p.pagina||'')+'</div>'+
+    (p.descriere?'<div class="bw-desc">'+_esc(p.descriere)+'</div>':'')+
+    '<div class="bw-stats">'+
+      '<div class="bw-stat"><div class="bw-stat-label">Reach</div><div class="bw-stat-val">'+fmt(p.reach||0)+'</div></div>'+
+      '<div class="bw-stat"><div class="bw-stat-label">Views</div><div class="bw-stat-val">'+fmt(p.views||0)+'</div></div>'+
+      '<div class="bw-stat"><div class="bw-stat-label">Engage</div><div class="bw-stat-val">'+fmt((p.reactions||0)+(p.comments||0)+(p.shares||0))+'</div></div>'+
+      '<div class="bw-stat"><div class="bw-stat-label">ER %</div><div class="bw-stat-val">'+(p.engagementRate||0).toFixed(2)+'</div></div>'+
+    '</div>'+
+  '</div>';
+}
+
+function renderDayOfWeek(byDow){
+  var wrap=document.getElementById('dowWrap');
+  if(!wrap)return;
+  var WD=['Lu','Ma','Mi','Jo','Vi','Sâ','Du'];
+  var totalCount=byDow.reduce(function(s,d){return s+d.count;},0);
+  if(!totalCount){wrap.innerHTML='<div class="empty">Nu există date</div>';return;}
+  var max=Math.max.apply(null,byDow.map(function(d){return d.avgReach;}));
+  if(!max)max=1;
+  wrap.innerHTML=byDow.map(function(d,i){
+    var pct=Math.max(4,Math.round(d.avgReach/max*100));
+    return '<div class="dow-row"><div class="dow-name">'+WD[i]+'</div><div class="dow-bar-track"><div class="dow-bar-fill" style="width:'+pct+'%">'+(d.count?fmt(d.avgReach):'')+'</div></div><div class="dow-count">'+d.count+'×</div></div>';
+  }).join('');
+}
+
+function renderCadence(c){
+  var wrap=document.getElementById('cadenceWrap');
+  if(!wrap)return;
+  var grade=c.grade||'—';
+  var gCls='gNA';
+  if(['A','B','C','D','F'].indexOf(grade)>=0)gCls='g'+grade;
+  wrap.innerHTML=
+    '<div class="cad-stat"><div class="cad-stat-label">Postări în perioadă</div><div class="cad-stat-val">'+(c.posts||0)+'</div><div class="cad-stat-sub">peste '+(c.daysCovered||0)+' zile</div></div>'+
+    '<div class="cad-stat"><div class="cad-stat-label">Postări / săptămână</div><div class="cad-stat-val">'+(c.postsPerWeek||0)+'</div><div class="cad-stat-sub">media perioadei</div></div>'+
+    '<div class="cad-stat"><div class="cad-stat-label">Cea mai lungă pauză</div><div class="cad-stat-val">'+(c.longestGapDays||0)+' z</div><div class="cad-stat-sub">între postări</div></div>'+
+    '<div class="cad-stat"><div class="cad-stat-label">Consistență</div><div style="display:flex;align-items:center;gap:10px;"><div class="cad-stat-val">'+(c.consistencyScore||0)+'</div><div class="cad-grade '+gCls+'">'+grade+'</div></div><div class="cad-stat-sub">scor 0–100</div></div>';
+}
+
 function renderContentModule(data){
-  var top10Html=data.top10.map(function(p,i){return'<div class="post-row"><div class="p-rank">'+(i+1)+'</div><div class="p-main"><div class="p-page">'+p.pagina+'</div><div class="p-desc">'+p.descriere+'</div></div><div class="p-country">'+p.country+'</div><div class="p-num big">'+fmt(p.reach)+'</div><div class="p-num">'+fmt(p.views)+'</div><div class="p-num">'+(p.linkClicks?fmt(p.linkClicks):'—')+'</div><div class="p-num">'+p.engagementRate.toFixed(2)+'%</div><div class="p-link">'+(p.link?'<a href="'+p.link+'" target="_blank">↗</a>':'—')+'</div></div>';}).join('');
+  var top10Html=data.top10.map(function(p,i){return'<div class="post-row"><div class="p-rank">'+(i+1)+'</div><div class="p-main"><div class="p-page">'+p.pagina+'</div><div class="p-desc">'+p.descriere+'</div></div><div class="p-country">'+(p.data||'—')+'</div><div class="p-num big">'+fmt(p.reach)+'</div><div class="p-num">'+fmt(p.views)+'</div><div class="p-num">'+(p.linkClicks?fmt(p.linkClicks):'—')+'</div><div class="p-num">'+p.engagementRate.toFixed(2)+'%</div><div class="p-link">'+(p.link?'<a href="'+p.link+'" target="_blank">↗</a>':'—')+'</div></div>';}).join('');
   document.getElementById('mainContent').innerHTML=
+    renderSummaryCard(data)+
     _kpiBlock(data)+
+    '<div><div class="section-title">📈 Trend Urmăritori (perioada selectată)</div><div class="glass-card" id="miniFollowersWrap"></div></div>'+
+    '<div class="bw-grid">'+_bwCardHtml(data.bestPost,'best')+_bwCardHtml(data.worstPost,'worst')+'</div>'+
     '<div class="two-col">'+
       '<div><div class="section-title">📈 Evoluție Reach în Timp</div><div class="glass-card" id="lineChartWrap"><div class="chart-legend"><div class="legend-item"><div class="legend-dot" style="background:#6366f1"></div>Reach</div><div class="legend-item"><div class="legend-dash" style="background:#8b5cf6"></div>Vizualizări</div></div><div id="lineChartContainer"></div></div></div>'+
       '<div><div class="section-title">💬 Mix Engagement</div><div class="glass-card" id="engDonutWrap"></div></div>'+
     '</div>'+
     '<div class="two-col">'+
-      '<div><div class="section-title">📑 Performanță pe Tip Postare</div><div class="glass-card" id="postTypeWrap"></div></div>'+
+      '<div><div class="section-title">📅 Performanță pe Zi a Săptămânii</div><div class="glass-card" id="dowWrap"></div></div>'+
       '<div><div class="section-title">📊 Distribuție Reach</div><div class="glass-card" id="reachHistWrap"></div></div>'+
     '</div>'+
+    '<div><div class="section-title">📑 Performanță pe Tip Postare</div><div class="glass-card" id="postTypeWrap"></div></div>'+
+    '<div><div class="section-title">🏷️ Topics & Hashtags</div><div class="glass-card" id="topicsWrap"></div></div>'+
     '<div><div class="section-title">⏰ Cel mai bun moment pentru postare</div><div class="glass-card" id="heatmapWrap"></div></div>'+
-    '<div><div class="section-title">📋 Top 10 Postări după Reach</div><div class="glass-card" style="padding:0;overflow:hidden"><div class="post-hdr"><div>#</div><div>Pagina / Descriere</div><div>Țară</div><div style="text-align:right">Reach</div><div style="text-align:right">Views</div><div style="text-align:right">Clicks</div><div style="text-align:right">ER %</div><div>🔗</div></div>'+(data.top10.length?top10Html:'<div class="empty">Nu există date</div>')+'</div></div>';
+    '<div><div class="section-title">📋 Top 10 Postări după Reach</div><div class="glass-card" style="padding:0;overflow:hidden"><div class="post-hdr"><div>#</div><div>Pagina / Descriere</div><div>Data</div><div style="text-align:right">Reach</div><div style="text-align:right">Views</div><div style="text-align:right">Clicks</div><div style="text-align:right">ER %</div><div>🔗</div></div>'+(data.top10.length?top10Html:'<div class="empty">Nu există date</div>')+'</div></div>'+
+    '<div><div class="section-title">⚡ Cadență Postări</div><div class="cad-strip" id="cadenceWrap"></div></div>';
+  renderMiniFollowers(data.followersData);
   renderLineChart(data.chartData);
   renderEngagementDonut(data.engagementMix);
+  renderDayOfWeek(data.byDow||[]);
   renderPostTypeBars(data.byType);
   renderReachHistogram(data.reachBuckets);
+  renderTopics(data.topics||{});
   renderHeatmap(data.byHour);
+  renderCadence(data.cadence||{});
+}
+
+/* ── Mini followers chart (compact version of Audience chart) ── */
+function renderMiniFollowers(fd){
+  var wrap=document.getElementById('miniFollowersWrap');
+  if(!wrap)return;
+  var dv=(fd && fd.all && fd.all.dailyValues)||[];
+  if(!dv.length){
+    wrap.innerHTML='<div class="empty" style="padding:20px;line-height:1.65">Datele de urmăritori nu sunt disponibile.<br><small>Adaugă un tab <code>'+_esc(ACTIVE_CLIENT||'<slug>')+'-fb-fl</code> cu exportul Meta Audience pentru a vedea trendul.</small></div>';
+    return;
+  }
+  var W=720,H=80,PL=4,PR=4,PT=6,PB=6;
+  var gW=W-PL-PR,gH=H-PT-PB,n=dv.length;
+  var maxV=Math.max(1,Math.max.apply(null,dv.map(function(d){return d.value;})));
+  var minV=Math.min(0,Math.min.apply(null,dv.map(function(d){return d.value;})));
+  var span=Math.max(1,maxV-minV);
+  var xStep=n>1?gW/(n-1):0;
+  function rx(i){return PL+(n>1?i*xStep:gW/2);}
+  function ry(v){return PT+gH-((v-minV)/span)*gH;}
+  var pts=dv.map(function(d,i){return{x:rx(i),y:ry(d.value)};});
+  var path='M'+pts[0].x+','+pts[0].y;
+  for(var i=1;i<pts.length;i++){
+    var mx=(pts[i-1].x+pts[i].x)/2;
+    path+=' C'+mx+','+pts[i-1].y+' '+mx+','+pts[i].y+' '+pts[i].x+','+pts[i].y;
+  }
+  var area=path+' L'+pts[n-1].x+','+(PT+gH)+' L'+PL+','+(PT+gH)+' Z';
+  var svg='<svg viewBox="0 0 '+W+' '+H+'" preserveAspectRatio="none" class="mini-fl-svg" style="height:80px"><defs><linearGradient id="mflg" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#10b981" stop-opacity="0.3"/><stop offset="100%" stop-color="#10b981" stop-opacity="0"/></linearGradient></defs><path d="'+area+'" fill="url(#mflg)"/><path d="'+path+'" fill="none" stroke="#10b981" stroke-width="2" stroke-linecap="round"/></svg>';
+
+  var total=fd.all.total||0, avg=fd.all.avgPerDay||0, prevDiff=fd.all.prevDiff||0, prevPct=fd.all.prevPct;
+  var pctStr=(prevPct!==null && prevPct!==undefined && !isNaN(prevPct))?((prevDiff>=0?'+':'')+prevPct+'%'):'—';
+  var pctCls=prevDiff>0?'pos':(prevDiff<0?'neg':'');
+  var stats=
+    '<div class="mini-fl-row"><span class="mini-fl-label">Total</span><span class="mini-fl-val">'+fmt(total)+'</span></div>'+
+    '<div class="mini-fl-row"><span class="mini-fl-label">Pe zi</span><span class="mini-fl-val">+'+fmt(avg)+'</span></div>'+
+    '<div class="mini-fl-row"><span class="mini-fl-label">vs prec.</span><span class="mini-fl-delta '+pctCls+'">'+pctStr+'</span></div>';
+
+  wrap.innerHTML='<div class="mini-fl-wrap">'+svg+'<div class="mini-fl-stats">'+stats+'</div></div>';
+}
+
+/* ── Topics & Hashtags ── */
+function renderTopics(t){
+  var wrap=document.getElementById('topicsWrap');
+  if(!wrap)return;
+  var topHashtags=(t.topHashtags||[]);
+  var totalPosts=t.totalPosts||0;
+  var withHashtag=t.postsWithHashtag||0;
+  var unique=t.uniqueHashtags||0;
+  var withoutPct=totalPosts>0?Math.round((totalPosts-withHashtag)/totalPosts*100):0;
+
+  var leftHtml;
+  if(!topHashtags.length){
+    leftHtml='<div class="tag-empty"><strong>Nu am detectat hashtag-uri în descrierile postărilor.</strong><br><br>Pentru a debloca această secțiune, include <code>#hashtag</code>-uri în textul postărilor — extragerea se face automat la fiecare refresh.</div>';
+  } else {
+    var maxR=topHashtags[0].avgReach||1;
+    leftHtml='<div class="tags-list">'+
+      '<div class="pt-hdr"><div>Hashtag</div><div>Reach mediu</div><div>Postări</div><div>ER mediu</div></div>'+
+      topHashtags.map(function(h){
+        var pct=Math.max(4,Math.round(h.avgReach/maxR*100));
+        return '<div class="tag-row"><div class="tag-name">'+_esc(h.tag)+'</div><div class="tag-bar-track"><div class="tag-bar-fill" style="width:'+pct+'%">'+fmt(h.avgReach)+'</div></div><div class="tag-count">'+h.count+'×</div><div class="tag-er">'+h.avgEr.toFixed(2)+'%</div></div>';
+      }).join('')+
+    '</div>';
+  }
+
+  var rightHtml=
+    '<div class="tag-meta-grid">'+
+      '<div class="tag-meta"><div class="tag-meta-label">Hashtag-uri unice</div><div class="tag-meta-val">'+unique+'</div></div>'+
+      '<div class="tag-meta"><div class="tag-meta-label">% fără hashtag</div><div class="tag-meta-val">'+withoutPct+'%</div></div>'+
+    '</div>'+
+    '<div class="lst-card">'+
+      '<div class="lst-hdr"><div class="lst-icon">👂</div><div class="lst-title">Listening extern</div><span class="lst-pill">Soon</span></div>'+
+      '<div class="lst-body">Această secțiune analizează doar conținutul propriu al paginii. Pentru a urmări <strong>menționări externe</strong>, <strong>sentiment</strong> și <strong>discuții despre brand</strong> în afara paginii, e nevoie de:</div>'+
+      '<div class="lst-features">'+
+        '<div class="lst-feat">Meta Graph API + Page Access Token (pentru comentarii și menționări)</div>'+
+        '<div class="lst-feat">Sentiment AI (Gemini / Claude) aplicat pe comentarii</div>'+
+        '<div class="lst-feat">Mentions provider (Talkwalker, Brandwatch, Mention.com)</div>'+
+      '</div>'+
+    '</div>';
+
+  wrap.innerHTML='<div class="topics-grid"><div>'+leftHtml+'</div><div>'+rightHtml+'</div></div>';
+}
+
+/* ── Integrations module ── */
+function renderIntegrationsModule(){
+  var groups=[
+    { title:'CRM',                  items:[
+      {n:'HubSpot',     i:'H', c:'#ff7a59', d:'Sincronizează contacte și activitate.'},
+      {n:'Salesforce',  i:'S', c:'#00a1e0', d:'Conectează lead-urile la pipeline.'},
+      {n:'Pipedrive',   i:'P', c:'#000',    d:'Activitate socială per deal.'}
+    ]},
+    { title:'Project Management',   items:[
+      {n:'Asana',       i:'A', c:'#f06a6a', d:'Task-uri create din comentarii/menționări.'},
+      {n:'Trello',      i:'T', c:'#0079bf', d:'Card-uri pentru planul editorial.'},
+      {n:'Notion',      i:'N', c:'#000',    d:'Sync notițe și planificări.'},
+      {n:'Jira',        i:'J', c:'#0052cc', d:'Tichete pentru bug-uri și feedback.'}
+    ]},
+    { title:'Communication',        items:[
+      {n:'Slack',          i:'#', c:'#4a154b', d:'Notificări și rapoarte zilnice.'},
+      {n:'Microsoft Teams',i:'T', c:'#5059c9', d:'Alerte și mențiuni în canale.'},
+      {n:'Discord',        i:'D', c:'#5865f2', d:'Notificări pentru community managers.'}
+    ]},
+    { title:'Video & Creative',     items:[
+      {n:'Vidyard',     i:'V', c:'#ed3030', d:'Statistici pentru video pe site.'},
+      {n:'Loom',        i:'L', c:'#625df5', d:'Atașează walkthroughs la rapoarte.'},
+      {n:'Adobe CC',    i:'Ai',c:'#fa0f00', d:'Sincronizează asset-urile creative.'},
+      {n:'Canva',       i:'C', c:'#00c4cc', d:'Design + publicare directă.'}
+    ]},
+    { title:'Influencer & Outreach',items:[
+      {n:'Upfluence',   i:'U', c:'#5b3df3', d:'Identifică creatori potriviți.'},
+      {n:'Aspire',      i:'A', c:'#000',    d:'Campanii cu creatori locali.'}
+    ]},
+    { title:'DAM & Storage',        items:[
+      {n:'Widen',           i:'W', c:'#0d9bdb', d:'Asset library cu metadate.'},
+      {n:'Bynder',          i:'B', c:'#00a4f0', d:'Brand portal centralizat.'},
+      {n:'Google Drive',    i:'D', c:'#0f9d58', d:'Snapshot-uri și exporturi.'}
+    ]},
+    { title:'Marketing & Analytics',items:[
+      {n:'Google My Business',i:'G',c:'#4285f4',d:'Reviews și posts locale.'},
+      {n:'Google Analytics',  i:'A',c:'#e8710a',d:'Atribuie traficul social.'},
+      {n:'Mailchimp',         i:'M',c:'#ffe01b',d:'Segmente bazate pe engagement social.'},
+      {n:'Looker Studio',     i:'L',c:'#4285f4',d:'Rapoarte custom multi-source.'}
+    ]}
+  ];
+  var html='<div class="int-wrap">'+
+    '<div class="int-hero">'+
+      '<div class="mod-empty-icon">🔗</div>'+
+      '<div class="int-hero-title">Integrations</div>'+
+      '<div class="int-hero-sub">Conectează dashboard-ul cu uneltele pe care echipa le folosește deja: CRM, project management, comunicare, asset management. Toate sunt în pregătire — alege ce vrei să prioritizez la următoarea iterație.</div>'+
+    '</div>'+
+    groups.map(function(g){
+      return '<div class="int-cat">'+
+        '<div class="int-cat-title">'+_esc(g.title)+'</div>'+
+        '<div class="int-grid">'+
+          g.items.map(function(it){
+            return '<div class="int-card">'+
+              '<div class="int-status">Soon</div>'+
+              '<div class="int-icon" style="background:'+it.c+'">'+_esc(it.i)+'</div>'+
+              '<div class="int-name">'+_esc(it.n)+'</div>'+
+              '<div class="int-desc">'+_esc(it.d)+'</div>'+
+            '</div>';
+          }).join('')+
+        '</div>'+
+      '</div>';
+    }).join('')+
+  '</div>';
+  document.getElementById('mainContent').innerHTML=html;
 }
 
 /* ── Engagement donut ── */
@@ -1783,6 +2194,98 @@ setTimeout(function(){
   window._initCalendars && window._initCalendars();
   initClients();
 }, 300);
+
+/* ══════════════════════════════════════════════
+   BUG REPORT
+══════════════════════════════════════════════ */
+function _showToast(msg, kind){
+  var t=document.getElementById('toast');
+  if(!t)return;
+  t.className='toast '+(kind||'')+' show';
+  t.innerHTML=msg;
+  setTimeout(function(){t.classList.remove('show');},3200);
+}
+function _bugContext(){
+  var ds=(document.getElementById('dateStart')||{}).value||'';
+  var de=(document.getElementById('dateEnd')||{}).value||'';
+  var clientName=(CLIENTS.find(function(c){return c.id===ACTIVE_CLIENT;})||{}).name||'(none)';
+  var module=(MODULES.find(function(m){return m.id===ACTIVE_MODULE;})||{}).label||ACTIVE_MODULE;
+  return {
+    client:    clientName+' ['+(ACTIVE_CLIENT||'-')+']',
+    module:    module,
+    filters:   'period='+(ds||'-')+'..'+(de||'-'),
+    userAgent: navigator.userAgent,
+    screen:    (window.innerWidth||0)+'x'+(window.innerHeight||0)+' @'+(window.devicePixelRatio||1)+'x'
+  };
+}
+function _renderBugContext(){
+  var box=document.getElementById('bugContextBox');
+  if(!box)return;
+  var ctx=_bugContext();
+  box.innerHTML=
+    '<div class="bug-context-row"><div class="bug-context-key">Client</div><div class="bug-context-val">'+_esc(ctx.client)+'</div></div>'+
+    '<div class="bug-context-row"><div class="bug-context-key">Modul</div><div class="bug-context-val">'+_esc(ctx.module)+'</div></div>'+
+    '<div class="bug-context-row"><div class="bug-context-key">Filtre</div><div class="bug-context-val">'+_esc(ctx.filters)+'</div></div>'+
+    '<div class="bug-context-row"><div class="bug-context-key">Browser</div><div class="bug-context-val">'+_esc(ctx.userAgent)+'</div></div>'+
+    '<div class="bug-context-row"><div class="bug-context-key">Screen</div><div class="bug-context-val">'+_esc(ctx.screen)+'</div></div>';
+}
+function openBugModal(){
+  var m=document.getElementById('bugModal');
+  if(!m)return;
+  _renderBugContext();
+  var btn=document.getElementById('bugSubmit');
+  btn.disabled=false; btn.textContent='Trimite raportul'; btn.classList.remove('success');
+  m.classList.add('show'); m.setAttribute('aria-hidden','false');
+  setTimeout(function(){var ta=document.getElementById('bugDescription'); if(ta){ta.focus();}},60);
+}
+function closeBugModal(){
+  var m=document.getElementById('bugModal');
+  if(!m)return;
+  m.classList.remove('show'); m.setAttribute('aria-hidden','true');
+}
+function submitBugFromUI(){
+  var ta=document.getElementById('bugDescription');
+  var btn=document.getElementById('bugSubmit');
+  var description=(ta&&ta.value||'').trim();
+  if(description.length<5){_showToast('Adaugă o descriere mai detaliată.','error');return;}
+  btn.disabled=true; btn.textContent='Se trimite...';
+  var ctx=_bugContext();
+  google.script.run
+    .withSuccessHandler(function(res){
+      if(res&&res.ok){
+        btn.textContent='✓ Trimis'; btn.classList.add('success');
+        if(ta) ta.value='';
+        _showToast('🐛 Raportul a fost trimis. Mulțumim!','success');
+        setTimeout(closeBugModal,500);
+      } else {
+        btn.disabled=false; btn.textContent='Trimite raportul';
+        _showToast((res&&res.error)||'Eroare la trimitere.','error');
+      }
+    })
+    .withFailureHandler(function(err){
+      btn.disabled=false; btn.textContent='Trimite raportul';
+      _showToast('Eroare: '+(err&&err.message?err.message:err),'error');
+    })
+    .submitBugReport({
+      description: description,
+      client:      ctx.client,
+      module:      ctx.module,
+      filters:     ctx.filters,
+      userAgent:   ctx.userAgent,
+      screen:      ctx.screen
+    }, _token());
+}
+document.getElementById('btnBugReport').addEventListener('click', openBugModal);
+document.getElementById('bugModalClose').addEventListener('click', closeBugModal);
+document.getElementById('bugCancel').addEventListener('click', closeBugModal);
+document.getElementById('bugModalBack').addEventListener('click', closeBugModal);
+document.getElementById('bugSubmit').addEventListener('click', submitBugFromUI);
+document.addEventListener('keydown', function(e){
+  var m=document.getElementById('bugModal');
+  if(!m||!m.classList.contains('show'))return;
+  if(e.key==='Escape')closeBugModal();
+  if((e.metaKey||e.ctrlKey) && e.key==='Enter')submitBugFromUI();
+});
 </script>
 </body>
 </html>

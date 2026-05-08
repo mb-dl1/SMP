@@ -20,6 +20,7 @@ const PROP = {
 // Per-client tab names are <slug>-fb-{qr,fl,db}. The dashboard reads the qr (query) tab.
 const TAB_SUFFIX = { qr: '-fb-qr', followers: '-fb-fl' };
 const AUDIT_TAB  = '_audit-log';
+const BUGS_TAB   = '_bug-reports';
 
 // Header aliases for the qr tab. First match wins, case-insensitive, trimmed.
 const COL_ALIASES = {
@@ -308,21 +309,33 @@ function getDashboardData(filters, token, clientId) {
   const country   = filters.country  || 'Toate';
   const postType  = filters.postType || 'Toate';
 
-  const today = new Date();
-  const prevStart = atStartOfDay_(new Date(today.getFullYear(), today.getMonth() - 1, 1));
-  const prevEnd   = atEndOfDay_(new Date(today.getFullYear(), today.getMonth(), 0));
+  // Smart prior period: same length as current, immediately before. Skipped if no current range.
+  let prevStart = null, prevEnd = null;
+  if (dateStart && dateEnd) {
+    const periodMs = dateEnd.getTime() - dateStart.getTime();
+    prevEnd   = new Date(dateStart.getTime() - 1);
+    prevStart = new Date(prevEnd.getTime() - periodMs);
+    prevStart.setHours(0, 0, 0, 0);
+  }
 
   const tz = Session.getScriptTimeZone();
 
   // Single pass over rows: build current/prev KPIs, byCountry, monthly chart, last-update,
-  // plus content-module aggregations (by type, by hour, reach distribution).
+  // post-type / by-hour / by-dow / reach distribution / best & worst post / cadence.
   const cur = blankKpis_();
   const prev = blankKpis_();
   const byCountry = {};
   const monthly = {};
-  const byType = {};                                        // type → { count, totalReach, totalEng }
+  const monthlyPrev = {};                                   // same months as current, but prior-period values keyed by same yyyy-MM offset
+  const byType = {};
   const byHour = new Array(7 * 24).fill(0).map(() => ({ count: 0, totalReach: 0 }));
-  const reachBuckets = [0, 0, 0, 0, 0];                     // <1k, 1k-5k, 5k-10k, 10k-25k, 25k+
+  const byDow  = new Array(7).fill(0).map(() => ({ count: 0, totalReach: 0, totalEng: 0 }));
+  const reachBuckets = [0, 0, 0, 0, 0];
+  const hashtagAgg = {};                                    // hashtag(lowercase) → { display, count, totalReach, totalEng }
+  let postsWithHashtag = 0;
+  let bestPost = null, worstPost = null;
+  let curPostCount = 0, prevPostCount = 0;
+  const curDates = [];                                       // for cadence stats
   let maxDate = null;
   const filtered = [];
 
@@ -343,6 +356,8 @@ function getDashboardData(filters, token, clientId) {
         (!dateEnd   || rDate <= dateEnd)) {
       addToKpis_(cur, r, COL);
       filtered.push(r);
+      curPostCount++;
+      curDates.push(new Date(rDate));
 
       if (COL.country != null) {
         const c = r[COL.country] || 'Unknown';
@@ -355,7 +370,7 @@ function getDashboardData(filters, token, clientId) {
       monthly[mk].reach += Number(r[COL.reach]) || 0;
       monthly[mk].views += Number(r[COL.views]) || 0;
 
-      // ── post-type aggregation ──
+      // post-type aggregation
       if (COL.tip != null) {
         const t = (r[COL.tip] || '').toString().trim() || 'Necunoscut';
         if (!byType[t]) byType[t] = { count: 0, totalReach: 0, totalEng: 0 };
@@ -365,27 +380,83 @@ function getDashboardData(filters, token, clientId) {
         byType[t].totalEng   += eng;
       }
 
-      // ── day-of-week × hour heatmap (Mon=0…Sun=6) ──
+      // day-of-week × hour heatmap + day-of-week summary
       if (rDate && !isNaN(rDate.getTime())) {
-        const dow  = (rDate.getDay() + 6) % 7;              // shift Sun=0 → Mon=0
+        const dow  = (rDate.getDay() + 6) % 7;
         const hour = rDate.getHours();
         const slot = byHour[dow * 24 + hour];
         slot.count++;
         slot.totalReach += reachVal;
+
+        const eng = (Number(r[COL.reactions]) || 0) + (Number(r[COL.comments]) || 0) + (Number(r[COL.shares]) || 0);
+        byDow[dow].count++;
+        byDow[dow].totalReach += reachVal;
+        byDow[dow].totalEng   += eng;
       }
 
-      // ── reach distribution histogram ──
       reachBuckets[reachBucketIdx_(reachVal)]++;
+
+      // hashtag aggregation (from description column, if present)
+      if (COL.descriere != null) {
+        const hashtags = extractHashtags_(r[COL.descriere]);
+        if (hashtags.length) {
+          postsWithHashtag++;
+          const eng = (Number(r[COL.reactions]) || 0) + (Number(r[COL.comments]) || 0) + (Number(r[COL.shares]) || 0);
+          // Use a Set to count each hashtag once per post even if it appears multiple times.
+          const seen = new Set();
+          hashtags.forEach(h => {
+            const key = h.toLowerCase();
+            if (seen.has(key)) return;
+            seen.add(key);
+            if (!hashtagAgg[key]) hashtagAgg[key] = { display: h, count: 0, totalReach: 0, totalEng: 0 };
+            hashtagAgg[key].count++;
+            hashtagAgg[key].totalReach += reachVal;
+            hashtagAgg[key].totalEng   += eng;
+          });
+        }
+      }
+
+      // best / worst post tracking
+      const postSnapshot = () => buildPostSnapshot_(r, tz, COL);
+      if (!bestPost  || reachVal > bestPost._reach)  bestPost  = Object.assign(postSnapshot(), { _reach: reachVal });
+      if (!worstPost || reachVal < worstPost._reach) worstPost = Object.assign(postSnapshot(), { _reach: reachVal });
     }
 
-    if (matchesFilters && rDate && rDate >= prevStart && rDate <= prevEnd) {
+    if (prevStart && prevEnd && matchesFilters && rDate && rDate >= prevStart && rDate <= prevEnd) {
       addToKpis_(prev, r, COL);
+      prevPostCount++;
     }
   });
+
+  // Cadence stats
+  const cadence = computeCadence_(curDates, dateStart, dateEnd);
+
+  // Summary narrative
+  const summary = buildSummary_(cur, prev, curPostCount, prevPostCount, byType, prevStart, prevEnd, tz);
+
+  // Strip trackers from best/worst payloads
+  if (bestPost)  delete bestPost._reach;
+  if (worstPost) delete worstPost._reach;
+  if (bestPost && worstPost && curPostCount < 2) worstPost = null;   // a single post can't be both
 
   return {
     kpis:       finalizeKpis_(cur),
     prevKpis:   finalizeKpis_(prev),
+    prevPeriod: prevStart && prevEnd ? {
+      start: Utilities.formatDate(prevStart, tz, 'dd/MM/yyyy'),
+      end:   Utilities.formatDate(prevEnd,   tz, 'dd/MM/yyyy'),
+      label: Utilities.formatDate(prevStart, tz, 'dd/MM/yyyy') + ' – ' + Utilities.formatDate(prevEnd, tz, 'dd/MM/yyyy')
+    } : null,
+    summary,
+    bestPost,
+    worstPost,
+    cadence,
+    byDow:      byDow.map((v, i) => ({
+                  dow:      i,
+                  count:    v.count,
+                  avgReach: v.count > 0 ? Math.round(v.totalReach / v.count) : 0,
+                  avgEr:    v.totalReach > 0 ? (v.totalEng / v.totalReach) * 100 : 0
+                })),
     byCountry:  Object.entries(byCountry)
                   .map(([c, v]) => ({ country: c, ...finalizeKpis_(v) }))
                   .sort((a, b) => b.reach - a.reach),
@@ -420,11 +491,121 @@ function getDashboardData(filters, token, clientId) {
       { label: '10k–25k', count: reachBuckets[3] },
       { label: '25k+',    count: reachBuckets[4] }
     ],
+    topics: {
+      totalPosts:        curPostCount,
+      postsWithHashtag,
+      uniqueHashtags:    Object.keys(hashtagAgg).length,
+      topHashtags:       Object.values(hashtagAgg)
+                           .map(v => ({
+                             tag:      v.display,
+                             count:    v.count,
+                             avgReach: Math.round(v.totalReach / v.count),
+                             avgEr:    v.totalReach > 0 ? (v.totalEng / v.totalReach) * 100 : 0
+                           }))
+                           .sort((a, b) => b.avgReach - a.avgReach)
+                           .slice(0, 12)
+    },
     followersData: getFollowersData_(filters, client),
     countries:  COL.country != null ? uniqueList_(rows.map(r => r[COL.country]), ['Unknown', 'Country']) : ['Toate'],
     postTypes:  COL.tip     != null ? uniqueList_(rows.map(r => r[COL.tip]),     ['Tip']) : ['Toate'],
     dbLastUpdate: maxDate ? Utilities.formatDate(maxDate, tz, 'dd/MM/yyyy') : ''
   };
+}
+
+function buildPostSnapshot_(r, tz, COL) {
+  const reach = Number(r[COL.reach]) || 0;
+  const reactions = Number(r[COL.reactions]) || 0;
+  const comments  = Number(r[COL.comments])  || 0;
+  const shares    = Number(r[COL.shares])    || 0;
+  const desc = String(r[COL.descriere] || '');
+  return {
+    pagina:    String(r[COL.pagina]  || ''),
+    data:      r[COL.data] ? Utilities.formatDate(new Date(r[COL.data]), tz, 'dd/MM/yyyy HH:mm') : '',
+    type:      COL.tip != null ? String(r[COL.tip] || '') : '',
+    descriere: desc.length > 160 ? desc.substring(0, 160) + '…' : desc,
+    reach,
+    views:      Number(r[COL.views])      || 0,
+    reactions,
+    comments,
+    shares,
+    linkClicks: Number(r[COL.linkClicks]) || 0,
+    link:       String(r[COL.link] || ''),
+    engagementRate: reach > 0 ? ((reactions + comments + shares) / reach) * 100 : 0
+  };
+}
+
+function computeCadence_(dates, dateStart, dateEnd) {
+  if (!dates.length) {
+    return { posts: 0, daysCovered: 0, postsPerWeek: 0, longestGapDays: 0, consistencyScore: 0, grade: '—' };
+  }
+  const sorted = dates.slice().sort((a, b) => a - b);
+  const periodStart = dateStart || sorted[0];
+  const periodEnd   = dateEnd   || sorted[sorted.length - 1];
+  const daysCovered = Math.max(1, Math.round((periodEnd - periodStart) / 86400000) + 1);
+  const postsPerWeek = +(dates.length / daysCovered * 7).toFixed(1);
+
+  // gaps between consecutive posts (days)
+  const gaps = [];
+  for (let i = 1; i < sorted.length; i++) {
+    gaps.push(Math.round((sorted[i] - sorted[i - 1]) / 86400000));
+  }
+  // Include the lead/trail gaps relative to selected period for honest "longest gap"
+  if (dateStart) gaps.unshift(Math.round((sorted[0] - dateStart) / 86400000));
+  if (dateEnd)   gaps.push(Math.round((dateEnd - sorted[sorted.length - 1]) / 86400000));
+
+  const longestGapDays = gaps.length ? Math.max.apply(null, gaps) : 0;
+
+  // Consistency: lower stdev of gaps + reasonable cadence → higher score
+  let consistencyScore = 0;
+  if (gaps.length >= 2) {
+    const mean = gaps.reduce((s, g) => s + g, 0) / gaps.length;
+    const variance = gaps.reduce((s, g) => s + (g - mean) * (g - mean), 0) / gaps.length;
+    const std = Math.sqrt(variance);
+    // normalize: cv = std/mean; lower cv = better. score = max(0, 100 - cv*60)
+    const cv = mean > 0 ? std / mean : 1;
+    consistencyScore = Math.max(0, Math.min(100, Math.round(100 - cv * 60)));
+  } else if (gaps.length === 1) {
+    consistencyScore = 60;
+  }
+
+  const grade =
+    consistencyScore >= 85 ? 'A' :
+    consistencyScore >= 70 ? 'B' :
+    consistencyScore >= 50 ? 'C' :
+    consistencyScore >= 30 ? 'D' : 'F';
+
+  return { posts: dates.length, daysCovered, postsPerWeek, longestGapDays, consistencyScore, grade };
+}
+
+function buildSummary_(cur, prev, curN, prevN, byType, prevStart, prevEnd, tz) {
+  const pct = (a, b) => b > 0 ? Math.round((a - b) / b * 100) : null;
+  const topType = Object.entries(byType)
+    .map(([type, v]) => ({ type, avgReach: v.count > 0 ? v.totalReach / v.count : 0 }))
+    .sort((a, b) => b.avgReach - a.avgReach)[0];
+  const er = cur.reach > 0 ? ((cur.reactions + cur.comments + cur.shares) / cur.reach) * 100 : 0;
+  return {
+    posts:           curN,
+    postsDelta:      prevStart ? pct(curN, prevN) : null,
+    reach:           cur.reach,
+    reachDelta:      prevStart ? pct(cur.reach, prev.reach) : null,
+    views:           cur.views,
+    viewsDelta:      prevStart ? pct(cur.views, prev.views) : null,
+    engagementRate:  er,
+    topType:         topType ? { type: topType.type, avgReach: Math.round(topType.avgReach) } : null
+  };
+}
+
+// Extract hashtags from a free-text post description.
+// Matches "#" followed by Latin letters (incl Romanian diacritics), digits and underscores.
+// Strips a trailing punctuation. Returns the original case (we'll lowercase only for grouping).
+function extractHashtags_(text) {
+  if (!text) return [];
+  const s = String(text);
+  const matches = s.match(/#[A-Za-z0-9_À-ſ]+/g);
+  if (!matches) return [];
+  return matches
+    .map(t => t.replace(/[.,;:!?)\]]+$/, ''))
+    .filter(t => t.length > 1 && t.length <= 60);
 }
 
 function reachBucketIdx_(r) {
@@ -456,6 +637,11 @@ function atEndOfDay_(d)   { d.setHours(23,59,59,999); return d; }
 function emptyDashboardResponse_() {
   return {
     kpis: blankKpis_(), prevKpis: blankKpis_(),
+    prevPeriod: null,
+    summary: { posts: 0, postsDelta: null, reach: 0, reachDelta: null, views: 0, viewsDelta: null, engagementRate: 0, topType: null },
+    bestPost: null, worstPost: null,
+    cadence: { posts: 0, daysCovered: 0, postsPerWeek: 0, longestGapDays: 0, consistencyScore: 0, grade: '—' },
+    byDow: new Array(7).fill(0).map((_, i) => ({ dow: i, count: 0, avgReach: 0, avgEr: 0 })),
     byCountry: [], top10: [], chartData: [],
     byType: [],
     byHour: new Array(7 * 24).fill(0).map((_, i) => ({ dow: Math.floor(i / 24), hour: i % 24, count: 0, avgReach: 0 })),
@@ -465,6 +651,7 @@ function emptyDashboardResponse_() {
       { label: '5k–10k', count: 0 }, { label: '10k–25k', count: 0 },
       { label: '25k+', count: 0 }
     ],
+    topics: { totalPosts: 0, postsWithHashtag: 0, uniqueHashtags: 0, topHashtags: [] },
     followersData: emptyFollowers_(),
     countries: ['Toate'], postTypes: ['Toate'],
     dbLastUpdate: ''
@@ -685,6 +872,84 @@ function writeAuditLog(entry) {
 function logAction(entry, token) {
   requireAuth_(token);
   writeAuditLog(entry);
+  return { ok: true };
+}
+
+// ── BUG REPORTS ────────────────────────────────────────
+// Writes to _bug-reports tab in MAIN_SHEET_ID and emails the admin.
+function submitBugReport(payload, token) {
+  const v = requireAuth_(token);
+  payload = payload || {};
+  const description = String(payload.description || '').trim();
+  if (!description) return { ok: false, error: 'Descrierea nu poate fi goală.' };
+  if (description.length > 5000) return { ok: false, error: 'Descrierea e prea lungă (max 5000 caractere).' };
+
+  const tz = Session.getScriptTimeZone();
+  const when = Utilities.formatDate(new Date(), tz, 'dd/MM/yyyy HH:mm:ss');
+  const row = {
+    timestamp:   when,
+    operator:    v.role || 'guest',
+    client:      String(payload.client    || '—'),
+    module:      String(payload.module    || '—'),
+    filters:     String(payload.filters   || '—'),
+    userAgent:   String(payload.userAgent || '—').substring(0, 500),
+    screen:      String(payload.screen    || '—'),
+    description: description.substring(0, 5000),
+    status:      'OPEN'
+  };
+
+  // 1) Append to sheet (best-effort)
+  try {
+    if (props_().getProperty(PROP.mainSheetId)) {
+      const ss = getMainSs_();
+      let sheet = ss.getSheetByName(BUGS_TAB);
+      if (!sheet) {
+        sheet = ss.insertSheet(BUGS_TAB);
+        const headers = ['Timestamp', 'Reporter', 'Client', 'Module', 'Filters', 'User Agent', 'Screen', 'Descriere', 'Status'];
+        sheet.getRange(1, 1, 1, headers.length).setValues([headers])
+          .setFontWeight('bold').setBackground('#1a1a2e').setFontColor('#ffffff');
+        sheet.setColumnWidths(1, headers.length, 160);
+        sheet.setColumnWidth(8, 420);
+        sheet.setFrozenRows(1);
+      }
+      sheet.appendRow([
+        row.timestamp, row.operator, row.client, row.module,
+        row.filters, row.userAgent, row.screen, row.description, row.status
+      ]);
+      const lr = sheet.getLastRow();
+      sheet.getRange(lr, 1, 1, 9).setBackground(lr % 2 === 0 ? '#fff8f0' : '#ffffff');
+      sheet.getRange(lr, 9).setFontColor('#d97706').setFontWeight('bold');
+    }
+  } catch (e) {
+    Logger.log('BugReport sheet error: ' + e.message);
+  }
+
+  // 2) Notify admin (best-effort)
+  try {
+    const adminEmail = props_().getProperty(PROP.adminEmail);
+    if (adminEmail) {
+      const brand = getBrandConfig().name;
+      MailApp.sendEmail({
+        to: adminEmail,
+        subject: '🐛 Bug Report ' + brand + ' — ' + row.client + ' / ' + row.module,
+        body:
+          'Raport nou de bug înregistrat în dashboard:\n\n' +
+          '🕐 Data:        ' + row.timestamp + '\n' +
+          '👤 Reporter:    ' + row.operator + '\n' +
+          '🏢 Client:      ' + row.client + '\n' +
+          '📊 Modul:       ' + row.module + '\n' +
+          '🔎 Filtre:      ' + row.filters + '\n' +
+          '🖥️ Screen:      ' + row.screen + '\n' +
+          '🌐 User Agent:  ' + row.userAgent + '\n\n' +
+          '─── DESCRIERE ───\n' +
+          row.description + '\n\n' +
+          '— ' + brand
+      });
+    }
+  } catch (e) {
+    Logger.log('BugReport mail error: ' + e.message);
+  }
+
   return { ok: true };
 }
 
