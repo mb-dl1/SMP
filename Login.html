@@ -4,14 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <script>
-  /* aplică tema înainte de paint — identic cu Index */
   (function(){
     try{
       var t=localStorage.getItem('mb_theme');
-      if(!(t==='light'||t==='dark')){
-        t=localStorage.getItem('dashTheme');
-        if(t==='light'||t==='dark') localStorage.setItem('mb_theme',t);
-      }
       if(t==='light'||t==='dark') document.documentElement.setAttribute('data-theme',t);
     }catch(e){}
   })();
@@ -350,7 +345,6 @@ input.error{
 
 /* ── SPINNER (session check) ── */
 @keyframes sp{to{transform:rotate(360deg);}}
-@keyframes spin{to{transform:rotate(360deg);}}
 
 /* ══════════════════════════════════════════════════════
    MODAL — identic cu .modal-overlay / .modal-box din Index
@@ -518,7 +512,7 @@ input[type="text"]:focus{
     <div class="panel" id="panel-request">
       <div>
         <div class="field-label">Nume complet</div>
-        <input type="text" id="reqName" placeholder="ex: Mihai Bățăgui">
+        <input type="text" id="reqName" placeholder="ex: Numele tău complet">
       </div>
       <div>
         <div class="field-label">Adresă email</div>
@@ -637,7 +631,7 @@ function doLogin(){
         btn.textContent='✓ Acces acordat';btn.classList.add('success');
         setTimeout(loadDashboard,400);
       } else {
-        msg.textContent='Parolă incorectă. Acces refuzat.';
+        msg.textContent=(res&&res.error)?res.error:'Parolă incorectă. Acces refuzat.';
         msg.className='msg error';
         var p=document.getElementById('pwInput');
         p.classList.add('error');
