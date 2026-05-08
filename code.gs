@@ -136,6 +136,7 @@ function getClients(token) {
     .map(c => ({
       id:        c.id,
       name:      c.name,
+      avatar:    c.avatar || '',
       connected: tabNames.has((c.slug || c.id) + TAB_SUFFIX.qr)
     }));
 }
