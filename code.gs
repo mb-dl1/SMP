@@ -20,6 +20,7 @@ const PROP = {
 // Per-client tab names are <slug>-fb-{qr,fl,db}. The dashboard reads the qr (query) tab.
 const TAB_SUFFIX = { qr: '-fb-qr', followers: '-fb-fl' };
 const AUDIT_TAB  = '_audit-log';
+const BUGS_TAB   = '_bug-reports';
 
 // Header aliases for the qr tab. First match wins, case-insensitive, trimmed.
 const COL_ALIASES = {
@@ -685,6 +686,84 @@ function writeAuditLog(entry) {
 function logAction(entry, token) {
   requireAuth_(token);
   writeAuditLog(entry);
+  return { ok: true };
+}
+
+// ── BUG REPORTS ────────────────────────────────────────
+// Writes to _bug-reports tab in MAIN_SHEET_ID and emails the admin.
+function submitBugReport(payload, token) {
+  const v = requireAuth_(token);
+  payload = payload || {};
+  const description = String(payload.description || '').trim();
+  if (!description) return { ok: false, error: 'Descrierea nu poate fi goală.' };
+  if (description.length > 5000) return { ok: false, error: 'Descrierea e prea lungă (max 5000 caractere).' };
+
+  const tz = Session.getScriptTimeZone();
+  const when = Utilities.formatDate(new Date(), tz, 'dd/MM/yyyy HH:mm:ss');
+  const row = {
+    timestamp:   when,
+    operator:    v.role || 'guest',
+    client:      String(payload.client    || '—'),
+    module:      String(payload.module    || '—'),
+    filters:     String(payload.filters   || '—'),
+    userAgent:   String(payload.userAgent || '—').substring(0, 500),
+    screen:      String(payload.screen    || '—'),
+    description: description.substring(0, 5000),
+    status:      'OPEN'
+  };
+
+  // 1) Append to sheet (best-effort)
+  try {
+    if (props_().getProperty(PROP.mainSheetId)) {
+      const ss = getMainSs_();
+      let sheet = ss.getSheetByName(BUGS_TAB);
+      if (!sheet) {
+        sheet = ss.insertSheet(BUGS_TAB);
+        const headers = ['Timestamp', 'Reporter', 'Client', 'Module', 'Filters', 'User Agent', 'Screen', 'Descriere', 'Status'];
+        sheet.getRange(1, 1, 1, headers.length).setValues([headers])
+          .setFontWeight('bold').setBackground('#1a1a2e').setFontColor('#ffffff');
+        sheet.setColumnWidths(1, headers.length, 160);
+        sheet.setColumnWidth(8, 420);
+        sheet.setFrozenRows(1);
+      }
+      sheet.appendRow([
+        row.timestamp, row.operator, row.client, row.module,
+        row.filters, row.userAgent, row.screen, row.description, row.status
+      ]);
+      const lr = sheet.getLastRow();
+      sheet.getRange(lr, 1, 1, 9).setBackground(lr % 2 === 0 ? '#fff8f0' : '#ffffff');
+      sheet.getRange(lr, 9).setFontColor('#d97706').setFontWeight('bold');
+    }
+  } catch (e) {
+    Logger.log('BugReport sheet error: ' + e.message);
+  }
+
+  // 2) Notify admin (best-effort)
+  try {
+    const adminEmail = props_().getProperty(PROP.adminEmail);
+    if (adminEmail) {
+      const brand = getBrandConfig().name;
+      MailApp.sendEmail({
+        to: adminEmail,
+        subject: '🐛 Bug Report ' + brand + ' — ' + row.client + ' / ' + row.module,
+        body:
+          'Raport nou de bug înregistrat în dashboard:\n\n' +
+          '🕐 Data:        ' + row.timestamp + '\n' +
+          '👤 Reporter:    ' + row.operator + '\n' +
+          '🏢 Client:      ' + row.client + '\n' +
+          '📊 Modul:       ' + row.module + '\n' +
+          '🔎 Filtre:      ' + row.filters + '\n' +
+          '🖥️ Screen:      ' + row.screen + '\n' +
+          '🌐 User Agent:  ' + row.userAgent + '\n\n' +
+          '─── DESCRIERE ───\n' +
+          row.description + '\n\n' +
+          '— ' + brand
+      });
+    }
+  } catch (e) {
+    Logger.log('BugReport mail error: ' + e.message);
+  }
+
   return { ok: true };
 }
 
