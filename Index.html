@@ -982,7 +982,7 @@ function renderClientPicker(){
   var grid=document.getElementById('cpGrid');
   if(!grid)return;
   if(!CLIENTS.length){
-    grid.innerHTML='<div class="cp-empty"><strong>Niciun client configurat.</strong><br><br>Setează proprietatea de script <code>CLIENTS</code> (JSON array cu <code>id</code>, <code>name</code>, <code>spreadsheetId</code>) și reîncarcă pagina.</div>';
+    grid.innerHTML='<div class="cp-empty"><strong>Niciun client configurat.</strong><br><br>Setează proprietatea de script <code>CLIENTS</code> (JSON array cu <code>id</code>, <code>name</code>, <code>slug</code>) și reîncarcă pagina.</div>';
     return;
   }
   grid.innerHTML=CLIENTS.map(function(c){

@@ -2,8 +2,8 @@
 
 // ── PROPERTY KEYS ──────────────────────────────────────
 const PROP = {
-  clients       : 'CLIENTS',          // JSON: [{id,name,spreadsheetId}, ...]
-  adminSheetId  : 'ADMIN_SHEET_ID',   // optional: spreadsheet for cross-client audit log
+  mainSheetId   : 'MAIN_SHEET_ID',    // single Drive spreadsheet holding ALL clients
+  clients       : 'CLIENTS',          // JSON: [{id, name, slug}, ...]
   rootPwHash    : 'ROOT_PW_HASH',
   guestPwHash   : 'GUEST_PW_HASH',
   adminEmail    : 'ADMIN_EMAIL',
@@ -17,11 +17,24 @@ const PROP = {
 };
 
 // ── SHEET / COLUMN LAYOUT ──────────────────────────────
-const SHEETS = { fb: 'FB', followers: 'RAW_IMPORT', audit: 'AUDIT_LOG' };
-const COL = {
-  pagina: 0, data: 1, tip: 2, descriere: 3,
-  reach: 4, views: 5, reactions: 6, comments: 7, shares: 8,
-  linkClicks: 9, link: 10, country: 11
+// Per-client tab names are <slug>-fb-{qr,fl,db}. The dashboard reads the qr (query) tab.
+const TAB_SUFFIX = { qr: '-fb-qr', followers: '-fb-fl' };
+const AUDIT_TAB  = '_audit-log';
+
+// Header aliases for the qr tab. First match wins, case-insensitive, trimmed.
+const COL_ALIASES = {
+  pagina:     ['page', 'page name', 'pagina'],
+  data:       ['date', 'data', 'publish time'],
+  tip:        ['post type', 'type', 'tip'],
+  descriere:  ['description', 'descriere', 'title'],
+  reach:      ['reach'],
+  views:      ['views'],
+  reactions:  ['reactions'],
+  comments:   ['comments'],
+  shares:     ['shares'],
+  linkClicks: ['link clicks', 'clicks'],
+  link:       ['permalink', 'link'],
+  country:    ['country', 'tara', 'țară']
 };
 
 // ── RATE LIMIT / SESSION POLICY ────────────────────────
@@ -29,8 +42,16 @@ const LOGIN_FAIL_WINDOW_MIN = 10;
 const LOGIN_FAIL_MAX        = 5;
 const SESSION_DAYS          = 30;
 
-// ── CLIENTS / DB HANDLES ───────────────────────────────
+// ── MAIN SHEET / CLIENTS ───────────────────────────────
 function props_() { return PropertiesService.getScriptProperties(); }
+
+let _ss = null;
+function getMainSs_() {
+  if (_ss) return _ss;
+  const id = props_().getProperty(PROP.mainSheetId);
+  if (!id) throw new Error('MAIN_SHEET_ID nu este setat în Script Properties.');
+  return (_ss = SpreadsheetApp.openById(id));
+}
 
 function getClientsConfig_() {
   const raw = props_().getProperty(PROP.clients);
@@ -42,15 +63,39 @@ function getClientsConfig_() {
 }
 
 function findClient_(clientId) {
-  return getClientsConfig_().find(c => c && c.id === clientId) || null;
+  const c = getClientsConfig_().find(c => c && c.id === clientId);
+  if (!c) return null;
+  return { id: c.id, name: c.name, slug: c.slug || c.id };
 }
 
-function getDb_(clientId) {
-  if (!clientId) throw new Error('Niciun client selectat.');
+function clientTab_(client, suffix) {
+  return getMainSs_().getSheetByName(client.slug + suffix);
+}
+
+function getQrSheet_(clientId) {
   const c = findClient_(clientId);
   if (!c) throw new Error('Client necunoscut: ' + clientId);
-  if (!c.spreadsheetId) throw new Error('Spreadsheet-ul pentru "' + c.name + '" nu este conectat încă.');
-  return SpreadsheetApp.openById(c.spreadsheetId);
+  const tab = clientTab_(c, TAB_SUFFIX.qr);
+  if (!tab) throw new Error('Tab-ul "' + c.slug + TAB_SUFFIX.qr + '" lipsește din spreadsheet pentru "' + c.name + '".');
+  return { client: c, sheet: tab };
+}
+
+// Build a column-index map from a header row, using COL_ALIASES.
+// Throws if a required column is missing.
+function buildColMap_(headerRow) {
+  const norm = h => String(h == null ? '' : h).trim().toLowerCase();
+  const lower = headerRow.map(norm);
+  const map = {};
+  Object.keys(COL_ALIASES).forEach(key => {
+    for (const a of COL_ALIASES[key]) {
+      const i = lower.indexOf(a);
+      if (i >= 0) { map[key] = i; break; }
+    }
+  });
+  const required = ['data', 'reach', 'views', 'reactions', 'comments', 'shares', 'linkClicks'];
+  const missing = required.filter(k => map[k] == null);
+  if (missing.length) throw new Error('Coloane lipsă în qr tab: ' + missing.join(', '));
+  return map;
 }
 function withLock_(fn) {
   const lock = LockService.getScriptLock();
@@ -81,33 +126,41 @@ function getBrandConfig() {
 }
 
 // Public, token-gated: list of clients for the picker.
-// Returns name + connected flag only — never leaks raw spreadsheet IDs to the frontend.
+// "connected" is true iff the <slug>-fb-qr tab exists in the main spreadsheet.
 function getClients(token) {
   requireAuth_(token);
-  return getClientsConfig_().map(c => ({
-    id:        c.id   || '',
-    name:      c.name || '',
-    connected: !!c.spreadsheetId
-  })).filter(c => c.id && c.name);
+  let tabNames = new Set();
+  try { tabNames = new Set(getMainSs_().getSheets().map(s => s.getName())); } catch (e) {}
+  return getClientsConfig_()
+    .filter(c => c && c.id && c.name)
+    .map(c => ({
+      id:        c.id,
+      name:      c.name,
+      connected: tabNames.has((c.slug || c.id) + TAB_SUFFIX.qr)
+    }));
 }
 
 // ── ONE-TIME SETUP CHECK ───────────────────────────────
 // Set required Properties via Project Settings → Script Properties,
 // then run this from the editor to verify nothing is missing.
 function checkSetup() {
-  const required = [PROP.rootPwHash, PROP.guestPwHash, PROP.adminEmail];
+  const required = [PROP.mainSheetId, PROP.rootPwHash, PROP.guestPwHash, PROP.adminEmail];
   const missing  = required.filter(k => !props_().getProperty(k));
   if (missing.length) throw new Error('Missing Script Properties: ' + missing.join(', '));
 
+  try { getMainSs_(); }
+  catch (e) { throw new Error('Cannot open MAIN_SHEET_ID: ' + e.message); }
+
   const raw = props_().getProperty(PROP.clients);
-  if (!raw) { Logger.log('⚠️ CLIENTS not set — picker will be empty.'); }
-  else {
-    try {
-      const arr = JSON.parse(raw);
-      if (!Array.isArray(arr)) throw new Error('CLIENTS must be a JSON array.');
-      Logger.log('✅ Setup OK. ' + arr.length + ' client(s) configured.');
-    } catch (e) { throw new Error('CLIENTS is not valid JSON: ' + e.message); }
-  }
+  if (!raw) { Logger.log('⚠️ CLIENTS not set — picker will be empty.'); return; }
+  let arr;
+  try { arr = JSON.parse(raw); }
+  catch (e) { throw new Error('CLIENTS is not valid JSON: ' + e.message); }
+  if (!Array.isArray(arr)) throw new Error('CLIENTS must be a JSON array.');
+  arr.forEach((c, i) => {
+    if (!c || !c.id || !c.name) throw new Error('CLIENTS[' + i + '] missing id or name.');
+  });
+  Logger.log('✅ Setup OK. ' + arr.length + ' client(s) configured.');
 }
 
 // Helper for the operator to set a password hash without storing the
@@ -240,15 +293,14 @@ function requireAuth_(token) {
 function getDashboardData(filters, token, clientId) {
   requireAuth_(token);
 
-  const ss = getDb_(clientId);
-  const fb = ss.getSheetByName(SHEETS.fb);
-  if (!fb) throw new Error("Sheet '" + SHEETS.fb + "' not found.");
-
-  const lastRow = fb.getLastRow();
-  const lastCol = fb.getLastColumn();
+  const { client, sheet } = getQrSheet_(clientId);
+  const lastRow = sheet.getLastRow();
+  const lastCol = sheet.getLastColumn();
   if (lastRow < 2) return emptyDashboardResponse_();
 
-  const rows = fb.getRange(2, 1, lastRow - 1, lastCol).getValues();
+  const all = sheet.getRange(1, 1, lastRow, lastCol).getValues();
+  const COL = buildColMap_(all[0]);
+  const rows = all.slice(1);
 
   const dateStart = filters.dateStart ? atStartOfDay_(new Date(filters.dateStart)) : null;
   const dateEnd   = filters.dateEnd   ? atEndOfDay_(new Date(filters.dateEnd))     : null;
@@ -284,12 +336,14 @@ function getDashboardData(filters, token, clientId) {
     if (matchesFilters && rDate &&
         (!dateStart || rDate >= dateStart) &&
         (!dateEnd   || rDate <= dateEnd)) {
-      addToKpis_(cur, r);
+      addToKpis_(cur, r, COL);
       filtered.push(r);
 
-      const c = r[COL.country] || 'Unknown';
-      if (!byCountry[c]) byCountry[c] = blankKpis_();
-      addToKpis_(byCountry[c], r);
+      if (COL.country != null) {
+        const c = r[COL.country] || 'Unknown';
+        if (!byCountry[c]) byCountry[c] = blankKpis_();
+        addToKpis_(byCountry[c], r, COL);
+      }
 
       const mk = Utilities.formatDate(rDate, tz, 'yyyy-MM');
       if (!monthly[mk]) monthly[mk] = { reach: 0, views: 0 };
@@ -298,7 +352,7 @@ function getDashboardData(filters, token, clientId) {
     }
 
     if (matchesFilters && rDate && rDate >= prevStart && rDate <= prevEnd) {
-      addToKpis_(prev, r);
+      addToKpis_(prev, r, COL);
     }
   });
 
@@ -308,13 +362,13 @@ function getDashboardData(filters, token, clientId) {
     byCountry:  Object.entries(byCountry)
                   .map(([c, v]) => ({ country: c, ...finalizeKpis_(v) }))
                   .sort((a, b) => b.reach - a.reach),
-    top10:      buildTop10_(filtered, tz),
+    top10:      buildTop10_(filtered, tz, COL),
     chartData:  Object.entries(monthly)
                   .sort(([a], [b]) => a.localeCompare(b))
                   .map(([month, v]) => ({ month, reach: v.reach, views: v.views })),
-    followersData: getFollowersData_(filters, ss),
-    countries:  uniqueList_(rows.map(r => r[COL.country]), ['Unknown', 'Country']),
-    postTypes:  uniqueList_(rows.map(r => r[COL.tip]),     ['Tip']),
+    followersData: getFollowersData_(filters, client),
+    countries:  COL.country != null ? uniqueList_(rows.map(r => r[COL.country]), ['Unknown', 'Country']) : ['Toate'],
+    postTypes:  COL.tip     != null ? uniqueList_(rows.map(r => r[COL.tip]),     ['Tip']) : ['Toate'],
     dbLastUpdate: maxDate ? Utilities.formatDate(maxDate, tz, 'dd/MM/yyyy') : ''
   };
 }
@@ -322,7 +376,7 @@ function getDashboardData(filters, token, clientId) {
 function blankKpis_() {
   return { reach: 0, views: 0, reactions: 0, comments: 0, shares: 0, linkClicks: 0 };
 }
-function addToKpis_(k, r) {
+function addToKpis_(k, r, COL) {
   k.reach      += Number(r[COL.reach])      || 0;
   k.views      += Number(r[COL.views])      || 0;
   k.reactions  += Number(r[COL.reactions])  || 0;
@@ -347,7 +401,7 @@ function emptyDashboardResponse_() {
   };
 }
 
-function buildTop10_(rows, tz) {
+function buildTop10_(rows, tz, COL) {
   return [...rows]
     .sort((a, b) => (Number(b[COL.reach]) || 0) - (Number(a[COL.reach]) || 0))
     .slice(0, 10)
@@ -384,9 +438,9 @@ function uniqueList_(values, exclude) {
 
 // ── FOLLOWERS (RAW_IMPORT) ─────────────────────────────
 // Layout: row1 sep=|Country|sep=|Country2…  row3 Date|Primary|Date|Primary…  row4+ data.
-function getFollowersData_(filters, ss) {
+function getFollowersData_(filters, client) {
   try {
-    const sheet = ss.getSheetByName(SHEETS.followers);
+    const sheet = clientTab_(client, TAB_SUFFIX.followers);
     if (!sheet) return emptyFollowers_();
 
     const lastCol = sheet.getLastColumn();
@@ -519,16 +573,17 @@ function computePrevFollowers_(matrix, ct, dateStart, dateEnd, dataStart, lastRo
 }
 
 // ── AUDIT LOG ──────────────────────────────────────────
-// Writes to ADMIN_SHEET_ID if configured; otherwise logs to Apps Script Logger only.
+// Writes to the _audit-log tab in MAIN_SHEET_ID. Falls back to Logger if main sheet unset.
 function writeAuditLog(entry) {
   try {
-    const adminId = props_().getProperty(PROP.adminSheetId);
-    if (!adminId) { Logger.log('audit: ' + JSON.stringify(entry)); return; }
-
-    const ss = SpreadsheetApp.openById(adminId);
-    let sheet = ss.getSheetByName(SHEETS.audit);
+    if (!props_().getProperty(PROP.mainSheetId)) {
+      Logger.log('audit: ' + JSON.stringify(entry));
+      return;
+    }
+    const ss = getMainSs_();
+    let sheet = ss.getSheetByName(AUDIT_TAB);
     if (!sheet) {
-      sheet = ss.insertSheet(SHEETS.audit);
+      sheet = ss.insertSheet(AUDIT_TAB);
       const headers = ['Timestamp', 'Operator', 'Actiune', 'Client', 'Tara Filtru', 'Data Start', 'Data End', 'Detalii'];
       sheet.getRange(1, 1, 1, headers.length).setValues([headers])
         .setFontWeight('bold').setBackground('#1a1a2e').setFontColor('#ffffff');
