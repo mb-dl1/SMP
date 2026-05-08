@@ -612,6 +612,67 @@ body.module-no-filters .filters{display:none;}
 .toast.success{border-color:rgba(16,185,129,0.4);}
 .toast.error{border-color:rgba(239,68,68,0.4);}
 
+/* ── PERIOD SUMMARY CARD ── */
+.sum-card{background:linear-gradient(135deg,rgba(99,102,241,0.08),rgba(139,92,246,0.04));border:1px solid rgba(99,102,241,0.18);border-radius:var(--radius-lg);padding:18px 22px;display:flex;flex-direction:column;gap:8px;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);}
+.sum-period{font-size:10px;font-weight:700;color:var(--sub);text-transform:uppercase;letter-spacing:.7px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+.sum-period strong{color:#a5b4fc;font-weight:700;}
+.sum-period .sum-prev{opacity:.7;}
+.sum-narrative{font-size:14px;line-height:1.65;color:var(--text);font-weight:500;}
+.sum-narrative strong{color:#a5b4fc;font-weight:700;}
+.sum-narrative .sum-up{color:#34d399;font-weight:700;}
+.sum-narrative .sum-down{color:#f87171;font-weight:700;}
+
+/* ── BEST / WORST POST ── */
+.bw-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+@media(max-width:900px){.bw-grid{grid-template-columns:1fr;}}
+.bw-card{background:var(--card);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid var(--card-b);border-radius:var(--radius-lg);padding:18px 20px;display:flex;flex-direction:column;gap:11px;position:relative;overflow:hidden;}
+.bw-card.bw-best{border-color:rgba(16,185,129,0.28);}
+.bw-card.bw-best::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,#10b981,#34d399);}
+.bw-card.bw-worst{border-color:rgba(239,68,68,0.28);}
+.bw-card.bw-worst::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,#ef4444,#f87171);}
+.bw-hdr{display:flex;align-items:center;justify-content:space-between;gap:10px;}
+.bw-title{font-size:11px;font-weight:700;color:var(--sub);text-transform:uppercase;letter-spacing:.7px;display:flex;align-items:center;gap:7px;}
+.bw-best .bw-title{color:#34d399;}
+.bw-worst .bw-title{color:#f87171;}
+.bw-pill{font-size:9px;font-weight:700;text-transform:uppercase;padding:3px 8px;border-radius:5px;letter-spacing:.5px;background:var(--light);color:var(--sub);}
+.bw-meta{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--sub);display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
+.bw-meta .dot-sep{opacity:.4;}
+.bw-page{font-size:13px;font-weight:700;color:var(--text);}
+.bw-desc{font-size:12px;color:var(--sub);line-height:1.55;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;}
+.bw-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding-top:10px;border-top:1px solid var(--border);}
+.bw-stat{display:flex;flex-direction:column;gap:2px;}
+.bw-stat-label{font-size:8px;font-weight:700;color:var(--sub);text-transform:uppercase;letter-spacing:.5px;}
+.bw-stat-val{font-family:'JetBrains Mono',monospace;font-size:14px;font-weight:700;color:var(--text);}
+.bw-best .bw-stat-val{color:#34d399;}
+.bw-worst .bw-stat-val{color:#f87171;}
+.bw-link{position:absolute;top:14px;right:14px;color:#a5b4fc;text-decoration:none;font-size:14px;opacity:.7;transition:var(--transition-fast);}
+.bw-link:hover{opacity:1;transform:scale(1.15);}
+
+/* ── DAY OF WEEK ── */
+.dow-row{display:grid;grid-template-columns:42px 1fr 50px;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid var(--border);}
+.dow-row:last-child{border-bottom:none;}
+.dow-name{font-size:11px;font-weight:700;color:var(--text);text-transform:uppercase;letter-spacing:.4px;}
+.dow-bar-track{height:18px;background:var(--light);border-radius:6px;overflow:hidden;}
+.dow-bar-fill{height:100%;border-radius:6px;background:linear-gradient(90deg,#6366f1,#8b5cf6);display:flex;align-items:center;justify-content:flex-end;padding-right:8px;color:#fff;font-size:9px;font-weight:700;font-family:'JetBrains Mono',monospace;white-space:nowrap;transition:width 0.7s cubic-bezier(0.4,0,0.2,1);}
+.dow-count{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--sub);text-align:right;}
+
+/* ── CADENCE FOOTER STRIP ── */
+.cad-strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;background:var(--card);border:1px solid var(--card-b);border-radius:var(--radius-lg);padding:14px 18px;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);}
+.cad-stat{display:flex;flex-direction:column;gap:3px;}
+.cad-stat-label{font-size:9px;font-weight:700;color:var(--sub);text-transform:uppercase;letter-spacing:.5px;}
+.cad-stat-val{font-family:'JetBrains Mono',monospace;font-size:18px;font-weight:700;color:var(--text);}
+.cad-stat-sub{font-size:10px;color:var(--sub);}
+.cad-grade{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:9px;font-family:'JetBrains Mono',monospace;font-size:16px;font-weight:800;color:#fff;}
+.cad-grade.gA{background:linear-gradient(135deg,#10b981,#059669);}
+.cad-grade.gB{background:linear-gradient(135deg,#22d3ee,#0891b2);}
+.cad-grade.gC{background:linear-gradient(135deg,#f59e0b,#d97706);}
+.cad-grade.gD{background:linear-gradient(135deg,#f97316,#ea580c);}
+.cad-grade.gF{background:linear-gradient(135deg,#ef4444,#dc2626);}
+.cad-grade.gNA{background:var(--light);color:var(--sub);}
+
+/* KPI badge tooltip showing prior period dates */
+.kpi-badge[title]{cursor:help;}
+
 /* ── ENGAGEMENT DONUT ── */
 .eng-donut-wrap{display:flex;align-items:center;gap:18px;padding:6px 0;flex-wrap:wrap;}
 .eng-donut-svg{flex-shrink:0;}
@@ -785,11 +846,6 @@ body.module-no-filters .filters{display:none;}
           <!-- Single range calendar dropdown -->
           <div class="cal-dropdown cal-range-dropdown" id="calRange"></div>
         </div>
-        <div class="f-bar-sep"></div>
-        <div class="f-bar-field">
-          <span class="f-bar-label">Țară</span>
-          <select class="f-bar-select" id="countryFilter"><option>Toate</option></select>
-        </div>
         <button class="f-search-btn" id="btnSearch">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
           Search
@@ -859,7 +915,7 @@ function fmtDMY(d){return pad2(d.getDate())+'/'+pad2(d.getMonth()+1)+'/'+d.getFu
 function fmtISO(d){return d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate());}
 function parseDMY(s){if(!s)return null;s=s.trim();var m=s.match(/^(\d{1,2})[\/\.\-](\d{1,2})[\/\.\-](\d{4})$/);if(!m)return null;var dd=parseInt(m[1],10),mm=parseInt(m[2],10),yy=parseInt(m[3],10);var d=new Date(yy,mm-1,dd);if(d.getFullYear()!==yy||d.getMonth()!==mm-1||d.getDate()!==dd)return null;return d;}
 function fmt(n){if(!n||isNaN(n))return'0';return Number(n).toLocaleString('ro-RO');}
-function getFilters(){var ds=document.getElementById('dateStart').value||'';var de=document.getElementById('dateEnd').value||'';return{dateStart:ds,dateEnd:de,country:document.getElementById('countryFilter').value};}
+function getFilters(){var ds=document.getElementById('dateStart').value||'';var de=document.getElementById('dateEnd').value||'';return{dateStart:ds,dateEnd:de};}
 
 /* ── RANGE CALENDAR PICKER ── */
 (function(){
@@ -1229,8 +1285,6 @@ function renderDashboard(data){
     loadData(); return;
   }
   window._firstLoad=false;
-  var cc=document.getElementById('countryFilter');var selC=cc.value;
-  cc.innerHTML=data.countries.map(function(c){return'<option '+(c===selC?'selected':'')+'>'+c+'</option>';}).join('');
   var now=new Date();
   document.getElementById('lastUpdate').innerHTML='Actualizat: '+now.toLocaleTimeString('ro-RO')+(data.dbLastUpdate?' &nbsp;·&nbsp; DB: '+data.dbLastUpdate+' <span style="display:inline-block;width:7px;height:7px;background:#10b981;border-radius:50%;margin-left:3px;vertical-align:middle;animation:pulse 2s infinite"></span>':'');
   renderActiveModule(data);
@@ -1251,34 +1305,121 @@ function renderActiveModule(data){
 function _kpiBlock(data){
   var kpiKeys=['reach','views','reactions','linkClicks','comments','shares','engagementRate'];
   var kpiLabels=['Reach','Vizualizări','Reacții','Link Clicks','Comentarii','Share-uri','Engage Rate'];
+  var prevLabel=data.prevPeriod?data.prevPeriod.label:null;
   return '<div class="kpi-grid">'+kpiKeys.map(function(key,i){
     var curr=data.kpis[key]||0;var prev=data.prevKpis?(data.prevKpis[key]||0):0;
-    var diff=prev>0?Math.round((curr-prev)/prev*100):null;
-    var badge='';if(diff!==null){var cls=diff>=0?'pos':'neg';var arrow=diff>=0?'▲':'▼';badge='<div class="kpi-badge '+cls+'">'+arrow+' '+Math.abs(diff)+'% vs luna prec.</div>';}
+    var diff=(prevLabel && prev>0)?Math.round((curr-prev)/prev*100):null;
+    var badge='';
+    if(diff!==null){
+      var cls=diff>=0?'pos':'neg';
+      var arrow=diff>=0?'▲':'▼';
+      badge='<div class="kpi-badge '+cls+'" title="vs '+prevLabel+'">'+arrow+' '+Math.abs(diff)+'% vs perioada anterioară</div>';
+    }
     var valStr=(key==='engagementRate')?curr.toFixed(2)+'%':fmt(curr);
     return '<div class="kpi-card"><div class="kpi-accent"></div><div class="kpi-body"><div class="kpi-label">'+kpiLabels[i]+'</div><div class="kpi-val">'+valStr+'</div>'+badge+'</div></div>';
   }).join('')+'</div>';
 }
 
+function _periodLabel(){
+  var ds=document.getElementById('dateStart').value;
+  var de=document.getElementById('dateEnd').value;
+  function f(iso){if(!iso)return '';var p=iso.split('-');return p[2]+'/'+p[1]+'/'+p[0];}
+  return (ds && de) ? (f(ds)+' – '+f(de)) : 'tot intervalul';
+}
+
+function _arrow(delta){
+  if(delta===null||delta===undefined||isNaN(delta))return '';
+  var cls=delta>=0?'sum-up':'sum-down';
+  var arr=delta>=0?'▲':'▼';
+  return ' (<span class="'+cls+'">'+arr+' '+Math.abs(delta)+'%</span>)';
+}
+
+function renderSummaryCard(data){
+  var s=data.summary||{};
+  var prev=data.prevPeriod;
+  var periodLine='Perioadă: <strong>'+_periodLabel()+'</strong>'+
+    (prev?' <span class="sum-prev">· vs '+_esc(prev.label)+'</span>':'');
+  var topTypeStr=s.topType?'<strong>'+_esc(s.topType.type)+'</strong> ('+fmt(s.topType.avgReach)+' reach mediu)':'—';
+  var narrative='Au fost publicate <strong>'+s.posts+'</strong> postări'+_arrow(s.postsDelta)+', '+
+    'generând <strong>'+fmt(s.reach)+'</strong> reach total'+_arrow(s.reachDelta)+
+    ' și <strong>'+fmt(s.views)+'</strong> vizualizări'+_arrow(s.viewsDelta)+'. '+
+    'Engagement rate mediu: <strong>'+s.engagementRate.toFixed(2)+'%</strong>. '+
+    'Cel mai performant tip: '+topTypeStr+'.';
+  if(!s.posts){narrative='Nu există postări în perioada selectată.';}
+  return '<div class="sum-card"><div class="sum-period">'+periodLine+'</div><div class="sum-narrative">'+narrative+'</div></div>';
+}
+
+function _bwCardHtml(p, kind){
+  if(!p)return '<div class="bw-card '+(kind==='best'?'bw-best':'bw-worst')+'"><div class="bw-title">'+(kind==='best'?'🏆 Cea mai bună postare':'📉 Postare cu underperformance')+'</div><div class="empty" style="padding:20px 0">Nu există date</div></div>';
+  var icon=kind==='best'?'🏆':'📉';
+  var title=kind==='best'?'Cea mai bună postare':'Postare cu underperformance';
+  var typePill=p.type?'<span class="bw-pill">'+_esc(p.type)+'</span>':'';
+  var linkBtn=p.link?'<a class="bw-link" href="'+_esc(p.link)+'" target="_blank" title="Deschide postarea">↗</a>':'';
+  return '<div class="bw-card '+(kind==='best'?'bw-best':'bw-worst')+'">'+linkBtn+
+    '<div class="bw-hdr"><div class="bw-title">'+icon+' '+title+'</div>'+typePill+'</div>'+
+    '<div class="bw-meta">'+_esc(p.data||'')+'<span class="dot-sep">·</span>'+_esc(p.pagina||'')+'</div>'+
+    (p.descriere?'<div class="bw-desc">'+_esc(p.descriere)+'</div>':'')+
+    '<div class="bw-stats">'+
+      '<div class="bw-stat"><div class="bw-stat-label">Reach</div><div class="bw-stat-val">'+fmt(p.reach||0)+'</div></div>'+
+      '<div class="bw-stat"><div class="bw-stat-label">Views</div><div class="bw-stat-val">'+fmt(p.views||0)+'</div></div>'+
+      '<div class="bw-stat"><div class="bw-stat-label">Engage</div><div class="bw-stat-val">'+fmt((p.reactions||0)+(p.comments||0)+(p.shares||0))+'</div></div>'+
+      '<div class="bw-stat"><div class="bw-stat-label">ER %</div><div class="bw-stat-val">'+(p.engagementRate||0).toFixed(2)+'</div></div>'+
+    '</div>'+
+  '</div>';
+}
+
+function renderDayOfWeek(byDow){
+  var wrap=document.getElementById('dowWrap');
+  if(!wrap)return;
+  var WD=['Lu','Ma','Mi','Jo','Vi','Sâ','Du'];
+  var totalCount=byDow.reduce(function(s,d){return s+d.count;},0);
+  if(!totalCount){wrap.innerHTML='<div class="empty">Nu există date</div>';return;}
+  var max=Math.max.apply(null,byDow.map(function(d){return d.avgReach;}));
+  if(!max)max=1;
+  wrap.innerHTML=byDow.map(function(d,i){
+    var pct=Math.max(4,Math.round(d.avgReach/max*100));
+    return '<div class="dow-row"><div class="dow-name">'+WD[i]+'</div><div class="dow-bar-track"><div class="dow-bar-fill" style="width:'+pct+'%">'+(d.count?fmt(d.avgReach):'')+'</div></div><div class="dow-count">'+d.count+'×</div></div>';
+  }).join('');
+}
+
+function renderCadence(c){
+  var wrap=document.getElementById('cadenceWrap');
+  if(!wrap)return;
+  var grade=c.grade||'—';
+  var gCls='gNA';
+  if(['A','B','C','D','F'].indexOf(grade)>=0)gCls='g'+grade;
+  wrap.innerHTML=
+    '<div class="cad-stat"><div class="cad-stat-label">Postări în perioadă</div><div class="cad-stat-val">'+(c.posts||0)+'</div><div class="cad-stat-sub">peste '+(c.daysCovered||0)+' zile</div></div>'+
+    '<div class="cad-stat"><div class="cad-stat-label">Postări / săptămână</div><div class="cad-stat-val">'+(c.postsPerWeek||0)+'</div><div class="cad-stat-sub">media perioadei</div></div>'+
+    '<div class="cad-stat"><div class="cad-stat-label">Cea mai lungă pauză</div><div class="cad-stat-val">'+(c.longestGapDays||0)+' z</div><div class="cad-stat-sub">între postări</div></div>'+
+    '<div class="cad-stat"><div class="cad-stat-label">Consistență</div><div style="display:flex;align-items:center;gap:10px;"><div class="cad-stat-val">'+(c.consistencyScore||0)+'</div><div class="cad-grade '+gCls+'">'+grade+'</div></div><div class="cad-stat-sub">scor 0–100</div></div>';
+}
+
 function renderContentModule(data){
   var top10Html=data.top10.map(function(p,i){return'<div class="post-row"><div class="p-rank">'+(i+1)+'</div><div class="p-main"><div class="p-page">'+p.pagina+'</div><div class="p-desc">'+p.descriere+'</div></div><div class="p-country">'+p.country+'</div><div class="p-num big">'+fmt(p.reach)+'</div><div class="p-num">'+fmt(p.views)+'</div><div class="p-num">'+(p.linkClicks?fmt(p.linkClicks):'—')+'</div><div class="p-num">'+p.engagementRate.toFixed(2)+'%</div><div class="p-link">'+(p.link?'<a href="'+p.link+'" target="_blank">↗</a>':'—')+'</div></div>';}).join('');
   document.getElementById('mainContent').innerHTML=
+    renderSummaryCard(data)+
     _kpiBlock(data)+
+    '<div class="bw-grid">'+_bwCardHtml(data.bestPost,'best')+_bwCardHtml(data.worstPost,'worst')+'</div>'+
     '<div class="two-col">'+
       '<div><div class="section-title">📈 Evoluție Reach în Timp</div><div class="glass-card" id="lineChartWrap"><div class="chart-legend"><div class="legend-item"><div class="legend-dot" style="background:#6366f1"></div>Reach</div><div class="legend-item"><div class="legend-dash" style="background:#8b5cf6"></div>Vizualizări</div></div><div id="lineChartContainer"></div></div></div>'+
       '<div><div class="section-title">💬 Mix Engagement</div><div class="glass-card" id="engDonutWrap"></div></div>'+
     '</div>'+
     '<div class="two-col">'+
-      '<div><div class="section-title">📑 Performanță pe Tip Postare</div><div class="glass-card" id="postTypeWrap"></div></div>'+
+      '<div><div class="section-title">📅 Performanță pe Zi a Săptămânii</div><div class="glass-card" id="dowWrap"></div></div>'+
       '<div><div class="section-title">📊 Distribuție Reach</div><div class="glass-card" id="reachHistWrap"></div></div>'+
     '</div>'+
+    '<div><div class="section-title">📑 Performanță pe Tip Postare</div><div class="glass-card" id="postTypeWrap"></div></div>'+
     '<div><div class="section-title">⏰ Cel mai bun moment pentru postare</div><div class="glass-card" id="heatmapWrap"></div></div>'+
-    '<div><div class="section-title">📋 Top 10 Postări după Reach</div><div class="glass-card" style="padding:0;overflow:hidden"><div class="post-hdr"><div>#</div><div>Pagina / Descriere</div><div>Țară</div><div style="text-align:right">Reach</div><div style="text-align:right">Views</div><div style="text-align:right">Clicks</div><div style="text-align:right">ER %</div><div>🔗</div></div>'+(data.top10.length?top10Html:'<div class="empty">Nu există date</div>')+'</div></div>';
+    '<div><div class="section-title">📋 Top 10 Postări după Reach</div><div class="glass-card" style="padding:0;overflow:hidden"><div class="post-hdr"><div>#</div><div>Pagina / Descriere</div><div>Țară</div><div style="text-align:right">Reach</div><div style="text-align:right">Views</div><div style="text-align:right">Clicks</div><div style="text-align:right">ER %</div><div>🔗</div></div>'+(data.top10.length?top10Html:'<div class="empty">Nu există date</div>')+'</div></div>'+
+    '<div><div class="section-title">⚡ Cadență Postări</div><div class="cad-strip" id="cadenceWrap"></div></div>';
   renderLineChart(data.chartData);
   renderEngagementDonut(data.engagementMix);
+  renderDayOfWeek(data.byDow||[]);
   renderPostTypeBars(data.byType);
   renderReachHistogram(data.reachBuckets);
   renderHeatmap(data.byHour);
+  renderCadence(data.cadence||{});
 }
 
 /* ── Engagement donut ── */
@@ -1851,13 +1992,12 @@ function _showToast(msg, kind){
 function _bugContext(){
   var ds=(document.getElementById('dateStart')||{}).value||'';
   var de=(document.getElementById('dateEnd')||{}).value||'';
-  var ct=(document.getElementById('countryFilter')||{}).value||'';
   var clientName=(CLIENTS.find(function(c){return c.id===ACTIVE_CLIENT;})||{}).name||'(none)';
   var module=(MODULES.find(function(m){return m.id===ACTIVE_MODULE;})||{}).label||ACTIVE_MODULE;
   return {
     client:    clientName+' ['+(ACTIVE_CLIENT||'-')+']',
     module:    module,
-    filters:   'period='+(ds||'-')+'..'+(de||'-')+' country='+(ct||'-'),
+    filters:   'period='+(ds||'-')+'..'+(de||'-'),
     userAgent: navigator.userAgent,
     screen:    (window.innerWidth||0)+'x'+(window.innerHeight||0)+' @'+(window.devicePixelRatio||1)+'x'
   };
