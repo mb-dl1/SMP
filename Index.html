@@ -1368,9 +1368,30 @@ google.script.run.withSuccessHandler(applyBrand).getBrandConfig();
 var _loadTimer=null;
 function scheduleLoad(){if(_loadTimer)clearTimeout(_loadTimer);_loadTimer=setTimeout(function(){loadData();},250);}
 function loadData(){
-  if(!ACTIVE_CLIENT)return;
+  // Recover active client from localStorage if the in-memory state was somehow cleared.
+  if(!ACTIVE_CLIENT){
+    try {
+      var saved=localStorage.getItem('dash_client');
+      if(saved && Array.isArray(CLIENTS) && CLIENTS.some(function(c){return c.id===saved;})){
+        ACTIVE_CLIENT=saved;
+        console.log('[loadData] recovered ACTIVE_CLIENT from localStorage:', saved);
+      }
+    } catch(e){}
+  }
+  if(!ACTIVE_CLIENT){
+    console.warn('[loadData] aborted — no ACTIVE_CLIENT');
+    return;
+  }
+  var f=getFilters();
+  console.log('[loadData] →', ACTIVE_CLIENT, f);
   document.getElementById('mainContent').innerHTML='<div class="loading"><div class="spinner"></div> Se încarcă datele...</div>';
-  google.script.run.withSuccessHandler(renderDashboard).withFailureHandler(function(err){document.getElementById('mainContent').innerHTML='<div class="empty">Eroare: '+(err&&err.message?err.message:err)+'</div>';}).getDashboardData(getFilters(),_token(),ACTIVE_CLIENT);
+  google.script.run
+    .withSuccessHandler(function(data){console.log('[loadData] ✓ response received');renderDashboard(data);})
+    .withFailureHandler(function(err){
+      console.error('[getDashboardData] failed:',err);
+      document.getElementById('mainContent').innerHTML='<div class="empty">Eroare: '+(err&&err.message?err.message:err)+'</div>';
+    })
+    .getDashboardData(f,_token(),ACTIVE_CLIENT);
 }
 
 /* ── RENDER DASHBOARD (dispatch) ── */
@@ -1535,7 +1556,16 @@ function renderMiniFollowers(fd){
   if(!wrap)return;
   var dv=(fd && fd.all && fd.all.dailyValues)||[];
   if(!dv.length){
-    wrap.innerHTML='<div class="empty" style="padding:20px;line-height:1.65">Datele de urmăritori nu sunt disponibile.<br><small>Adaugă un tab <code>'+_esc(ACTIVE_CLIENT||'<slug>')+'-fb-fl</code> cu exportul Meta Audience pentru a vedea trendul.</small></div>';
+    var hasDemo=!!(fd && fd.demographics && (
+      (fd.demographics.ageGender && fd.demographics.ageGender.length) ||
+      (fd.demographics.topCities && fd.demographics.topCities.length) ||
+      (fd.demographics.topCountries && fd.demographics.topCountries.length)
+    ));
+    var slug=_esc(ACTIVE_CLIENT||'<slug>');
+    var msg = hasDemo
+      ? 'Tab-ul <code>'+slug+'-fb-fl</code> conține date demografice (vizibile în <strong>Audience</strong>) dar nu și creșterea zilnică.<br><small>Pentru graficul de trend, exportă <strong>Results → Follows</strong> din Meta și lipește-l în același tab, sub datele existente.</small>'
+      : 'Datele de urmăritori nu sunt disponibile.<br><small>Adaugă un tab <code>'+slug+'-fb-fl</code> cu exportul <strong>Results → Follows</strong> (creștere zilnică) și/sau <strong>Audience demographics</strong>.</small>';
+    wrap.innerHTML='<div class="empty" style="padding:20px;line-height:1.65">'+msg+'</div>';
     return;
   }
   var W=720,H=80,PL=4,PR=4,PT=6,PB=6;
