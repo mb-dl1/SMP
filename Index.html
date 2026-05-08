@@ -374,6 +374,37 @@ tbody td:not(:first-child){text-align:right;font-family:'JetBrains Mono',monospa
 .fw-avg-label{font-size:10px;color:rgba(52,211,153,0.7);margin-top:3px;font-weight:600;text-transform:uppercase;letter-spacing:.5px;}
 .fw-no-data{padding:36px;text-align:center;color:var(--sub);font-size:12px;line-height:1.85;}
 .fw-no-data strong{color:var(--text);}
+
+/* ── DEMOGRAPHICS (audience snapshot) ── */
+.demo-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+@media(max-width:900px){.demo-grid{grid-template-columns:1fr;}}
+.demo-card{background:var(--card);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid var(--card-b);border-radius:var(--radius-lg);padding:18px 20px;}
+.demo-card-title{font-size:11px;font-weight:700;color:var(--sub);text-transform:uppercase;letter-spacing:.7px;margin-bottom:14px;display:flex;align-items:center;gap:7px;}
+.demo-card-title::before{content:'';width:3px;height:12px;background:linear-gradient(180deg,#6366f1,#8b5cf6);border-radius:2px;}
+
+/* Age & gender pyramid */
+.ag-row{display:grid;grid-template-columns:1fr 50px 1fr;gap:0;align-items:center;padding:5px 0;}
+.ag-bar-women{display:flex;justify-content:flex-end;}
+.ag-bar-men{display:flex;justify-content:flex-start;}
+.ag-fill{height:18px;border-radius:6px;display:flex;align-items:center;color:#fff;font-size:10px;font-weight:700;font-family:'JetBrains Mono',monospace;white-space:nowrap;transition:width 0.7s cubic-bezier(0.4,0,0.2,1);min-width:24px;}
+.ag-fill-women{background:linear-gradient(90deg,#ec4899,#f472b6);justify-content:flex-end;padding:0 8px 0 6px;border-radius:6px 0 0 6px;}
+.ag-fill-men{background:linear-gradient(90deg,#06b6d4,#3b82f6);justify-content:flex-start;padding:0 6px 0 8px;border-radius:0 6px 6px 0;}
+.ag-bucket{font-size:11px;font-weight:700;color:var(--text);text-align:center;font-family:'JetBrains Mono',monospace;}
+.ag-legend{display:flex;justify-content:center;gap:18px;margin-top:10px;padding-top:10px;border-top:1px solid var(--border);}
+.ag-leg-item{display:flex;align-items:center;gap:7px;font-size:11px;color:var(--sub);}
+.ag-leg-dot{width:9px;height:9px;border-radius:2px;}
+
+/* Top cities / countries */
+.tc-row{display:grid;grid-template-columns:24px 1fr 60px;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid var(--border);}
+.tc-row:last-child{border-bottom:none;}
+.tc-rank{font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:700;color:var(--accent);}
+.tc-name{font-size:12px;font-weight:600;color:var(--text);display:flex;align-items:center;gap:7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.tc-flag{font-size:13px;flex-shrink:0;}
+.tc-bar-track{position:relative;height:4px;background:var(--light);border-radius:2px;overflow:hidden;margin-top:5px;}
+.tc-bar-fill{height:100%;background:linear-gradient(90deg,#6366f1,#8b5cf6);border-radius:2px;transition:width 0.7s cubic-bezier(0.4,0,0.2,1);}
+.tc-pct{font-family:'JetBrains Mono',monospace;font-size:11px;color:#a5b4fc;font-weight:700;text-align:right;}
+
+.demo-empty{padding:24px;text-align:center;color:var(--sub);font-size:11px;line-height:1.65;}
 /* Tooltip global pentru followers */
 .fw-tooltip{
   position:fixed;background:rgba(10,10,28,0.97);color:#e4e4f4;
@@ -1745,9 +1776,79 @@ function renderHeatmap(byHour){
 }
 
 function renderAudienceModule(data){
-  document.getElementById('mainContent').innerHTML=
-    '<div><div class="section-title">👥 Daily Growth — Urmăritori</div><div id="followersCard"></div></div>';
+  var fd=data.followersData||{};
+  var hasDaily=!!(fd.all && fd.all.dailyValues && fd.all.dailyValues.length);
+  var hasDemo=!!(fd.demographics && (
+    (fd.demographics.ageGender && fd.demographics.ageGender.length) ||
+    (fd.demographics.topCities && fd.demographics.topCities.length) ||
+    (fd.demographics.topCountries && fd.demographics.topCountries.length)
+  ));
+  var html='<div><div class="section-title">👥 Daily Growth — Urmăritori</div><div id="followersCard"></div></div>';
+  if(hasDemo){
+    html+='<div><div class="section-title">📊 Demografie Audiență</div><div class="demo-grid">'+
+            '<div class="demo-card"><div class="demo-card-title">Vârstă × Gen</div><div id="demoAgeGender"></div></div>'+
+            '<div class="demo-card"><div class="demo-card-title">Top Țări</div><div id="demoCountries"></div></div>'+
+          '</div></div>'+
+          '<div><div class="section-title">📍 Top Orașe</div><div class="demo-card"><div id="demoCities"></div></div></div>';
+  }
+  if(!hasDaily && !hasDemo){
+    html+='<div class="empty" style="padding:24px;line-height:1.7">Nu există date despre audiență. Adaugă în tab-ul <code style="background:var(--light);padding:1px 6px;border-radius:5px;font-family:JetBrains Mono;font-size:11px;color:#a5b4fc">'+_esc(ACTIVE_CLIENT||'<slug>')+'-fb-fl</code> fie exportul <strong>Results → Follows</strong> (creștere zilnică), fie exportul <strong>Audience demographics</strong> (vârstă, gen, orașe, țări), fie ambele.</div>';
+  } else if(!hasDaily){
+    html+='<div class="empty" style="padding:14px;line-height:1.65;font-size:11px">Pentru graficul <strong>Daily Growth</strong> adaugă și exportul <strong>Results → Follows</strong> în același tab.</div>';
+  }
+  document.getElementById('mainContent').innerHTML=html;
+
   renderFollowers(data.followersData);
+  if(hasDemo){
+    renderAgeGender(fd.demographics.ageGender||[]);
+    renderTopList(fd.demographics.topCountries||[],'demoCountries',true);
+    renderTopList(fd.demographics.topCities||[],'demoCities',false);
+  }
+}
+
+/* ── Demographics renderers ── */
+function renderAgeGender(rows){
+  var wrap=document.getElementById('demoAgeGender');
+  if(!wrap)return;
+  if(!rows.length){wrap.innerHTML='<div class="demo-empty">Fără date pe vârstă & gen</div>';return;}
+  // Find max value across women + men so the pyramid is proportional.
+  var max=0;
+  rows.forEach(function(r){if(r.women>max)max=r.women;if(r.men>max)max=r.men;});
+  if(!max)max=1;
+  var html=rows.map(function(r){
+    var wPct=Math.max(0,Math.round(r.women/max*100));
+    var mPct=Math.max(0,Math.round(r.men/max*100));
+    return '<div class="ag-row">'+
+      '<div class="ag-bar-women"><div class="ag-fill ag-fill-women" style="width:'+wPct+'%">'+(r.women?r.women.toFixed(1)+'%':'')+'</div></div>'+
+      '<div class="ag-bucket">'+_esc(r.age)+'</div>'+
+      '<div class="ag-bar-men"><div class="ag-fill ag-fill-men" style="width:'+mPct+'%">'+(r.men?r.men.toFixed(1)+'%':'')+'</div></div>'+
+    '</div>';
+  }).join('');
+  html+='<div class="ag-legend">'+
+    '<div class="ag-leg-item"><span class="ag-leg-dot" style="background:#ec4899"></span>Femei</div>'+
+    '<div class="ag-leg-item"><span class="ag-leg-dot" style="background:#06b6d4"></span>Bărbați</div>'+
+  '</div>';
+  wrap.innerHTML=html;
+}
+
+function renderTopList(items, wrapId, withFlag){
+  var wrap=document.getElementById(wrapId);
+  if(!wrap)return;
+  if(!items.length){wrap.innerHTML='<div class="demo-empty">Fără date</div>';return;}
+  var max=Math.max.apply(null,items.map(function(x){return x.pct;}));
+  if(!max)max=1;
+  wrap.innerHTML=items.map(function(it,i){
+    var pct=Math.max(2,Math.round(it.pct/max*100));
+    var flag=withFlag?(it.flag?'<span class="tc-flag">'+_esc(it.flag)+'</span>':''):'';
+    return '<div class="tc-row">'+
+      '<div class="tc-rank">'+(i+1)+'</div>'+
+      '<div>'+
+        '<div class="tc-name">'+flag+'<span style="overflow:hidden;text-overflow:ellipsis">'+_esc(it.name)+'</span></div>'+
+        '<div class="tc-bar-track"><div class="tc-bar-fill" style="width:'+pct+'%"></div></div>'+
+      '</div>'+
+      '<div class="tc-pct">'+it.pct.toFixed(1)+'%</div>'+
+    '</div>';
+  }).join('');
 }
 
 function renderAdsModule(){
