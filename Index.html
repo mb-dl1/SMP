@@ -1140,18 +1140,16 @@ function getFilters(){var ds=document.getElementById('dateStart').value||'';var 
               rangeStart=dt; rangeEnd=null; pickingEnd=true; hoverDate=null;
               updateDisplay(); clearActiveShortcut(); renderDays();
             } else {
-              // A doua click: end
+              // A doua click: end — fire loadData IMMEDIATELY (no setTimeout) so
+              // any failure in the visual cleanup can't suppress the data refresh.
               if(dt < rangeStart){ rangeEnd=rangeStart; rangeStart=dt; }
               else { rangeEnd=dt; }
               pickingEnd=false; hoverDate=null;
-              updateDisplay(); clearActiveShortcut();
+              updateDisplay();
+              clearActiveShortcut();
+              loadData();                                              // ← runs synchronously, before any DOM rebuild
               try { renderDays(); } catch(err) { console.error('renderDays error:', err); }
-              // Auto-trigger after complete selection. loadData first so any
-              // error in close() can't suppress the refresh.
-              setTimeout(function(){
-                try { loadData(); } catch(err) { console.error('loadData error:', err); }
-                try { close(); }   catch(err) { console.error('close error:', err); }
-              }, 180);
+              try { close(); }      catch(err) { console.error('close error:', err); }
             }
           } catch(err) { console.error('cal cell click error:', err); }
         });
