@@ -529,6 +529,8 @@ function getDashboardData(filters, token, clientId, platform) {
                   .map(([c, v]) => ({ country: c, ...finalizeKpis_(v) }))
                   .sort((a, b) => b.reach - a.reach),
     top10:      buildTop10_(filtered, tz, COL),
+    top10Saves: buildTop10Saves_(filtered, tz, COL),
+    byDuration: buildByDuration_(filtered, COL),
     chartData:  Object.entries(monthly)
                   .sort(([a], [b]) => a.localeCompare(b))
                   .map(([month, v]) => ({ month, reach: v.reach, views: v.views })),
@@ -550,7 +552,9 @@ function getDashboardData(filters, token, clientId, platform) {
       reactions:  cur.reactions,
       comments:   cur.comments,
       shares:     cur.shares,
-      linkClicks: cur.linkClicks
+      linkClicks: cur.linkClicks,
+      saves:      cur.saves,
+      follows:    cur.follows
     },
     reachBuckets: [
       { label: '<1k',     count: reachBuckets[0] },
@@ -605,7 +609,13 @@ function buildPostSnapshot_(r, tz, COL) {
   const reactions = Number(r[COL.reactions]) || 0;
   const comments  = Number(r[COL.comments])  || 0;
   const shares    = Number(r[COL.shares])    || 0;
+  const saves     = COL.saves    != null ? (Number(r[COL.saves])    || 0) : 0;
+  const follows   = COL.follows  != null ? (Number(r[COL.follows])  || 0) : 0;
+  const duration  = COL.duration != null ? (Number(r[COL.duration]) || 0) : 0;
   const desc = String(r[COL.descriere] || '');
+  // Engagement rate includes saves when present (Instagram); falls back to
+  // reactions+comments+shares otherwise (Facebook).
+  const engNum = reactions + comments + shares + saves;
   return {
     pagina:    String(r[COL.pagina]  || ''),
     data:      r[COL.data] ? Utilities.formatDate(new Date(r[COL.data]), tz, 'dd/MM/yyyy HH:mm') : '',
@@ -616,9 +626,12 @@ function buildPostSnapshot_(r, tz, COL) {
     reactions,
     comments,
     shares,
-    linkClicks: Number(r[COL.linkClicks]) || 0,
+    saves,
+    follows,
+    duration,
+    linkClicks: COL.linkClicks != null ? (Number(r[COL.linkClicks]) || 0) : 0,
     link:       String(r[COL.link] || ''),
-    engagementRate: reach > 0 ? ((reactions + comments + shares) / reach) * 100 : 0
+    engagementRate: reach > 0 ? (engNum / reach) * 100 : 0
   };
 }
 
@@ -670,7 +683,10 @@ function buildSummary_(cur, prev, curN, prevN, byType, prevStart, prevEnd, tz) {
   const topType = Object.entries(byType)
     .map(([type, v]) => ({ type, avgReach: v.count > 0 ? v.totalReach / v.count : 0 }))
     .sort((a, b) => b.avgReach - a.avgReach)[0];
-  const er = cur.reach > 0 ? ((cur.reactions + cur.comments + cur.shares) / cur.reach) * 100 : 0;
+  const engNum     = cur.reactions + cur.comments + cur.shares + (cur.saves || 0);
+  const er         = cur.reach > 0 ? (engNum / cur.reach) * 100 : 0;
+  const savesRate  = cur.reach > 0 ? ((cur.saves   || 0) / cur.reach) * 100 : 0;
+  const followsRate= cur.reach > 0 ? ((cur.follows || 0) / cur.reach) * 100 : 0;
   return {
     posts:           curN,
     postsDelta:      prevStart ? pct(curN, prevN) : null,
@@ -679,6 +695,12 @@ function buildSummary_(cur, prev, curN, prevN, byType, prevStart, prevEnd, tz) {
     views:           cur.views,
     viewsDelta:      prevStart ? pct(cur.views, prev.views) : null,
     engagementRate:  er,
+    savesRate,
+    followsRate,
+    saves:           cur.saves   || 0,
+    follows:         cur.follows || 0,
+    savesDelta:      prevStart ? pct(cur.saves   || 0, prev.saves   || 0) : null,
+    followsDelta:    prevStart ? pct(cur.follows || 0, prev.follows || 0) : null,
     topType:         topType ? { type: topType.type, avgReach: Math.round(topType.avgReach) } : null
   };
 }
@@ -705,7 +727,7 @@ function reachBucketIdx_(r) {
 }
 
 function blankKpis_() {
-  return { reach: 0, views: 0, reactions: 0, comments: 0, shares: 0, linkClicks: 0 };
+  return { reach: 0, views: 0, reactions: 0, comments: 0, shares: 0, linkClicks: 0, saves: 0, follows: 0 };
 }
 function addToKpis_(k, r, COL) {
   k.reach      += Number(r[COL.reach])      || 0;
@@ -713,11 +735,15 @@ function addToKpis_(k, r, COL) {
   k.reactions  += Number(r[COL.reactions])  || 0;
   k.comments   += Number(r[COL.comments])   || 0;
   k.shares     += Number(r[COL.shares])     || 0;
-  k.linkClicks += Number(r[COL.linkClicks]) || 0;
+  k.linkClicks += COL.linkClicks != null ? (Number(r[COL.linkClicks]) || 0) : 0;
+  k.saves      += COL.saves      != null ? (Number(r[COL.saves])      || 0) : 0;
+  k.follows    += COL.follows    != null ? (Number(r[COL.follows])    || 0) : 0;
 }
 function finalizeKpis_(k) {
-  const er = k.reach > 0 ? ((k.reactions + k.comments + k.shares) / k.reach) * 100 : 0;
-  return Object.assign({}, k, { engagementRate: er });
+  const er          = k.reach > 0 ? ((k.reactions + k.comments + k.shares + (k.saves || 0)) / k.reach) * 100 : 0;
+  const savesRate   = k.reach > 0 ? ((k.saves   || 0) / k.reach) * 100 : 0;
+  const followsRate = k.reach > 0 ? ((k.follows || 0) / k.reach) * 100 : 0;
+  return Object.assign({}, k, { engagementRate: er, savesRate, followsRate });
 }
 function atStartOfDay_(d) { d.setHours(0,0,0,0); return d; }
 function atEndOfDay_(d)   { d.setHours(23,59,59,999); return d; }
@@ -730,7 +756,7 @@ function emptyDashboardResponse_() {
     bestPost: null, worstPost: null,
     cadence: { posts: 0, daysCovered: 0, postsPerWeek: 0, longestGapDays: 0, consistencyScore: 0, grade: '-' },
     byDow: new Array(7).fill(0).map((_, i) => ({ dow: i, count: 0, avgReach: 0, avgEr: 0 })),
-    byCountry: [], top10: [], chartData: [],
+    byCountry: [], top10: [], top10Saves: [], byDuration: [], chartData: [],
     byType: [],
     byHour: new Array(7 * 24).fill(0).map((_, i) => ({ dow: Math.floor(i / 24), hour: i % 24, count: 0, avgReach: 0 })),
     engagementMix: { reactions: 0, comments: 0, shares: 0, linkClicks: 0 },
@@ -769,6 +795,68 @@ function buildTop10_(rows, tz, COL) {
         engagementRate: reach > 0 ? ((reactions + comments + shares) / reach) * 100 : 0
       };
     });
+}
+
+// Top 10 by Saves — Instagram-relevant ranking. Returns empty list when
+// the saves column is absent (e.g. Facebook qr tab) so the frontend can
+// just hide the panel.
+function buildTop10Saves_(rows, tz, COL) {
+  if (COL.saves == null) return [];
+  return [...rows]
+    .filter(r => (Number(r[COL.saves]) || 0) > 0)
+    .sort((a, b) => (Number(b[COL.saves]) || 0) - (Number(a[COL.saves]) || 0))
+    .slice(0, 10)
+    .map(r => {
+      const reach = Number(r[COL.reach]) || 0;
+      const saves = Number(r[COL.saves]) || 0;
+      const desc  = String(r[COL.descriere] || '');
+      return {
+        pagina:    String(r[COL.pagina]  || ''),
+        data:      r[COL.data] ? Utilities.formatDate(new Date(r[COL.data]), tz, 'dd/MM/yyyy') : '',
+        type:      COL.tip != null ? normalizePostType_(r[COL.tip]) : '',
+        descriere: desc.length > 80 ? desc.substring(0, 80) + '...' : desc,
+        reach,
+        views:     Number(r[COL.views]) || 0,
+        saves,
+        savesRate: reach > 0 ? (saves / reach) * 100 : 0,
+        link:      String(r[COL.link] || '')
+      };
+    });
+}
+
+// Reels duration buckets — only meaningful for Instagram (Duration column
+// only exists on the IG qr). Returns [] when the column is absent.
+function buildByDuration_(rows, COL) {
+  if (COL.duration == null) return [];
+  const buckets = [
+    { label: '<15s',   min: 0,   max: 15  },
+    { label: '15-30s', min: 15,  max: 30  },
+    { label: '30-60s', min: 30,  max: 60  },
+    { label: '60-90s', min: 60,  max: 90  },
+    { label: '90s+',   min: 90,  max: Infinity }
+  ].map(b => Object.assign(b, { count: 0, totalReach: 0, totalEng: 0, totalSaves: 0 }));
+  rows.forEach(r => {
+    const dur = Number(r[COL.duration]) || 0;
+    if (dur <= 0) return;  // skip non-Reel posts (Image/Carousel report duration 0)
+    const b = buckets.find(b => dur >= b.min && dur < b.max);
+    if (!b) return;
+    const reach     = Number(r[COL.reach])     || 0;
+    const reactions = Number(r[COL.reactions]) || 0;
+    const comments  = Number(r[COL.comments])  || 0;
+    const shares    = Number(r[COL.shares])    || 0;
+    const saves     = COL.saves != null ? (Number(r[COL.saves]) || 0) : 0;
+    b.count++;
+    b.totalReach += reach;
+    b.totalEng   += reactions + comments + shares + saves;
+    b.totalSaves += saves;
+  });
+  return buckets.map(b => ({
+    label:     b.label,
+    count:     b.count,
+    avgReach:  b.count > 0 ? Math.round(b.totalReach / b.count) : 0,
+    avgEr:     b.totalReach > 0 ? (b.totalEng / b.totalReach) * 100 : 0,
+    savesRate: b.totalReach > 0 ? (b.totalSaves / b.totalReach) * 100 : 0
+  }));
 }
 
 function uniqueList_(values, exclude) {
