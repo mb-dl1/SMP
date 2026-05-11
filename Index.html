@@ -171,8 +171,6 @@ body.sb-expanded .sb-footer-info{display:block;}
 .f-bar-range-clear{font-size:11px;color:var(--sub);cursor:pointer;padding:2px 4px;border-radius:4px;transition:var(--transition-fast);flex-shrink:0;display:none;}
 .f-bar-range-clear:hover{color:#f87171;background:rgba(239,68,68,0.1);}
 .f-bar-range-clear.visible{display:block;}
-.cal-range-dropdown{width:660px;left:0;padding:0;overflow:hidden;}
-@media(max-width:760px){.cal-range-dropdown{width:calc(100vw - 32px);max-width:520px;}}
 [data-theme="light"] .cal-range-dropdown{background:#fff;}
 /* Search button — floats at the bottom center */
 .f-search-btn{flex-shrink:0;display:flex;align-items:center;gap:8px;padding:0 24px;margin:6px 8px 6px 0;background:linear-gradient(135deg,#6366f1,#8b5cf6);color:#fff;border:none;border-radius:12px;font-size:13px;font-weight:700;cursor:pointer;font-family:'Inter',sans-serif;transition:var(--transition-fast);box-shadow:0 3px 14px rgba(99,102,241,0.4);white-space:nowrap;}
@@ -555,6 +553,10 @@ body.sb-expanded{--sidebar-w:220px;}
 .cal-picking-hint{font-size:10px;background:rgba(99,102,241,0.12);border:1px solid rgba(99,102,241,0.25);border-radius:7px;padding:5px 10px;color:#a5b4fc;text-align:center;margin-bottom:6px;}
 
 /* === Redesigned range calendar === */
+.cal-dropdown.cal-range-dropdown{width:680px;left:0;right:auto;padding:0;overflow:hidden;}
+@media(max-width:760px){
+  .cal-dropdown.cal-range-dropdown{width:calc(100vw - 32px);max-width:520px;left:auto;right:0;}
+}
 .cal-shell{display:flex;align-items:stretch;}
 .cal-presets{
   width:172px;flex-shrink:0;
