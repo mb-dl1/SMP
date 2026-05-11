@@ -1282,7 +1282,35 @@ function getFilters(){var ds=document.getElementById('dateStart').value||'';var 
     }
   }
   function onDayHover(dt){
-    if(pickingEnd && draftStart && !draftEnd){hoverDate=dt; render();}
+    if(!(pickingEnd && draftStart && !draftEnd)) return;
+    if(hoverDate && d0(hoverDate).getTime()===dt.getTime()) return;
+    hoverDate=dt;
+    updateHoverPreview();
+  }
+  // Lightweight visual update — does NOT rebuild innerHTML, so day-cell
+  // click handlers stay attached and the click target survives mousedown→mouseup.
+  function updateHoverPreview(){
+    var cal=document.getElementById('calRange'); if(!cal) return;
+    cal.querySelectorAll('.cal-day[data-ts]').forEach(function(cell){
+      var ts=parseInt(cell.getAttribute('data-ts'),10);
+      var dt=d0(new Date(ts));
+      cell.classList.toggle('range-start', !!isDraftStart(dt));
+      cell.classList.toggle('range-end',   !!isDraftEnd(dt));
+      cell.classList.toggle('in-range',    !!isInDraftRange(dt));
+    });
+    var badge=cal.querySelector('.cal-len-badge');
+    if(badge){
+      if(draftStart && draftEnd){
+        var n=daysBetween(draftStart, draftEnd);
+        badge.textContent = n + ' ' + (n===1?'zi':'zile');
+        badge.className='cal-len-badge';
+      } else if(draftStart && pickingEnd && hoverDate){
+        var n2=daysBetween(d0(draftStart) < d0(hoverDate) ? draftStart : hoverDate,
+                           d0(draftStart) < d0(hoverDate) ? hoverDate  : draftStart);
+        badge.textContent = '≈ '+n2+' '+(n2===1?'zi':'zile');
+        badge.className='cal-len-badge picking';
+      }
+    }
   }
 
   function parseTypedRange(s){
@@ -1459,7 +1487,9 @@ function getFilters(){var ds=document.getElementById('dateStart').value||'';var 
       cal.querySelectorAll('.cal-day:not(.disabled)').forEach(function(cell){
         var dt=d0(new Date(parseInt(cell.getAttribute('data-ts'),10)));
         cell.addEventListener('mouseenter',function(){onDayHover(dt);});
-        cell.addEventListener('mouseleave',function(){if(pickingEnd){hoverDate=null;render();}});
+        cell.addEventListener('mouseleave',function(){
+          if(pickingEnd && draftStart && !draftEnd){hoverDate=null; updateHoverPreview();}
+        });
         cell.addEventListener('click',function(e){e.stopPropagation();onDayClick(dt);});
       });
     } else {
