@@ -125,6 +125,17 @@ function buildColMap_(headerRow) {
   if (missing.length) throw new Error('Coloane lipsă în qr tab: ' + missing.join(', '));
   return map;
 }
+
+// Facebook content: source data labels Reels as "video"/"videos"; expose them
+// everywhere in the dashboard under the "Reels" name. Applied at the read
+// boundary so filters, aggregations and snapshots are all consistent.
+function normalizePostType_(raw) {
+  const s = String(raw == null ? '' : raw).trim();
+  if (!s) return '';
+  const k = s.toLowerCase();
+  if (k === 'video' || k === 'videos') return 'Reels';
+  return s;
+}
 function withLock_(fn) {
   const lock = LockService.getScriptLock();
   lock.waitLock(5000);
@@ -375,7 +386,7 @@ function getDashboardData(filters, token, clientId) {
 
     const matchesFilters =
       (!country  || country  === 'Toate' || r[COL.country] === country) &&
-      (!postType || postType === 'Toate' || r[COL.tip]     === postType);
+      (!postType || postType === 'Toate' || normalizePostType_(r[COL.tip]) === normalizePostType_(postType));
 
     if (matchesFilters && rDate &&
         (!dateStart || rDate >= dateStart) &&
@@ -398,7 +409,7 @@ function getDashboardData(filters, token, clientId) {
 
       // post-type aggregation
       if (COL.tip != null) {
-        const t = (r[COL.tip] || '').toString().trim() || 'Necunoscut';
+        const t = normalizePostType_(r[COL.tip]) || 'Necunoscut';
         if (!byType[t]) byType[t] = { count: 0, totalReach: 0, totalEng: 0 };
         const eng = (Number(r[COL.reactions]) || 0) + (Number(r[COL.comments]) || 0) + (Number(r[COL.shares]) || 0);
         byType[t].count++;
@@ -533,7 +544,7 @@ function getDashboardData(filters, token, clientId) {
     },
     followersData: getFollowersData_(filters, client),
     countries:  COL.country != null ? uniqueList_(rows.map(r => r[COL.country]), ['Unknown', 'Country']) : ['Toate'],
-    postTypes:  COL.tip     != null ? uniqueList_(rows.map(r => r[COL.tip]),     ['Tip']) : ['Toate'],
+    postTypes:  COL.tip     != null ? uniqueList_(rows.map(r => normalizePostType_(r[COL.tip])), ['Tip']) : ['Toate'],
     dbLastUpdate: maxDate ? Utilities.formatDate(maxDate, tz, 'dd/MM/yyyy') : ''
   };
 }
@@ -547,7 +558,7 @@ function buildPostSnapshot_(r, tz, COL) {
   return {
     pagina:    String(r[COL.pagina]  || ''),
     data:      r[COL.data] ? Utilities.formatDate(new Date(r[COL.data]), tz, 'dd/MM/yyyy HH:mm') : '',
-    type:      COL.tip != null ? String(r[COL.tip] || '') : '',
+    type:      COL.tip != null ? normalizePostType_(r[COL.tip]) : '',
     descriere: desc.length > 160 ? desc.substring(0, 160) + '…' : desc,
     reach,
     views:      Number(r[COL.views])      || 0,
