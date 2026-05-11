@@ -17,12 +17,21 @@ const PROP = {
 };
 
 // ── SHEET / COLUMN LAYOUT ──────────────────────────────
-// Per-client tab names are <slug>-fb-{qr,fl,db}. The dashboard reads the qr (query) tab.
-const TAB_SUFFIX = { qr: '-fb-qr', followers: '-fb-fl' };
+// Per-client tab names are <slug>-<platform>-{qr,fl,db}. The dashboard reads
+// the qr (query) tab for content metrics and the fl tab for follower growth.
+const PLATFORMS = ['fb', 'ig'];
+const TAB_SUFFIX = {
+  fb: { qr: '-fb-qr', followers: '-fb-fl' },
+  ig: { qr: '-ig-qr', followers: '-ig-fl' }
+};
 const AUDIT_TAB  = '_audit-log';
 const BUGS_TAB   = '_bug-reports';
 
 // Header aliases for the qr tab. First match wins, case-insensitive, trimmed.
+// FB and IG share the same internal keys where the metric is semantically the
+// same. "Likes" (IG) → reactions slot so the engagement-mix donut works for
+// both platforms; IG-only metrics (saves / follows / duration) get their own
+// keys and are surfaced only on the IG side.
 const COL_ALIASES = {
   pagina:     ['page', 'page name', 'pagina'],
   data:       ['date', 'data', 'publish time'],
@@ -30,12 +39,15 @@ const COL_ALIASES = {
   descriere:  ['description', 'descriere', 'title'],
   reach:      ['reach'],
   views:      ['views'],
-  reactions:  ['reactions'],
+  reactions:  ['reactions', 'likes'],
   comments:   ['comments'],
   shares:     ['shares'],
   linkClicks: ['link clicks', 'clicks'],
   link:       ['permalink', 'link'],
-  country:    ['country', 'tara', 'țară']
+  country:    ['country', 'tara', 'țară'],
+  saves:      ['saves', 'saved'],
+  follows:    ['follows', 'new followers'],
+  duration:   ['duration', 'duration (sec)', 'duration sec']
 };
 
 // ── RATE LIMIT / SESSION POLICY ────────────────────────
@@ -100,12 +112,19 @@ function clientTab_(client, suffix) {
   return getMainSs_().getSheetByName(client.slug + suffix);
 }
 
-function getQrSheet_(clientId) {
+function normalizePlatform_(p) {
+  const s = String(p || 'fb').toLowerCase();
+  return PLATFORMS.indexOf(s) >= 0 ? s : 'fb';
+}
+
+function getQrSheet_(clientId, platform) {
   const c = findClient_(clientId);
   if (!c) throw new Error('Client necunoscut: ' + clientId);
-  const tab = clientTab_(c, TAB_SUFFIX.qr);
-  if (!tab) throw new Error('Tab-ul "' + c.slug + TAB_SUFFIX.qr + '" lipsește din spreadsheet pentru "' + c.name + '".');
-  return { client: c, sheet: tab };
+  const plat   = normalizePlatform_(platform);
+  const suffix = TAB_SUFFIX[plat].qr;
+  const tab    = clientTab_(c, suffix);
+  if (!tab) throw new Error('Tab-ul "' + c.slug + suffix + '" lipsește din spreadsheet pentru "' + c.name + '".');
+  return { client: c, sheet: tab, platform: plat };
 }
 
 // Build a column-index map from a header row, using COL_ALIASES.
@@ -168,19 +187,27 @@ function getBrandConfig() {
 }
 
 // Public, token-gated: list of clients for the picker.
-// "connected" is true iff the <slug>-fb-qr tab exists in the main spreadsheet.
+// platforms.fb / platforms.ig are true when the matching <slug>-<platform>-qr
+// tab exists in the main spreadsheet. `connected` is kept for backwards
+// compatibility (true iff at least one platform is connected).
 function getClients(token) {
   requireAuth_(token);
   let tabNames = new Set();
   try { tabNames = new Set(getMainSs_().getSheets().map(s => s.getName())); } catch (e) {}
   return getClientsConfig_()
     .filter(c => c && c.id && c.name)
-    .map(c => ({
-      id:        c.id,
-      name:      c.name,
-      avatar:    c.avatar || '',
-      connected: tabNames.has((c.slug || c.id) + TAB_SUFFIX.qr)
-    }));
+    .map(c => {
+      const slug = c.slug || c.id;
+      const platforms = {};
+      PLATFORMS.forEach(p => { platforms[p] = tabNames.has(slug + TAB_SUFFIX[p].qr); });
+      return {
+        id:        c.id,
+        name:      c.name,
+        avatar:    c.avatar || '',
+        platforms,
+        connected: Object.values(platforms).some(Boolean)
+      };
+    });
 }
 
 // ── ONE-TIME SETUP CHECK ───────────────────────────────
@@ -332,13 +359,14 @@ function requireAuth_(token) {
 }
 
 // ── DASHBOARD DATA ─────────────────────────────────────
-function getDashboardData(filters, token, clientId) {
+function getDashboardData(filters, token, clientId, platform) {
   requireAuth_(token);
 
-  const { client, sheet } = getQrSheet_(clientId);
+  const plat = normalizePlatform_(platform);
+  const { client, sheet } = getQrSheet_(clientId, plat);
   const lastRow = sheet.getLastRow();
   const lastCol = sheet.getLastColumn();
-  if (lastRow < 2) return emptyDashboardResponse_();
+  if (lastRow < 2) return Object.assign(emptyDashboardResponse_(), { platform: plat });
 
   const all = sheet.getRange(1, 1, lastRow, lastCol).getValues();
   const COL = buildColMap_(all[0]);
@@ -564,7 +592,8 @@ function getDashboardData(filters, token, clientId) {
                            .sort((a, b) => b.avgReach - a.avgReach)
                            .slice(0, 12)
     },
-    followersData: getFollowersData_(filters, client),
+    followersData: getFollowersData_(filters, client, plat),
+    platform: plat,
     countries:  COL.country != null ? uniqueList_(rows.map(r => r[COL.country]), ['Unknown', 'Country']) : ['Toate'],
     postTypes:  COL.tip     != null ? uniqueList_(rows.map(r => normalizePostType_(r[COL.tip])), ['Tip']) : ['Toate'],
     dbLastUpdate: maxDate ? Utilities.formatDate(maxDate, tz, 'dd/MM/yyyy') : ''
@@ -755,9 +784,10 @@ function uniqueList_(values, exclude) {
 
 // ── FOLLOWERS (RAW_IMPORT) ─────────────────────────────
 // Layout: row1 sep=|Country|sep=|Country2…  row3 Date|Primary|Date|Primary…  row4+ data.
-function getFollowersData_(filters, client) {
+function getFollowersData_(filters, client, platform) {
   try {
-    const sheet = clientTab_(client, TAB_SUFFIX.followers);
+    const plat   = normalizePlatform_(platform);
+    const sheet  = clientTab_(client, TAB_SUFFIX[plat].followers);
     if (!sheet) return emptyFollowers_();
 
     const lastCol = sheet.getLastColumn();
