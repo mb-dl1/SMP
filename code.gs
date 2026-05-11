@@ -702,15 +702,22 @@ function getFollowersData_(filters, client) {
 
     const lastCol = sheet.getLastColumn();
     const lastRow = sheet.getLastRow();
-    if (lastCol < 2 || lastRow < 4) return emptyFollowers_();
+    if (lastCol < 1 || lastRow < 2) return emptyFollowers_();
 
     const matrix = sheet.getRange(1, 1, lastRow, lastCol).getValues();
+
+    // Demographics live alongside (or instead of) the daily-growth blocks.
+    const demographics = parseDemographics_(matrix, lastRow, lastCol);
+
     const dateStart = filters && filters.dateStart ? atStartOfDay_(new Date(filters.dateStart)) : null;
     const dateEnd   = filters && filters.dateEnd   ? atEndOfDay_(new Date(filters.dateEnd))     : null;
     const countryFilter = (filters && filters.country && filters.country !== 'Toate') ? filters.country : null;
 
     const HEADER_ROW = 2;     // 0-based → row 3 in sheet
     const DATA_START = 3;     // 0-based → row 4 in sheet
+
+    const empty = emptyFollowers_();
+    if (lastCol < 2 || lastRow < 4) return Object.assign(empty, { demographics });
 
     const dateCols = [];
     for (let c = 0; c < lastCol - 1; c++) {
@@ -732,7 +739,7 @@ function getFollowersData_(filters, client) {
       if (!pair) continue;
       countries.push({ name, dateCol: pair.dateCol, primaryCol: pair.primaryCol });
     }
-    if (!countries.length) return emptyFollowers_();
+    if (!countries.length) return Object.assign(empty, { demographics });
 
     const tz = Session.getScriptTimeZone();
     const perCountryDaily = {};
@@ -788,7 +795,8 @@ function getFollowersData_(filters, client) {
         prevTotal:   allPrev,
         prevDiff:    allTotal - allPrev,
         prevPct:     allPrev > 0 ? Math.round((allTotal - allPrev) / allPrev * 100) : null
-      }
+      },
+      demographics
     };
   } catch (e) {
     Logger.log('getFollowersData_ error: ' + e.message + '\n' + e.stack);
@@ -812,7 +820,71 @@ function parseFollowersDate_(v) {
 }
 
 function emptyFollowers_() {
-  return { countries: [], all: { dailyValues: [], total: 0, avgPerDay: 0, prevTotal: 0, prevDiff: 0, prevPct: null } };
+  return {
+    countries: [],
+    all: { dailyValues: [], total: 0, avgPerDay: 0, prevTotal: 0, prevDiff: 0, prevPct: null },
+    demographics: null
+  };
+}
+
+// Parse the Meta "Audience demographics" snapshot export (sections: Age & gender,
+// Top cities, Top countries). Returns null if no recognised section is found.
+function parseDemographics_(matrix, lastRow, lastCol) {
+  const ageGender = [];
+  const topCities = [];
+  const topCountries = [];
+
+  for (let r = 0; r < lastRow; r++) {
+    const cell0 = String(matrix[r][0] || '').trim().toLowerCase();
+
+    if (cell0 === 'age & gender' || cell0 === 'age and gender') {
+      // Header row at r+1: [empty, 'Women', 'Men']. Data starts at r+2.
+      for (let i = r + 2; i < lastRow; i++) {
+        const bucket = String(matrix[i][0] || '').trim();
+        if (!bucket) break;
+        const women = Number(matrix[i][1]);
+        const men   = Number(matrix[i][2]);
+        if (!isNaN(women) || !isNaN(men)) {
+          ageGender.push({ age: bucket, women: isNaN(women) ? 0 : women, men: isNaN(men) ? 0 : men });
+        }
+      }
+    } else if (cell0 === 'top cities') {
+      const names = matrix[r + 1] || [];
+      const pcts  = matrix[r + 2] || [];
+      for (let c = 0; c < lastCol; c++) {
+        const name = String(names[c] || '').trim();
+        const pct  = Number(pcts[c]);
+        if (name && !isNaN(pct)) topCities.push({ name, pct });
+      }
+    } else if (cell0 === 'top countries') {
+      const names = matrix[r + 1] || [];
+      const pcts  = matrix[r + 2] || [];
+      for (let c = 0; c < lastCol; c++) {
+        const name = String(names[c] || '').trim();
+        const pct  = Number(pcts[c]);
+        if (name && !isNaN(pct)) topCountries.push({ name, pct, flag: countryFlag_(name) });
+      }
+    }
+  }
+
+  if (!ageGender.length && !topCities.length && !topCountries.length) return null;
+  return { ageGender, topCities, topCountries };
+}
+
+// Country name → flag emoji (best-effort for the common ones we'll see).
+function countryFlag_(name) {
+  const map = {
+    'romania':'🇷🇴', 'united kingdom':'🇬🇧', 'uk':'🇬🇧', 'great britain':'🇬🇧',
+    'italy':'🇮🇹', 'germany':'🇩🇪', 'spain':'🇪🇸', 'belgium':'🇧🇪',
+    'netherlands':'🇳🇱', 'france':'🇫🇷', 'austria':'🇦🇹', 'united states':'🇺🇸',
+    'usa':'🇺🇸', 'us':'🇺🇸', 'ireland':'🇮🇪', 'sweden':'🇸🇪', 'switzerland':'🇨🇭',
+    'denmark':'🇩🇰', 'norway':'🇳🇴', 'finland':'🇫🇮', 'poland':'🇵🇱',
+    'hungary':'🇭🇺', 'czech republic':'🇨🇿', 'czechia':'🇨🇿', 'slovakia':'🇸🇰',
+    'bulgaria':'🇧🇬', 'greece':'🇬🇷', 'portugal':'🇵🇹', 'turkey':'🇹🇷',
+    'moldova':'🇲🇩', 'ukraine':'🇺🇦', 'serbia':'🇷🇸', 'croatia':'🇭🇷',
+    'canada':'🇨🇦', 'australia':'🇦🇺', 'new zealand':'🇳🇿', 'japan':'🇯🇵'
+  };
+  return map[String(name).trim().toLowerCase()] || '🌐';
 }
 
 function computePrevFollowers_(matrix, ct, dateStart, dateEnd, dataStart, lastRow) {
