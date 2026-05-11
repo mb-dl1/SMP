@@ -1,4 +1,4 @@
-// code.gs — Social Media Dashboard backend
+// code.gs - Social Media Dashboard backend
 
 // ── PROPERTY KEYS ──────────────────────────────────────
 const PROP = {
@@ -52,7 +52,7 @@ const SESSION_DAYS          = 30;
 const USERS = [
   // password: 12345  (sha256)
   { username: 'root',   hash: '5994471abb01112afcc18159f6cc74b4f511b99806da59b3caf5a9c173cacfc5', role: 'root' },
-  // password: 12345  (sha256) — same scope as root for now
+  // password: 12345  (sha256) - same scope as root for now
   { username: 'tester', hash: '5994471abb01112afcc18159f6cc74b4f511b99806da59b3caf5a9c173cacfc5', role: 'root' }
 ];
 
@@ -195,7 +195,7 @@ function checkSetup() {
   catch (e) { throw new Error('Cannot open MAIN_SHEET_ID: ' + e.message); }
 
   const raw = props_().getProperty(PROP.clients);
-  if (!raw) { Logger.log('⚠️ CLIENTS not set — picker will be empty.'); return; }
+  if (!raw) { Logger.log('⚠️ CLIENTS not set - picker will be empty.'); return; }
   let arr;
   try { arr = JSON.parse(raw); }
   catch (e) { throw new Error('CLIENTS is not valid JSON: ' + e.message); }
@@ -485,7 +485,7 @@ function getDashboardData(filters, token, clientId) {
     prevPeriod: prevStart && prevEnd ? {
       start: Utilities.formatDate(prevStart, tz, 'dd/MM/yyyy'),
       end:   Utilities.formatDate(prevEnd,   tz, 'dd/MM/yyyy'),
-      label: Utilities.formatDate(prevStart, tz, 'dd/MM/yyyy') + ' – ' + Utilities.formatDate(prevEnd, tz, 'dd/MM/yyyy')
+      label: Utilities.formatDate(prevStart, tz, 'dd/MM/yyyy') + ' - ' + Utilities.formatDate(prevEnd, tz, 'dd/MM/yyyy')
     } : null,
     summary,
     bestPost,
@@ -526,9 +526,9 @@ function getDashboardData(filters, token, clientId) {
     },
     reachBuckets: [
       { label: '<1k',     count: reachBuckets[0] },
-      { label: '1k–5k',   count: reachBuckets[1] },
-      { label: '5k–10k',  count: reachBuckets[2] },
-      { label: '10k–25k', count: reachBuckets[3] },
+      { label: '1k-5k',   count: reachBuckets[1] },
+      { label: '5k-10k',  count: reachBuckets[2] },
+      { label: '10k-25k', count: reachBuckets[3] },
       { label: '25k+',    count: reachBuckets[4] }
     ],
     reachStats: (function () {
@@ -595,7 +595,7 @@ function buildPostSnapshot_(r, tz, COL) {
 
 function computeCadence_(dates, dateStart, dateEnd) {
   if (!dates.length) {
-    return { posts: 0, daysCovered: 0, postsPerWeek: 0, longestGapDays: 0, consistencyScore: 0, grade: '—' };
+    return { posts: 0, daysCovered: 0, postsPerWeek: 0, longestGapDays: 0, consistencyScore: 0, grade: '-' };
   }
   const sorted = dates.slice().sort((a, b) => a - b);
   const periodStart = dateStart || sorted[0];
@@ -699,15 +699,15 @@ function emptyDashboardResponse_() {
     prevPeriod: null,
     summary: { posts: 0, postsDelta: null, reach: 0, reachDelta: null, views: 0, viewsDelta: null, engagementRate: 0, topType: null },
     bestPost: null, worstPost: null,
-    cadence: { posts: 0, daysCovered: 0, postsPerWeek: 0, longestGapDays: 0, consistencyScore: 0, grade: '—' },
+    cadence: { posts: 0, daysCovered: 0, postsPerWeek: 0, longestGapDays: 0, consistencyScore: 0, grade: '-' },
     byDow: new Array(7).fill(0).map((_, i) => ({ dow: i, count: 0, avgReach: 0, avgEr: 0 })),
     byCountry: [], top10: [], chartData: [],
     byType: [],
     byHour: new Array(7 * 24).fill(0).map((_, i) => ({ dow: Math.floor(i / 24), hour: i % 24, count: 0, avgReach: 0 })),
     engagementMix: { reactions: 0, comments: 0, shares: 0, linkClicks: 0 },
     reachBuckets: [
-      { label: '<1k', count: 0 }, { label: '1k–5k', count: 0 },
-      { label: '5k–10k', count: 0 }, { label: '10k–25k', count: 0 },
+      { label: '<1k', count: 0 }, { label: '1k-5k', count: 0 },
+      { label: '5k-10k', count: 0 }, { label: '10k-25k', count: 0 },
       { label: '25k+', count: 0 }
     ],
     reachStats: { n: 0, median: 0, avg: 0, p90: 0, max: 0, paretoShare: 0, paretoPosts: 0 },
@@ -1024,10 +1024,10 @@ function writeAuditLog(entry) {
       Utilities.formatDate(new Date(), tz, 'dd/MM/yyyy HH:mm:ss'),
       entry.operator || 'Necunoscut',
       entry.action   || '',
-      entry.client   || '—',
-      entry.country  || '—',
-      entry.dateStart|| '—',
-      entry.dateEnd  || '—',
+      entry.client   || '-',
+      entry.country  || '-',
+      entry.dateStart|| '-',
+      entry.dateEnd  || '-',
       entry.details  || ''
     ]);
     const lr = sheet.getLastRow();
@@ -1061,11 +1061,11 @@ function submitBugReport(payload, token) {
   const row = {
     timestamp:   when,
     operator:    v.role || 'guest',
-    client:      String(payload.client    || '—'),
-    module:      String(payload.module    || '—'),
-    filters:     String(payload.filters   || '—'),
-    userAgent:   String(payload.userAgent || '—').substring(0, 500),
-    screen:      String(payload.screen    || '—'),
+    client:      String(payload.client    || '-'),
+    module:      String(payload.module    || '-'),
+    filters:     String(payload.filters   || '-'),
+    userAgent:   String(payload.userAgent || '-').substring(0, 500),
+    screen:      String(payload.screen    || '-'),
     description: description.substring(0, 5000),
     status:      'OPEN'
   };
@@ -1103,7 +1103,7 @@ function submitBugReport(payload, token) {
       const brand = getBrandConfig().name;
       MailApp.sendEmail({
         to: adminEmail,
-        subject: '🐛 Bug Report ' + brand + ' — ' + row.client + ' / ' + row.module,
+        subject: '🐛 Bug Report ' + brand + ' - ' + row.client + ' / ' + row.module,
         body:
           'Raport nou de bug înregistrat în dashboard:\n\n' +
           '🕐 Data:        ' + row.timestamp + '\n' +
@@ -1115,7 +1115,7 @@ function submitBugReport(payload, token) {
           '🌐 User Agent:  ' + row.userAgent + '\n\n' +
           '─── DESCRIERE ───\n' +
           row.description + '\n\n' +
-          '— ' + brand
+          '- ' + brand
       });
     }
   } catch (e) {
@@ -1140,7 +1140,7 @@ function sendAccessRequest(name, email) {
         '📧 Email: ' + email + '\n' +
         '🕐 Data: ' + Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'dd/MM/yyyy HH:mm') + '\n\n' +
         'Pentru a acorda acces, răspunde la acest email cu parola.\n\n' +
-        '— ' + brand
+        '- ' + brand
     });
     return { ok: true };
   } catch (e) {
