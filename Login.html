@@ -122,18 +122,22 @@ body{
 /* ── LOGO AREA ── */
 .logo-area{
   display:flex;flex-direction:column;
-  align-items:center;gap:10px;
+  align-items:center;gap:14px;
   margin-bottom:2px;text-align:center;
 }
-.logo-icon{
-  width:62px;height:62px;border-radius:18px;
-  background:linear-gradient(135deg,#6366f1,#8b5cf6);
-  display:flex;align-items:center;justify-content:center;
-  box-shadow:0 12px 40px rgba(99,102,241,0.50),0 0 0 1px rgba(255,255,255,0.10);
-  animation:logoFloat 3.8s ease-in-out infinite;
+.logo-mark{
+  height:62px;
+  display:inline-flex;align-items:center;justify-content:center;
+  position:relative;
+  animation:logoFloat 3.8s ease-in-out infinite, logoGlow 2.6s ease-in-out infinite;
+  will-change:filter,transform;
 }
+.logo-mark svg{height:100%;width:auto;display:block;overflow:visible;}
 @keyframes logoFloat{0%,100%{transform:translateY(0);}50%{transform:translateY(-3px);}}
-.logo-icon svg{width:30px;height:30px;}
+@keyframes logoGlow{
+  0%,100%{filter:drop-shadow(0 0 6px rgba(99,102,241,0.35)) drop-shadow(0 0 18px rgba(99,102,241,0.18));}
+  50%    {filter:drop-shadow(0 0 14px rgba(165,180,252,0.75)) drop-shadow(0 0 40px rgba(99,102,241,0.42));}
+}
 .logo-title{font-size:20px;font-weight:800;letter-spacing:-.4px;color:var(--text);}
 .logo-sub{
   font-size:10px;color:var(--sub);
@@ -159,6 +163,10 @@ body{
   pointer-events:none;
 }
 @keyframes slideUp{from{opacity:0;transform:translateY(20px) scale(0.97);}to{opacity:1;transform:translateY(0) scale(1);}}
+/* Compact card for session-resume state */
+.card.resume{width:auto;min-width:240px;padding:14px 20px;border-radius:14px;}
+.card.resume .resume-row{display:flex;align-items:center;justify-content:center;gap:10px;color:var(--sub);font-weight:600;font-size:12.5px;letter-spacing:.1px;}
+.card.resume .resume-spinner{width:16px;height:16px;border:2px solid rgba(255,255,255,0.08);border-top-color:#6366f1;border-radius:50%;display:inline-block;animation:sp 0.7s linear infinite;flex-shrink:0;}
 
 .panel{display:flex;flex-direction:column;gap:15px;}
 
@@ -169,33 +177,8 @@ body{
 }
 
 /* ── ROLE PILLS ── */
-.role-grid{display:flex;gap:9px;flex-wrap:wrap;}
-.role-pill{
-  flex:1;min-width:140px;
-  display:flex;align-items:center;justify-content:center;gap:8px;
-  padding:10px 12px;border-radius:var(--radius-md);
-  border:1px solid var(--border);
-  background:var(--input-bg);
-  color:var(--text);font-weight:700;font-size:12px;
-  cursor:pointer;transition:var(--transition-fast);
-}
-.role-pill:hover{
-  transform:translateY(-1px);
-  border-color:rgba(99,102,241,0.35);
-  background:rgba(99,102,241,0.10);
-}
-.role-pill.active{
-  border-color:rgba(99,102,241,0.55);
-  background:linear-gradient(135deg,rgba(99,102,241,0.18),rgba(139,92,246,0.10));
-  color:#a5b4fc;
-  box-shadow:inset 0 1px 0 rgba(165,180,252,0.10);
-}
-.role-pill svg{
-  width:15px;height:15px;stroke:currentColor;fill:none;
-  stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0;
-}
 
-/* ── PASSWORD INPUT ── */
+/* ── PASSWORD / USERNAME INPUTS ── */
 input[type="password"]{
   width:100%;
   background:var(--input-bg);
@@ -207,6 +190,18 @@ input[type="password"]{
   color:var(--text);outline:none;
   transition:var(--transition-fast);
 }
+input[type="text"]#userInput{
+  width:100%;
+  background:var(--input-bg);
+  border:1px solid var(--card-b);
+  border-radius:var(--radius-md);
+  padding:13px 16px;
+  font-family:'JetBrains Mono',monospace;
+  font-size:15px;letter-spacing:.5px;text-align:center;
+  color:var(--text);outline:none;
+  transition:var(--transition-fast);
+}
+[data-theme="light"] input[type="text"]#userInput{color:#1a1a2e;}
 input::placeholder{
   color:var(--sub);font-family:'Inter',sans-serif;
   font-size:13px;letter-spacing:0;
@@ -224,21 +219,47 @@ input.error{
 
 /* ── BUTON PRINCIPAL — identic cu .btn-apply din Index ── */
 .btn{
-  width:100%;padding:13px 14px;
+  position:relative;overflow:hidden;
+  width:100%;padding:14px 16px;
+  display:inline-flex;align-items:center;justify-content:center;gap:10px;
   background:linear-gradient(135deg,#6366f1,#8b5cf6);
-  border:none;border-radius:var(--radius-md);
-  font-size:13px;font-weight:700;color:#fff;
-  cursor:pointer;transition:var(--transition-fast);
-  box-shadow:0 3px 14px rgba(99,102,241,0.35);
-  letter-spacing:.2px;font-family:'Inter',sans-serif;
+  border:1px solid rgba(255,255,255,0.10);
+  border-radius:var(--radius-md);
+  font-size:14px;font-weight:700;color:#fff;
+  cursor:pointer;transition:transform .18s ease, box-shadow .25s ease, filter .25s ease;
+  box-shadow:0 4px 18px rgba(99,102,241,0.38), inset 0 1px 0 rgba(255,255,255,0.18);
+  letter-spacing:.3px;font-family:'Inter',sans-serif;
 }
-.btn:hover{transform:translateY(-2px);box-shadow:0 6px 20px rgba(99,102,241,0.45);}
-.btn:active{transform:translateY(0);box-shadow:0 2px 8px rgba(99,102,241,0.3);}
-.btn:disabled{opacity:.45;cursor:not-allowed;transform:none;box-shadow:none;}
+.btn::before{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(120deg, transparent 0%, rgba(255,255,255,0.22) 50%, transparent 100%);
+  transform:translateX(-120%);transition:transform .65s ease;
+}
+.btn:hover{
+  transform:translateY(-2px);
+  box-shadow:0 10px 28px rgba(99,102,241,0.55), inset 0 1px 0 rgba(255,255,255,0.22);
+  filter:saturate(1.05);
+}
+.btn:hover::before{transform:translateX(120%);}
+.btn:active{transform:translateY(0);box-shadow:0 3px 10px rgba(99,102,241,0.3);}
+.btn:focus-visible{outline:none;box-shadow:0 0 0 3px rgba(165,180,252,0.45),0 10px 28px rgba(99,102,241,0.55);}
+.btn:disabled{opacity:.55;cursor:not-allowed;transform:none;box-shadow:0 3px 10px rgba(99,102,241,0.25);}
 .btn.success{
   background:linear-gradient(135deg,#10b981,#059669);
-  box-shadow:0 3px 14px rgba(16,185,129,0.36);
+  box-shadow:0 4px 18px rgba(16,185,129,0.42), inset 0 1px 0 rgba(255,255,255,0.18);
 }
+.btn .btn-ico,.btn .btn-arrow{
+  display:inline-flex;align-items:center;justify-content:center;
+  width:18px;height:18px;flex-shrink:0;
+}
+.btn .btn-ico svg,.btn .btn-arrow svg{
+  width:100%;height:100%;stroke:currentColor;fill:none;
+  stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round;
+}
+.btn .btn-arrow{transition:transform .22s ease;}
+.btn:hover .btn-arrow{transform:translateX(4px);}
+.btn .btn-label{font-weight:700;letter-spacing:.3px;}
+.btn.is-loading .btn-arrow,.btn.success .btn-arrow{opacity:.0;transform:translateX(8px);}
 
 /* ── MESSAGE ── */
 .msg{font-size:12px;text-align:center;padding:10px 12px;border-radius:10px;display:none;line-height:1.5;}
@@ -397,7 +418,6 @@ input[type="text"]:focus{
 /* ── RESPONSIVE ── */
 @media(max-width:420px){
   .card{padding:18px;border-radius:14px;}
-  .role-pill{min-width:0;}
   input[type="password"]{letter-spacing:5px;font-size:16px;}
 }
 </style>
@@ -415,12 +435,20 @@ input[type="text"]:focus{
 
   <!-- LOGO -->
   <div class="logo-area">
-    <div class="logo-icon" aria-hidden="true">
-      <svg viewBox="0 0 24 24" fill="none">
-        <path d="M13 2L4 14h7l-1 8 10-14h-7l0-6z" fill="rgba(255,255,255,0.95)"/>
+    <div class="logo-mark" aria-label="Social Media Dashboard" role="img">
+      <svg viewBox="0 0 676 132" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="smpShimmer" gradientUnits="userSpaceOnUse" x1="-260" y1="0" x2="-60" y2="0">
+            <stop offset="0"   stop-color="#a5b4fc" stop-opacity="0.9"/>
+            <stop offset="0.5" stop-color="#ffffff" stop-opacity="1"/>
+            <stop offset="1"   stop-color="#a5b4fc" stop-opacity="0.9"/>
+            <animate attributeName="x1" values="-300;860" dur="2.4s" repeatCount="indefinite"/>
+            <animate attributeName="x2" values="-100;1060" dur="2.4s" repeatCount="indefinite"/>
+          </linearGradient>
+        </defs>
+        <path fill-rule="evenodd" clip-rule="evenodd" d="M588.771 0.155396C657.764 0.155396 684.646 18.0252 672.681 46.6168C662.114 72.1007 629.172 92.6121 549.302 92.6121L562.51 62.1558C592.345 62.1558 608.35 56.251 613.633 42.4213C618.916 28.2809 598.405 22.8423 577.116 22.6869H562.044L518.379 131.149H456.845L509.677 0H512.164H571.212H588.771V0.155396ZM488.389 0.155396L435.557 131.304H374.022L403.857 57.3387L319.17 130.372L274.418 131.304H257.169L287.004 57.3387L201.229 131.304H157.72L310.002 0.155396H362.99H371.536L342.323 72.8776L430.895 0L488.389 0.155396ZM222.207 0.155396H273.952L264.317 22.8422C227.024 23.153 189.42 32.0102 177.921 61.068L172.016 75.6746C158.342 109.705 108.306 131.459 67.9052 131.459H0L9.63414 108.773C63.0881 108.462 94.166 99.6046 105.82 70.5468L111.88 55.9402C125.399 21.9099 181.961 0.155396 222.207 0.155396Z" fill="url(#smpShimmer)"/>
       </svg>
     </div>
-    <div class="logo-title">Social Media Dashboard</div>
     <div class="logo-sub">Performance Analytics Platform</div>
   </div>
 
@@ -428,42 +456,35 @@ input[type="text"]:focus{
   <div class="card" id="box">
     <div class="panel" id="panel-login">
 
-      <!-- ROL -->
+      <!-- USERNAME -->
       <div>
-        <div class="field-label">Profil de acces</div>
-        <div class="role-grid" id="roleGrid">
-          <button type="button" class="role-pill active" data-role="guest" aria-pressed="true">
-            <svg viewBox="0 0 24 24">
-              <path d="M20 21v-2a4 4 0 0 0-3-3.87"/>
-              <path d="M4 21v-2a4 4 0 0 1 3-3.87"/>
-              <circle cx="12" cy="7" r="4"/>
-            </svg>
-            Guest
-          </button>
-          <button type="button" class="role-pill" data-role="root" aria-pressed="false">
-            <svg viewBox="0 0 24 24">
-              <path d="M12 2l3 7 7 3-7 3-3 7-3-7-7-3 7-3 3-7z"/>
-            </svg>
-            Root Access
-          </button>
-        </div>
+        <div class="field-label">Nume utilizator</div>
+        <input type="text" id="userInput" placeholder="the username that was given by admin" maxlength="32" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false">
       </div>
 
       <!-- PAROLĂ -->
       <div>
         <div class="field-label">Parolă de acces</div>
-        <input type="password" id="pwInput" placeholder="••••••" maxlength="20" autocomplete="current-password">
+        <input type="password" id="pwInput" placeholder="••••••" maxlength="40" autocomplete="current-password">
       </div>
 
       <div class="msg" id="loginMsg"></div>
 
       <!-- BTN -->
-      <button class="btn" id="btnLogin">Accesează Dashboard-ul</button>
+      <button class="btn btn-primary" id="btnLogin">
+        <span class="btn-ico" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15.5" r="1.3"/></svg>
+        </span>
+        <span class="btn-label">Access Control Panel</span>
+        <span class="btn-arrow" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+        </span>
+      </button>
 
-      <!-- TOKEN NOTE — emoji lacat cu cheie -->
+      <!-- TOKEN NOTE -->
       <div class="token-note">
         <span class="token-note-icon">🔐</span>
-        <span>Autentificarea generează un <strong>token securizat</strong> cu expirare de <strong>30 de zile</strong>, după care accesul trebuie reînnoit.</span>
+        <span>La autentificare se generează un <strong>token securizat</strong> care expiră după <strong>30 de zile</strong>. La expirare va trebui să soliciți un nou acces.</span>
       </div>
 
       <!-- THEME TOGGLE — identic cu Index topbar -->
@@ -532,10 +553,9 @@ input[type="text"]:focus{
   var token=localStorage.getItem('dash_token');
   var exp=localStorage.getItem('dash_token_exp');
   if(token&&exp&&Date.now()<parseInt(exp,10)){
-    document.getElementById('box').innerHTML=
-      '<div style="display:flex;align-items:center;justify-content:center;gap:12px;padding:52px 0;color:var(--sub);font-weight:600;font-size:13px;">'+
-      '<span style="width:20px;height:20px;border:2px solid rgba(255,255,255,0.08);border-top-color:#6366f1;border-radius:50%;display:inline-block;animation:sp 0.7s linear infinite;flex-shrink:0;"></span>'+
-      'Se verifică sesiunea...</div>';
+    var box=document.getElementById('box');
+    box.classList.add('resume');
+    box.innerHTML='<div class="resume-row"><span class="resume-spinner"></span>Se verifică sesiunea...</div>';
     google.script.run
       .withSuccessHandler(function(v){
         if(v&&(v.ok===undefined?!!v:v.ok)){
@@ -588,66 +608,85 @@ function loadDashboard(){
 /* ══════════════════════════════════════════════
    ROLE UI
 ══════════════════════════════════════════════ */
-function getSelectedRole(){
-  var active=document.querySelector('.role-pill.active');
-  return active?active.getAttribute('data-role'):'guest';
-}
-(function(){
-  var grid=document.getElementById('roleGrid');
-  if(!grid) return;
-  grid.querySelectorAll('.role-pill').forEach(function(btn){
-    btn.addEventListener('click',function(){
-      grid.querySelectorAll('.role-pill').forEach(function(b){
-        b.classList.remove('active');b.setAttribute('aria-pressed','false');
-      });
-      btn.classList.add('active');btn.setAttribute('aria-pressed','true');
-      document.getElementById('pwInput').focus();
-    });
-  });
-})();
-
 /* ══════════════════════════════════════════════
    LOGIN
 ══════════════════════════════════════════════ */
 function doLogin(){
-  var role=getSelectedRole();
-  var pw=document.getElementById('pwInput').value;
-  var btn=document.getElementById('btnLogin');
-  var msg=document.getElementById('loginMsg');
+  var userEl=document.getElementById('userInput');
+  var pwEl  =document.getElementById('pwInput');
+  var btn   =document.getElementById('btnLogin');
+  var msg   =document.getElementById('loginMsg');
+  var username=(userEl.value||'').trim();
+  var pw=pwEl.value||'';
 
+  if(!username){
+    msg.textContent='Introduceți numele de utilizator.';
+    msg.className='msg error';
+    userEl.classList.add('error');
+    setTimeout(function(){userEl.classList.remove('error');},380);
+    userEl.focus();
+    return;
+  }
   if(!pw){
     msg.textContent='Introduceți parola de acces.';
     msg.className='msg error';
-    document.getElementById('pwInput').focus();
+    pwEl.classList.add('error');
+    setTimeout(function(){pwEl.classList.remove('error');},380);
+    pwEl.focus();
     return;
   }
-  btn.disabled=true;btn.textContent='Se verifică...';msg.className='msg';
+  var lbl=btn.querySelector('.btn-label');
+  function setBtn(text, cls){
+    if(lbl) lbl.textContent=text; else btn.textContent=text;
+    if(cls===undefined) return;
+    btn.classList.toggle('success', cls==='success');
+    btn.classList.toggle('is-loading', cls==='loading');
+  }
+  btn.disabled=true;setBtn('Se verifică...', 'loading');msg.className='msg';
   google.script.run
     .withSuccessHandler(function(res){
       if(res&&res.ok){
         localStorage.setItem('dash_token',res.token);
         localStorage.setItem('dash_token_exp',res.expires);
-        localStorage.setItem('dash_role',res.role||role);
-        btn.textContent='✓ Acces acordat';btn.classList.add('success');
+        localStorage.setItem('dash_role',res.role||'root');
+        if(res.username) localStorage.setItem('dash_user',res.username);
+        // Operator name shown in Index.html topbar; default to username
+        try{localStorage.setItem('dash_operator', res.username || username);}catch(_){}
+        setBtn('✓ Acces acordat', 'success');
         setTimeout(loadDashboard,400);
       } else {
-        msg.textContent=(res&&res.error)?res.error:'Parolă incorectă. Acces refuzat.';
+        msg.textContent=(res&&res.error)?res.error:'Date de autentificare invalide. Acces refuzat.';
         msg.className='msg error';
-        var p=document.getElementById('pwInput');
-        p.classList.add('error');
-        setTimeout(function(){p.classList.remove('error');},380);
-        btn.disabled=false;btn.textContent='Accesează Dashboard-ul';
+        pwEl.classList.add('error');
+        setTimeout(function(){pwEl.classList.remove('error');},380);
+        btn.disabled=false;setBtn('Access Control Panel', '');
       }
     })
     .withFailureHandler(function(err){
       msg.textContent='Eroare: '+(err&&err.message?err.message:err);
       msg.className='msg error';
-      btn.disabled=false;btn.textContent='Accesează Dashboard-ul';
+      btn.disabled=false;setBtn('Access Control Panel', '');
     })
-    .checkLogin(pw,role);
+    .checkLogin(username, pw);
 }
 document.getElementById('btnLogin').addEventListener('click',doLogin);
-document.getElementById('pwInput').addEventListener('keydown',function(e){if(e.key==='Enter') doLogin();});
+document.getElementById('userInput').addEventListener('keydown',function(e){
+  if(e.key==='Enter'){ document.getElementById('pwInput').focus(); }
+});
+document.getElementById('pwInput').addEventListener('keydown',function(e){
+  if(e.key==='Enter') doLogin();
+});
+// Prefill username from last successful login
+(function(){
+  try{
+    var u=localStorage.getItem('dash_user');
+    if(u) document.getElementById('userInput').value=u;
+  }catch(_){}
+  // Focus the first empty field
+  var u=document.getElementById('userInput');
+  var p=document.getElementById('pwInput');
+  (u.value ? p : u).focus();
+})();
 
 /* ══════════════════════════════════════════════
    REQUEST MODAL
