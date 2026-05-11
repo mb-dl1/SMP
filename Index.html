@@ -1854,32 +1854,15 @@ function renderDbPopover(){
     var dbDate = cached && cached.dbLastUpdate ? parseDMY(cached.dbLastUpdate) : null;
     var s = _dbState(c, dbDate);
     var isActive = c.id===ACTIVE_CLIENT;
-    var metaParts=[];
-    if(cached && cached.dbLastUpdate) metaParts.push('DB: '+cached.dbLastUpdate);
-    if(cached && cached.refreshedAt){
-      var r=new Date(cached.refreshedAt);
-      metaParts.push('reîmprospătat '+r.toLocaleTimeString('ro-RO'));
-    } else if(!c.connected){
-      metaParts.push('foaie lipsă');
-    } else {
-      metaParts.push('neîncărcat încă');
-    }
     return '<div class="db-pop-row'+(isActive?' active':'')+'" data-cid="'+_esc(c.id)+'" role="menuitem" tabindex="0">'+
       '<div class="db-pop-name">'+_esc(c.name||c.id)+'</div>'+
-      '<div class="db-pop-meta">'+_esc(metaParts.join(' · '))+'</div>'+
       '<span class="db-pop-badge '+s.state+'"><span class="db-pill-dot"></span>'+_esc(s.label)+'</span>'+
     '</div>';
   }).join('');
 
-  var activeCached = ACTIVE_CLIENT ? DB_STATUS[ACTIVE_CLIENT] : null;
-  var footRight = activeCached && activeCached.refreshedAt
-    ? 'Ultima reîmprospătare: '+new Date(activeCached.refreshedAt).toLocaleTimeString('ro-RO')
-    : '';
-
   pop.innerHTML =
     '<div class="db-pop-title">Status baze de date</div>'+
-    rows +
-    '<div class="db-pop-foot"><span>Click pe un client pentru a-l selecta</span><span>'+_esc(footRight)+'</span></div>';
+    rows;
 
   pop.querySelectorAll('.db-pop-row').forEach(function(row){
     row.addEventListener('click',function(e){
