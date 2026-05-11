@@ -219,21 +219,47 @@ input.error{
 
 /* ── BUTON PRINCIPAL — identic cu .btn-apply din Index ── */
 .btn{
-  width:100%;padding:13px 14px;
+  position:relative;overflow:hidden;
+  width:100%;padding:14px 16px;
+  display:inline-flex;align-items:center;justify-content:center;gap:10px;
   background:linear-gradient(135deg,#6366f1,#8b5cf6);
-  border:none;border-radius:var(--radius-md);
-  font-size:13px;font-weight:700;color:#fff;
-  cursor:pointer;transition:var(--transition-fast);
-  box-shadow:0 3px 14px rgba(99,102,241,0.35);
-  letter-spacing:.2px;font-family:'Inter',sans-serif;
+  border:1px solid rgba(255,255,255,0.10);
+  border-radius:var(--radius-md);
+  font-size:14px;font-weight:700;color:#fff;
+  cursor:pointer;transition:transform .18s ease, box-shadow .25s ease, filter .25s ease;
+  box-shadow:0 4px 18px rgba(99,102,241,0.38), inset 0 1px 0 rgba(255,255,255,0.18);
+  letter-spacing:.3px;font-family:'Inter',sans-serif;
 }
-.btn:hover{transform:translateY(-2px);box-shadow:0 6px 20px rgba(99,102,241,0.45);}
-.btn:active{transform:translateY(0);box-shadow:0 2px 8px rgba(99,102,241,0.3);}
-.btn:disabled{opacity:.45;cursor:not-allowed;transform:none;box-shadow:none;}
+.btn::before{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(120deg, transparent 0%, rgba(255,255,255,0.22) 50%, transparent 100%);
+  transform:translateX(-120%);transition:transform .65s ease;
+}
+.btn:hover{
+  transform:translateY(-2px);
+  box-shadow:0 10px 28px rgba(99,102,241,0.55), inset 0 1px 0 rgba(255,255,255,0.22);
+  filter:saturate(1.05);
+}
+.btn:hover::before{transform:translateX(120%);}
+.btn:active{transform:translateY(0);box-shadow:0 3px 10px rgba(99,102,241,0.3);}
+.btn:focus-visible{outline:none;box-shadow:0 0 0 3px rgba(165,180,252,0.45),0 10px 28px rgba(99,102,241,0.55);}
+.btn:disabled{opacity:.55;cursor:not-allowed;transform:none;box-shadow:0 3px 10px rgba(99,102,241,0.25);}
 .btn.success{
   background:linear-gradient(135deg,#10b981,#059669);
-  box-shadow:0 3px 14px rgba(16,185,129,0.36);
+  box-shadow:0 4px 18px rgba(16,185,129,0.42), inset 0 1px 0 rgba(255,255,255,0.18);
 }
+.btn .btn-ico,.btn .btn-arrow{
+  display:inline-flex;align-items:center;justify-content:center;
+  width:18px;height:18px;flex-shrink:0;
+}
+.btn .btn-ico svg,.btn .btn-arrow svg{
+  width:100%;height:100%;stroke:currentColor;fill:none;
+  stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round;
+}
+.btn .btn-arrow{transition:transform .22s ease;}
+.btn:hover .btn-arrow{transform:translateX(4px);}
+.btn .btn-label{font-weight:700;letter-spacing:.3px;}
+.btn.is-loading .btn-arrow,.btn.success .btn-arrow{opacity:.0;transform:translateX(8px);}
 
 /* ── MESSAGE ── */
 .msg{font-size:12px;text-align:center;padding:10px 12px;border-radius:10px;display:none;line-height:1.5;}
@@ -433,7 +459,7 @@ input[type="text"]:focus{
       <!-- USERNAME -->
       <div>
         <div class="field-label">Nume utilizator</div>
-        <input type="text" id="userInput" placeholder="ex. root" maxlength="32" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false">
+        <input type="text" id="userInput" placeholder="the username that was given by admin" maxlength="32" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false">
       </div>
 
       <!-- PAROLĂ -->
@@ -445,7 +471,15 @@ input[type="text"]:focus{
       <div class="msg" id="loginMsg"></div>
 
       <!-- BTN -->
-      <button class="btn" id="btnLogin">Accesează Dashboard-ul</button>
+      <button class="btn btn-primary" id="btnLogin">
+        <span class="btn-ico" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15.5" r="1.3"/></svg>
+        </span>
+        <span class="btn-label">Access Control Panel</span>
+        <span class="btn-arrow" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+        </span>
+      </button>
 
       <!-- TOKEN NOTE -->
       <div class="token-note">
@@ -601,7 +635,14 @@ function doLogin(){
     pwEl.focus();
     return;
   }
-  btn.disabled=true;btn.textContent='Se verifică...';msg.className='msg';
+  var lbl=btn.querySelector('.btn-label');
+  function setBtn(text, cls){
+    if(lbl) lbl.textContent=text; else btn.textContent=text;
+    if(cls===undefined) return;
+    btn.classList.toggle('success', cls==='success');
+    btn.classList.toggle('is-loading', cls==='loading');
+  }
+  btn.disabled=true;setBtn('Se verifică...', 'loading');msg.className='msg';
   google.script.run
     .withSuccessHandler(function(res){
       if(res&&res.ok){
@@ -611,20 +652,20 @@ function doLogin(){
         if(res.username) localStorage.setItem('dash_user',res.username);
         // Operator name shown in Index.html topbar; default to username
         try{localStorage.setItem('dash_operator', res.username || username);}catch(_){}
-        btn.textContent='✓ Acces acordat';btn.classList.add('success');
+        setBtn('✓ Acces acordat', 'success');
         setTimeout(loadDashboard,400);
       } else {
         msg.textContent=(res&&res.error)?res.error:'Date de autentificare invalide. Acces refuzat.';
         msg.className='msg error';
         pwEl.classList.add('error');
         setTimeout(function(){pwEl.classList.remove('error');},380);
-        btn.disabled=false;btn.textContent='Accesează Dashboard-ul';
+        btn.disabled=false;setBtn('Access Control Panel', '');
       }
     })
     .withFailureHandler(function(err){
       msg.textContent='Eroare: '+(err&&err.message?err.message:err);
       msg.className='msg error';
-      btn.disabled=false;btn.textContent='Accesează Dashboard-ul';
+      btn.disabled=false;setBtn('Access Control Panel', '');
     })
     .checkLogin(username, pw);
 }
