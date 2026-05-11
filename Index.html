@@ -152,7 +152,8 @@ body.has-client .db-pill{display:inline-flex;}
 .db-pill-status.online .db-pill-dot{animation:pulse 2s infinite;}
 .db-pill-caret{font-size:9px;opacity:.55;margin-left:2px;}
 
-.db-pop{position:absolute;top:calc(100% + 8px);left:0;background:var(--sidebar-bg);border:1px solid var(--card-b);border-radius:14px;padding:8px;min-width:320px;max-width:380px;z-index:9000;box-shadow:0 20px 60px rgba(0,0,0,0.45),0 0 0 1px rgba(99,102,241,0.08);backdrop-filter:blur(20px);display:none;animation:calDrop .2s cubic-bezier(0.34,1.56,0.64,1);}
+.db-pop{position:fixed;top:0;left:0;background:#0d0d24;border:1px solid var(--card-b);border-radius:14px;padding:8px;min-width:320px;max-width:380px;max-height:70vh;overflow-y:auto;z-index:10001;box-shadow:0 20px 60px rgba(0,0,0,0.55),0 0 0 1px rgba(99,102,241,0.1);display:none;animation:calDrop .2s cubic-bezier(0.34,1.56,0.64,1);}
+[data-theme="light"] .db-pop{background:#ffffff;}
 .db-pop.open{display:block;}
 .db-pop-title{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.8px;color:var(--sub);padding:6px 10px 8px;}
 .db-pop-row{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:9px;font-size:12px;cursor:pointer;transition:var(--transition-fast);border:1px solid transparent;}
@@ -990,11 +991,10 @@ body.module-no-filters .filters{display:none;}
     <div class="topbar-left" style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;">
       <div class="client-pill" id="clientPill">Client: <strong id="clientPillName"></strong><span class="client-pill-switch" id="btnSwitchClient">Schimbă</span></div>
       <div class="db-pill" id="dbPill" role="button" tabindex="0" aria-haspopup="true" aria-expanded="false" title="Status bază de date">
-        <span>DB:</span>
+        <span>Version 1.0 Alpha</span>
         <strong id="dbPillDate">—</strong>
         <span class="db-pill-status unknown" id="dbPillStatus"><span class="db-pill-dot"></span><span id="dbPillState">…</span></span>
         <span class="db-pill-caret">▾</span>
-        <div class="db-pop" id="dbPopover" role="menu" aria-hidden="true"></div>
       </div>
       <!-- kept for legacy refs but no longer rendered -->
       <div class="last-update" id="lastUpdate" style="display:none"></div>
@@ -1067,6 +1067,8 @@ body.module-no-filters .filters{display:none;}
 <!-- Tooltip global pentru followers bar chart -->
 <div class="fw-tooltip" id="fwTooltipEl"></div>
 <div class="tooltip" id="tooltip"></div>
+<!-- DB status popover (portal-ed to body to escape topbar stacking context) -->
+<div class="db-pop" id="dbPopover" role="menu" aria-hidden="true"></div>
 
 <!-- Bug report modal -->
 <div class="modal" id="bugModal" aria-hidden="true" style="position:fixed;inset:0;display:none;align-items:center;justify-content:center;z-index:9990;padding:18px;">
@@ -1894,10 +1896,34 @@ function openDbPopover(){
   var pill=document.getElementById('dbPill');
   if(!pop||!pill) return;
   renderDbPopover();
-  pop.classList.add('open');
+  // Position the portal-ed popover under the pill, clamped to viewport.
+  var r = pill.getBoundingClientRect();
+  pop.classList.add('open'); // make measurable
   pop.setAttribute('aria-hidden','false');
   pill.setAttribute('aria-expanded','true');
+  var pw = pop.offsetWidth || 320;
+  var top = r.bottom + 8;
+  var left = r.left;
+  var vw = window.innerWidth || document.documentElement.clientWidth;
+  if(left + pw + 12 > vw) left = Math.max(8, vw - pw - 12);
+  pop.style.top  = top + 'px';
+  pop.style.left = left + 'px';
 }
+function _repositionDbPopover(){
+  var pop=document.getElementById('dbPopover');
+  if(!pop || !pop.classList.contains('open')) return;
+  var pill=document.getElementById('dbPill');
+  if(!pill) return;
+  var r=pill.getBoundingClientRect();
+  var pw=pop.offsetWidth || 320;
+  var vw=window.innerWidth||document.documentElement.clientWidth;
+  var left=r.left;
+  if(left + pw + 12 > vw) left = Math.max(8, vw - pw - 12);
+  pop.style.top = (r.bottom + 8) + 'px';
+  pop.style.left = left + 'px';
+}
+window.addEventListener('resize', _repositionDbPopover);
+window.addEventListener('scroll', _repositionDbPopover, true);
 function closeDbPopover(){
   var pop=document.getElementById('dbPopover');
   var pill=document.getElementById('dbPill');
