@@ -43,6 +43,33 @@ const LOGIN_FAIL_WINDOW_MIN = 10;
 const LOGIN_FAIL_MAX        = 5;
 const SESSION_DAYS          = 30;
 
+// ── USER ACCOUNTS ──────────────────────────────────────
+// All accounts are stored as SHA-256 hex hashes of the password.
+// To rotate a password: in the Apps Script editor, run
+//   setUserPassword_('root', 'newPlaintextPassword')
+// then copy the printed hash into the `hash` field below and redeploy.
+// Roles: 'root' = full admin / all features. Add new roles as needed.
+const USERS = [
+  // password: 12345  (sha256)
+  { username: 'root',   hash: '5994471abb01112afcc18159f6cc74b4f511b99806da59b3caf5a9c173cacfc5', role: 'root' },
+  // password: 12345  (sha256) — same scope as root for now
+  { username: 'tester', hash: '5994471abb01112afcc18159f6cc74b4f511b99806da59b3caf5a9c173cacfc5', role: 'root' }
+];
+
+function findUser_(username) {
+  if (!username) return null;
+  const norm = String(username).trim().toLowerCase();
+  return USERS.find(u => String(u.username).toLowerCase() === norm) || null;
+}
+
+// Editor helper: prints the SHA-256 hash for a given plaintext password,
+// so the operator can paste it into the USERS table above.
+function setUserPassword_(username, plaintext) {
+  const h = hash_(plaintext);
+  Logger.log('User: ' + username + '\nSHA-256 hash: ' + h);
+  return h;
+}
+
 // ── MAIN SHEET / CLIENTS ───────────────────────────────
 function props_() { return PropertiesService.getScriptProperties(); }
 
@@ -221,23 +248,22 @@ function gcSessions() {
   });
 }
 
-function checkLogin(password, role) {
-  const normalizedRole = (role || 'guest').toString().toLowerCase() === 'root' ? 'root' : 'guest';
+function checkLogin(username, password) {
+  const uname = String(username || '').trim();
+  const rateKey = (uname || '_unknown').toLowerCase();
 
-  if (!canAttemptLogin_(normalizedRole)) {
+  if (!canAttemptLogin_(rateKey)) {
     return { ok: false, error: 'Prea multe încercări. Încearcă din nou peste câteva minute.' };
   }
 
-  const expectedHash = props_().getProperty(
-    normalizedRole === 'root' ? PROP.rootPwHash : PROP.guestPwHash
-  );
-  if (!expectedHash) {
-    return { ok: false, error: 'Configurare incompletă. Contactați administratorul.' };
-  }
-
-  if (hash_(password || '') !== expectedHash) {
-    recordLoginFail_(normalizedRole);
-    writeAuditLog({ operator: 'Autentificare', action: 'LOGIN_FAIL', details: 'Role: ' + normalizedRole.toUpperCase() });
+  const user = findUser_(uname);
+  if (!user || hash_(password || '') !== user.hash) {
+    recordLoginFail_(rateKey);
+    writeAuditLog({
+      operator: 'Autentificare',
+      action:   'LOGIN_FAIL',
+      details:  'User: ' + (uname || '(empty)')
+    });
     return { ok: false };
   }
 
@@ -246,17 +272,17 @@ function checkLogin(password, role) {
 
   withLock_(() => {
     const sessions = getSessions_();
-    sessions[token] = { exp: expires, role: normalizedRole };
+    sessions[token] = { exp: expires, role: user.role, username: user.username };
     cleanupSessions_(sessions);
     setSessions_(sessions);
   });
 
   writeAuditLog({
-    operator: 'Autentificare',
+    operator: user.username,
     action:   'LOGIN',
-    details:  'Role: ' + normalizedRole.toUpperCase() + ' | Token: ' + token.substring(0, 8) + '...'
+    details:  'Role: ' + user.role.toUpperCase() + ' | Token: ' + token.substring(0, 8) + '...'
   });
-  return { ok: true, token, expires, role: normalizedRole };
+  return { ok: true, token, expires, role: user.role, username: user.username };
 }
 
 function validateToken(token) {
@@ -272,7 +298,7 @@ function validateToken(token) {
     });
     return false;
   }
-  return { ok: true, role: entry.role || 'guest' };
+  return { ok: true, role: entry.role || 'root', username: entry.username || null };
 }
 
 function logout(token) {
