@@ -126,14 +126,17 @@ function buildColMap_(headerRow) {
   return map;
 }
 
-// Facebook content: source data labels Reels as "video"/"videos"; expose them
-// everywhere in the dashboard under the "Reels" name. Applied at the read
-// boundary so filters, aggregations and snapshots are all consistent.
+// Facebook content: relabel raw Meta export types to friendlier names.
+//   "video" / "videos" → "Reels"
+//   "photo" / "photos" → "Feed posts"
+// Applied at the read boundary so filters, aggregations and snapshots
+// stay consistent across the whole dashboard.
 function normalizePostType_(raw) {
   const s = String(raw == null ? '' : raw).trim();
   if (!s) return '';
   const k = s.toLowerCase();
   if (k === 'video' || k === 'videos') return 'Reels';
+  if (k === 'photo' || k === 'photos') return 'Feed posts';
   return s;
 }
 function withLock_(fn) {
