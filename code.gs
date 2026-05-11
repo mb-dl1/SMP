@@ -139,7 +139,10 @@ function buildColMap_(headerRow) {
       if (i >= 0) { map[key] = i; break; }
     }
   });
-  const required = ['data', 'reach', 'views', 'reactions', 'comments', 'shares', 'linkClicks'];
+  // Only date + reach + the shared engagement primitives are strictly
+  // required. Platform-specific columns (linkClicks for FB, saves/follows/
+  // duration for IG) are checked at use-site via `COL.<key> != null`.
+  const required = ['data', 'reach', 'views', 'reactions', 'comments', 'shares'];
   const missing = required.filter(k => map[k] == null);
   if (missing.length) throw new Error('Coloane lipsă în qr tab: ' + missing.join(', '));
   return map;
