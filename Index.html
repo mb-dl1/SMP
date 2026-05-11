@@ -137,6 +137,34 @@ body.sb-expanded .sb-footer-info{display:block;}
 .main{padding-left:var(--sidebar-w);display:flex;flex-direction:column;min-height:100vh;transition:padding-left 0.3s cubic-bezier(0.4,0,0.2,1);}
 .topbar{background:var(--topbar);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);border-bottom:1px solid var(--border);padding:13px 32px;display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;z-index:50;transition:background 0.4s ease;}
 .topbar-left{}.tb-title{font-size:15px;font-weight:700;color:var(--text);letter-spacing:-.3px;}.tb-sub{font-size:10px;color:var(--sub);margin-top:2px;}.last-update{font-size:11px;color:var(--sub);}
+
+/* DB status pill — mirrors .client-pill */
+.db-pill{display:none;align-items:center;gap:8px;padding:6px 10px 6px 12px;border-radius:9px;background:var(--card);border:1px solid var(--card-b);font-size:11px;color:var(--sub);cursor:pointer;position:relative;transition:var(--transition-fast);user-select:none;}
+body.has-client .db-pill{display:inline-flex;}
+.db-pill:hover{border-color:rgba(99,102,241,0.32);color:var(--text);}
+.db-pill strong{color:var(--text);font-weight:700;font-variant-numeric:tabular-nums;}
+.db-pill-status{display:inline-flex;align-items:center;gap:5px;font-weight:600;padding:2px 8px;border-radius:7px;font-size:10.5px;}
+.db-pill-status.online{color:#10b981;background:rgba(16,185,129,0.12);}
+.db-pill-status.offline{color:#f87171;background:rgba(239,68,68,0.12);}
+.db-pill-status.stale{color:#fbbf24;background:rgba(245,158,11,0.12);}
+.db-pill-status.unknown{color:var(--sub);background:var(--light);}
+.db-pill-dot{width:7px;height:7px;border-radius:50%;background:currentColor;box-shadow:0 0 8px currentColor;}
+.db-pill-status.online .db-pill-dot{animation:pulse 2s infinite;}
+.db-pill-caret{font-size:9px;opacity:.55;margin-left:2px;}
+
+.db-pop{position:absolute;top:calc(100% + 8px);left:0;background:var(--sidebar-bg);border:1px solid var(--card-b);border-radius:14px;padding:8px;min-width:320px;max-width:380px;z-index:9000;box-shadow:0 20px 60px rgba(0,0,0,0.45),0 0 0 1px rgba(99,102,241,0.08);backdrop-filter:blur(20px);display:none;animation:calDrop .2s cubic-bezier(0.34,1.56,0.64,1);}
+.db-pop.open{display:block;}
+.db-pop-title{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.8px;color:var(--sub);padding:6px 10px 8px;}
+.db-pop-row{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:9px;font-size:12px;cursor:pointer;transition:var(--transition-fast);border:1px solid transparent;}
+.db-pop-row.active{background:rgba(99,102,241,0.14);border-color:rgba(99,102,241,0.28);}
+.db-pop-row:hover:not(.active){background:var(--hover);}
+.db-pop-name{flex:1;font-weight:600;color:var(--text);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.db-pop-meta{font-size:10px;color:var(--sub);font-weight:500;font-variant-numeric:tabular-nums;}
+.db-pop-badge{font-size:10px;font-weight:700;padding:3px 8px;border-radius:6px;display:inline-flex;align-items:center;gap:5px;white-space:nowrap;}
+.db-pop-badge.online{color:#10b981;background:rgba(16,185,129,0.12);}
+.db-pop-badge.offline{color:#f87171;background:rgba(239,68,68,0.12);}
+.db-pop-badge .db-pill-dot{box-shadow:0 0 6px currentColor;}
+.db-pop-foot{font-size:10px;color:var(--sub);padding:8px 12px;border-top:1px solid var(--border);margin-top:6px;display:flex;justify-content:space-between;gap:8px;}
 .topbar-right{display:flex;align-items:center;gap:10px;}
 .icon-btn{display:flex;align-items:center;gap:6px;padding:7px 14px;background:var(--card);border:1px solid var(--card-b);border-radius:9px;color:var(--sub);font-size:11px;font-weight:600;cursor:pointer;font-family:'Inter',sans-serif;transition:var(--transition-fast);}
 .icon-btn:hover{background:var(--hover);color:var(--text);border-color:rgba(99,102,241,0.3);transform:translateY(-1px);box-shadow:0 4px 12px rgba(0,0,0,0.15);}
@@ -961,7 +989,15 @@ body.module-no-filters .filters{display:none;}
   <div class="topbar">
     <div class="topbar-left" style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;">
       <div class="client-pill" id="clientPill">Client: <strong id="clientPillName"></strong><span class="client-pill-switch" id="btnSwitchClient">Schimbă</span></div>
-      <div class="last-update" id="lastUpdate">Se încarcă...</div>
+      <div class="db-pill" id="dbPill" role="button" tabindex="0" aria-haspopup="true" aria-expanded="false" title="Status bază de date">
+        <span>DB:</span>
+        <strong id="dbPillDate">—</strong>
+        <span class="db-pill-status unknown" id="dbPillStatus"><span class="db-pill-dot"></span><span id="dbPillState">…</span></span>
+        <span class="db-pill-caret">▾</span>
+        <div class="db-pop" id="dbPopover" role="menu" aria-hidden="true"></div>
+      </div>
+      <!-- kept for legacy refs but no longer rendered -->
+      <div class="last-update" id="lastUpdate" style="display:none"></div>
     </div>
     <div class="topbar-right">
       <div class="topbar-social" id="topbarSocial" style="display:none">
@@ -1691,7 +1727,8 @@ function clearClient(){
   try{localStorage.removeItem('dash_client');}catch(e){}
   document.body.classList.remove('has-client');
   document.getElementById('mainContent').innerHTML='<div class="loading"><div class="spinner"></div> Se încarcă datele...</div>';
-  document.getElementById('lastUpdate').textContent='Se încarcă...';
+  resetDbPill();
+  closeDbPopover();
 }
 
 function applyBrand(b){
@@ -1747,10 +1784,152 @@ function renderDashboard(data){
   }
   window._firstLoad=false;
   var now=new Date();
-  document.getElementById('lastUpdate').innerHTML='Actualizat: '+now.toLocaleTimeString('ro-RO')+(data.dbLastUpdate?' &nbsp;·&nbsp; DB: '+data.dbLastUpdate+' <span style="display:inline-block;width:7px;height:7px;background:#10b981;border-radius:50%;margin-left:3px;vertical-align:middle;animation:pulse 2s infinite"></span>':'');
+  updateDbPill(data, now);
   renderActiveModule(data);
   if(window._onRefreshDone){window._onRefreshDone();window._onRefreshDone=null;}
 }
+
+/* ── DB STATUS PILL + POPOVER ── */
+// Per-client cache of last-known DB state, keyed by client id.
+var DB_STATUS={};
+// "stale" threshold: DB considered stale if last update > 7 days behind today
+var DB_STALE_DAYS=7;
+
+function _dbState(client, dbLastDate){
+  if(!client || !client.connected) return {state:'offline', label:'Offline'};
+  if(!dbLastDate) return {state:'online', label:'Online'};
+  var today=new Date(); today.setHours(0,0,0,0);
+  var ageDays = Math.round((today - dbLastDate) / 86400000);
+  if(ageDays > DB_STALE_DAYS) return {state:'stale', label:ageDays+' zile vechime'};
+  return {state:'online', label:'Online'};
+}
+
+function updateDbPill(data, refreshedAt){
+  var pill=document.getElementById('dbPill');
+  if(!pill) return;
+  var dateEl =document.getElementById('dbPillDate');
+  var statEl =document.getElementById('dbPillStatus');
+  var stateEl=document.getElementById('dbPillState');
+  var client=CLIENTS.find(function(c){return c.id===ACTIVE_CLIENT;});
+  var dbDate = data && data.dbLastUpdate ? parseDMY(data.dbLastUpdate) : null;
+  var s=_dbState(client, dbDate);
+
+  if(dateEl) dateEl.textContent = (data && data.dbLastUpdate) ? data.dbLastUpdate : '—';
+  if(statEl){
+    statEl.className='db-pill-status '+s.state;
+  }
+  if(stateEl) stateEl.textContent = s.label;
+  pill.title = 'Reîmprospătat la '+ refreshedAt.toLocaleTimeString('ro-RO');
+
+  if(ACTIVE_CLIENT){
+    DB_STATUS[ACTIVE_CLIENT] = {
+      dbLastUpdate: data && data.dbLastUpdate || null,
+      refreshedAt: refreshedAt ? refreshedAt.getTime() : Date.now(),
+      state: s.state,
+      label: s.label
+    };
+  }
+  // Refresh popover content if it's currently open
+  if(document.getElementById('dbPopover') && document.getElementById('dbPopover').classList.contains('open')){
+    renderDbPopover();
+  }
+}
+
+function resetDbPill(){
+  var dateEl =document.getElementById('dbPillDate');
+  var statEl =document.getElementById('dbPillStatus');
+  var stateEl=document.getElementById('dbPillState');
+  if(dateEl) dateEl.textContent='—';
+  if(statEl) statEl.className='db-pill-status unknown';
+  if(stateEl) stateEl.textContent='…';
+}
+
+function renderDbPopover(){
+  var pop=document.getElementById('dbPopover');
+  if(!pop) return;
+  var rows = (CLIENTS||[]).map(function(c){
+    var cached = DB_STATUS[c.id];
+    var dbDate = cached && cached.dbLastUpdate ? parseDMY(cached.dbLastUpdate) : null;
+    var s = _dbState(c, dbDate);
+    var isActive = c.id===ACTIVE_CLIENT;
+    var metaParts=[];
+    if(cached && cached.dbLastUpdate) metaParts.push('DB: '+cached.dbLastUpdate);
+    if(cached && cached.refreshedAt){
+      var r=new Date(cached.refreshedAt);
+      metaParts.push('reîmprospătat '+r.toLocaleTimeString('ro-RO'));
+    } else if(!c.connected){
+      metaParts.push('foaie lipsă');
+    } else {
+      metaParts.push('neîncărcat încă');
+    }
+    return '<div class="db-pop-row'+(isActive?' active':'')+'" data-cid="'+_esc(c.id)+'" role="menuitem" tabindex="0">'+
+      '<div class="db-pop-name">'+_esc(c.name||c.id)+'</div>'+
+      '<div class="db-pop-meta">'+_esc(metaParts.join(' · '))+'</div>'+
+      '<span class="db-pop-badge '+s.state+'"><span class="db-pill-dot"></span>'+_esc(s.label)+'</span>'+
+    '</div>';
+  }).join('');
+
+  var activeCached = ACTIVE_CLIENT ? DB_STATUS[ACTIVE_CLIENT] : null;
+  var footRight = activeCached && activeCached.refreshedAt
+    ? 'Ultima reîmprospătare: '+new Date(activeCached.refreshedAt).toLocaleTimeString('ro-RO')
+    : '';
+
+  pop.innerHTML =
+    '<div class="db-pop-title">Status baze de date</div>'+
+    rows +
+    '<div class="db-pop-foot"><span>Click pe un client pentru a-l selecta</span><span>'+_esc(footRight)+'</span></div>';
+
+  pop.querySelectorAll('.db-pop-row').forEach(function(row){
+    row.addEventListener('click',function(e){
+      e.stopPropagation();
+      var cid=row.getAttribute('data-cid');
+      closeDbPopover();
+      if(cid && cid!==ACTIVE_CLIENT){selectClient(cid);}
+    });
+  });
+}
+
+function openDbPopover(){
+  var pop=document.getElementById('dbPopover');
+  var pill=document.getElementById('dbPill');
+  if(!pop||!pill) return;
+  renderDbPopover();
+  pop.classList.add('open');
+  pop.setAttribute('aria-hidden','false');
+  pill.setAttribute('aria-expanded','true');
+}
+function closeDbPopover(){
+  var pop=document.getElementById('dbPopover');
+  var pill=document.getElementById('dbPill');
+  if(pop){pop.classList.remove('open'); pop.setAttribute('aria-hidden','true');}
+  if(pill) pill.setAttribute('aria-expanded','false');
+}
+
+(function _initDbPill(){
+  function bind(){
+    var pill=document.getElementById('dbPill');
+    var pop =document.getElementById('dbPopover');
+    if(!pill||!pop){setTimeout(bind,100);return;}
+    pop.addEventListener('mousedown',function(e){e.stopPropagation();});
+    pop.addEventListener('click',function(e){e.stopPropagation();});
+    pill.addEventListener('click',function(e){
+      e.stopPropagation();
+      if(pop.classList.contains('open')) closeDbPopover();
+      else openDbPopover();
+    });
+    pill.addEventListener('keydown',function(e){
+      if(e.key==='Enter'||e.key===' '){e.preventDefault(); pill.click();}
+      else if(e.key==='Escape'){closeDbPopover();}
+    });
+    document.addEventListener('mousedown',function(e){
+      if(!pill.contains(e.target) && !pop.contains(e.target)) closeDbPopover();
+    });
+    document.addEventListener('keydown',function(e){
+      if(e.key==='Escape' && pop.classList.contains('open')) closeDbPopover();
+    });
+  }
+  bind();
+})();
 
 function renderActiveModule(data){
   switch(ACTIVE_MODULE){
