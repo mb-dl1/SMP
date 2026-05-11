@@ -314,17 +314,27 @@ tbody td:not(:first-child){text-align:right;font-family:'JetBrains Mono',monospa
 }
 .fw-info-btn:hover{background:rgba(99,102,241,0.22);border-color:rgba(99,102,241,0.5);}
 .fw-info-tooltip{
-  display:none;position:absolute;left:50%;transform:translateX(-50%);
-  top:calc(100% + 8px);z-index:600;
+  display:none;position:absolute;left:-6px;
+  top:calc(100% + 10px);z-index:600;
+  width:280px;max-width:min(280px, calc(100vw - 48px));
   background:rgba(10,10,28,0.97);border:1px solid rgba(99,102,241,0.3);
-  border-radius:10px;padding:10px 13px;
+  border-radius:10px;padding:11px 14px;
   font-size:11px;font-weight:400;color:#c4c4e0;
-  white-space:nowrap;line-height:1.6;
+  line-height:1.6;text-align:left;white-space:normal;
   box-shadow:0 8px 28px rgba(0,0,0,0.5);
   font-family:'Inter',sans-serif;
   pointer-events:none;
 }
-.fw-info-btn:hover .fw-info-tooltip{display:block;}
+.fw-info-tooltip::before{
+  content:"";position:absolute;top:-6px;left:12px;width:10px;height:10px;
+  background:rgba(10,10,28,0.97);
+  border-left:1px solid rgba(99,102,241,0.3);
+  border-top:1px solid rgba(99,102,241,0.3);
+  transform:rotate(45deg);
+}
+.fw-info-btn:hover .fw-info-tooltip,
+.fw-info-btn:focus .fw-info-tooltip,
+.fw-info-btn:focus-within .fw-info-tooltip{display:block;}
 /* Dropdown country selector */
 .fw-country-select-wrap{position:relative;flex-shrink:0;}
 .fw-country-btn{
@@ -2510,9 +2520,10 @@ function renderFollowers(fd) {
     return;
   }
 
-  if (fd.all) {
+  if (fd.all || (fd.countries && fd.countries.length)) {
     window._fwData = fd;
-    _renderFwSection(fd, 'Toate');
+    var defaultCountry = (fd.countries && fd.countries.length) ? fd.countries[0].name : null;
+    _renderFwSection(fd, defaultCountry);
     return;
   }
 
@@ -2523,9 +2534,14 @@ function _renderFwSection(fd, activeCountry) {
   var wrap = document.getElementById('followersCard');
   if (!wrap) return;
 
-  // Date pentru țara activă
-  var activeData = (activeCountry === 'Toate') ? fd.all : (fd.countries || []).find(function(c){ return c.name === activeCountry; });
-  if (!activeData) activeData = fd.all;
+  // Date pentru țara activă — fallback la fd.all dacă lista de țări lipsește.
+  var countries = fd.countries || [];
+  var activeData = activeCountry ? countries.find(function(c){ return c.name === activeCountry; }) : null;
+  if (!activeData) {
+    activeData = countries[0] || fd.all || {};
+    activeCountry = activeData.name || null;
+  }
+  var hasCountryPicker = countries.length > 0;
 
   var total     = activeData.total || 0;
   var avgPerDay = activeData.avgPerDay || 0;
@@ -2552,7 +2568,7 @@ function _renderFwSection(fd, activeCountry) {
   }
 
   // Label țară activă pentru buton dropdown
-  var activeLabel = activeCountry === 'Toate' ? '🌍 Toate țările' : activeCountry;
+  var activeLabel = activeCountry || '—';
 
   var html =
     '<div class="fw-section">' +
@@ -2568,6 +2584,7 @@ function _renderFwSection(fd, activeCountry) {
               '</div>' +
             '</div>' +
           '</div>' +
+          (hasCountryPicker ?
           '<div class="fw-country-select-wrap" id="fwCountryWrap">' +
             '<div class="fw-country-btn" id="fwCountryBtn">' +
               '<span id="fwCountryLabel">' + activeLabel + '</span>' +
@@ -2577,7 +2594,7 @@ function _renderFwSection(fd, activeCountry) {
               '<input class="fw-country-search" id="fwCountrySearch" type="text" placeholder="🔍 Caută țară..." autocomplete="off">' +
               '<div class="fw-country-list" id="fwCountryList"></div>' +
             '</div>' +
-          '</div>' +
+          '</div>' : '') +
         '</div>' +
         '<div class="fw-svg-wrap" id="fwSvgWrap"></div>' +
       '</div>' +
@@ -2602,11 +2619,11 @@ function _renderFwSection(fd, activeCountry) {
   wrap.innerHTML = html;
   wrap.style.cssText = 'padding:0;background:transparent;border:none;overflow:visible;';
 
-  // Populează lista dropdown
-  _fwBuildDropdownList(fd, activeCountry);
-
-  // Inițializează dropdown events
-  _fwInitDropdown(fd, activeCountry);
+  // Populează lista dropdown (doar dacă există țări de selectat)
+  if (hasCountryPicker) {
+    _fwBuildDropdownList(fd, activeCountry);
+    _fwInitDropdown(fd, activeCountry);
+  }
 
   // Render chart
   _renderFwBarChart(dailyVals);
@@ -2615,11 +2632,10 @@ function _renderFwSection(fd, activeCountry) {
 function _fwBuildDropdownList(fd, activeCountry) {
   var list = document.getElementById('fwCountryList');
   if (!list) return;
-  var allCountries = ['Toate'].concat((fd.countries || []).map(function(c){ return c.name; }));
+  var allCountries = (fd.countries || []).map(function(c){ return c.name; });
   list.innerHTML = allCountries.map(function(name) {
     var isActive = name === activeCountry;
-    var lbl = name === 'Toate' ? '🌍 Toate țările' : name;
-    return '<div class="fw-country-opt' + (isActive ? ' active' : '') + '" data-country="' + name.replace(/"/g,'&quot;') + '">' + lbl + '</div>';
+    return '<div class="fw-country-opt' + (isActive ? ' active' : '') + '" data-country="' + name.replace(/"/g,'&quot;') + '">' + name + '</div>';
   }).join('');
 
   list.querySelectorAll('.fw-country-opt').forEach(function(opt) {
