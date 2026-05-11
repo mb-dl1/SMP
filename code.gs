@@ -1,4 +1,4 @@
-// code.gs — Social Media Dashboard backend
+// code.gs - Social Media Dashboard backend
 
 // ── PROPERTY KEYS ──────────────────────────────────────
 const PROP = {
@@ -17,12 +17,21 @@ const PROP = {
 };
 
 // ── SHEET / COLUMN LAYOUT ──────────────────────────────
-// Per-client tab names are <slug>-fb-{qr,fl,db}. The dashboard reads the qr (query) tab.
-const TAB_SUFFIX = { qr: '-fb-qr', followers: '-fb-fl' };
+// Per-client tab names are <slug>-<platform>-{qr,fl,db}. The dashboard reads
+// the qr (query) tab for content metrics and the fl tab for follower growth.
+const PLATFORMS = ['fb', 'ig'];
+const TAB_SUFFIX = {
+  fb: { qr: '-fb-qr', followers: '-fb-fl' },
+  ig: { qr: '-ig-qr', followers: '-ig-fl' }
+};
 const AUDIT_TAB  = '_audit-log';
 const BUGS_TAB   = '_bug-reports';
 
 // Header aliases for the qr tab. First match wins, case-insensitive, trimmed.
+// FB and IG share the same internal keys where the metric is semantically the
+// same. "Likes" (IG) → reactions slot so the engagement-mix donut works for
+// both platforms; IG-only metrics (saves / follows / duration) get their own
+// keys and are surfaced only on the IG side.
 const COL_ALIASES = {
   pagina:     ['page', 'page name', 'pagina'],
   data:       ['date', 'data', 'publish time'],
@@ -30,12 +39,15 @@ const COL_ALIASES = {
   descriere:  ['description', 'descriere', 'title'],
   reach:      ['reach'],
   views:      ['views'],
-  reactions:  ['reactions'],
+  reactions:  ['reactions', 'likes'],
   comments:   ['comments'],
   shares:     ['shares'],
   linkClicks: ['link clicks', 'clicks'],
   link:       ['permalink', 'link'],
-  country:    ['country', 'tara', 'țară']
+  country:    ['country', 'tara', 'țară'],
+  saves:      ['saves', 'saved'],
+  follows:    ['follows', 'new followers'],
+  duration:   ['duration', 'duration (sec)', 'duration sec']
 };
 
 // ── RATE LIMIT / SESSION POLICY ────────────────────────
@@ -52,7 +64,7 @@ const SESSION_DAYS          = 30;
 const USERS = [
   // password: 12345  (sha256)
   { username: 'root',   hash: '5994471abb01112afcc18159f6cc74b4f511b99806da59b3caf5a9c173cacfc5', role: 'root' },
-  // password: 12345  (sha256) — same scope as root for now
+  // password: 12345  (sha256) - same scope as root for now
   { username: 'tester', hash: '5994471abb01112afcc18159f6cc74b4f511b99806da59b3caf5a9c173cacfc5', role: 'root' }
 ];
 
@@ -100,12 +112,19 @@ function clientTab_(client, suffix) {
   return getMainSs_().getSheetByName(client.slug + suffix);
 }
 
-function getQrSheet_(clientId) {
+function normalizePlatform_(p) {
+  const s = String(p || 'fb').toLowerCase();
+  return PLATFORMS.indexOf(s) >= 0 ? s : 'fb';
+}
+
+function getQrSheet_(clientId, platform) {
   const c = findClient_(clientId);
   if (!c) throw new Error('Client necunoscut: ' + clientId);
-  const tab = clientTab_(c, TAB_SUFFIX.qr);
-  if (!tab) throw new Error('Tab-ul "' + c.slug + TAB_SUFFIX.qr + '" lipsește din spreadsheet pentru "' + c.name + '".');
-  return { client: c, sheet: tab };
+  const plat   = normalizePlatform_(platform);
+  const suffix = TAB_SUFFIX[plat].qr;
+  const tab    = clientTab_(c, suffix);
+  if (!tab) throw new Error('Tab-ul "' + c.slug + suffix + '" lipsește din spreadsheet pentru "' + c.name + '".');
+  return { client: c, sheet: tab, platform: plat };
 }
 
 // Build a column-index map from a header row, using COL_ALIASES.
@@ -124,6 +143,20 @@ function buildColMap_(headerRow) {
   const missing = required.filter(k => map[k] == null);
   if (missing.length) throw new Error('Coloane lipsă în qr tab: ' + missing.join(', '));
   return map;
+}
+
+// Facebook content: relabel raw Meta export types to friendlier names.
+//   "video" / "videos" → "Reels"
+//   "photo" / "photos" → "Feed posts"
+// Applied at the read boundary so filters, aggregations and snapshots
+// stay consistent across the whole dashboard.
+function normalizePostType_(raw) {
+  const s = String(raw == null ? '' : raw).trim();
+  if (!s) return '';
+  const k = s.toLowerCase();
+  if (k === 'video' || k === 'videos') return 'Reels';
+  if (k === 'photo' || k === 'photos') return 'Feed posts';
+  return s;
 }
 function withLock_(fn) {
   const lock = LockService.getScriptLock();
@@ -154,19 +187,27 @@ function getBrandConfig() {
 }
 
 // Public, token-gated: list of clients for the picker.
-// "connected" is true iff the <slug>-fb-qr tab exists in the main spreadsheet.
+// platforms.fb / platforms.ig are true when the matching <slug>-<platform>-qr
+// tab exists in the main spreadsheet. `connected` is kept for backwards
+// compatibility (true iff at least one platform is connected).
 function getClients(token) {
   requireAuth_(token);
   let tabNames = new Set();
   try { tabNames = new Set(getMainSs_().getSheets().map(s => s.getName())); } catch (e) {}
   return getClientsConfig_()
     .filter(c => c && c.id && c.name)
-    .map(c => ({
-      id:        c.id,
-      name:      c.name,
-      avatar:    c.avatar || '',
-      connected: tabNames.has((c.slug || c.id) + TAB_SUFFIX.qr)
-    }));
+    .map(c => {
+      const slug = c.slug || c.id;
+      const platforms = {};
+      PLATFORMS.forEach(p => { platforms[p] = tabNames.has(slug + TAB_SUFFIX[p].qr); });
+      return {
+        id:        c.id,
+        name:      c.name,
+        avatar:    c.avatar || '',
+        platforms,
+        connected: Object.values(platforms).some(Boolean)
+      };
+    });
 }
 
 // ── ONE-TIME SETUP CHECK ───────────────────────────────
@@ -181,7 +222,7 @@ function checkSetup() {
   catch (e) { throw new Error('Cannot open MAIN_SHEET_ID: ' + e.message); }
 
   const raw = props_().getProperty(PROP.clients);
-  if (!raw) { Logger.log('⚠️ CLIENTS not set — picker will be empty.'); return; }
+  if (!raw) { Logger.log('⚠️ CLIENTS not set - picker will be empty.'); return; }
   let arr;
   try { arr = JSON.parse(raw); }
   catch (e) { throw new Error('CLIENTS is not valid JSON: ' + e.message); }
@@ -318,13 +359,14 @@ function requireAuth_(token) {
 }
 
 // ── DASHBOARD DATA ─────────────────────────────────────
-function getDashboardData(filters, token, clientId) {
+function getDashboardData(filters, token, clientId, platform) {
   requireAuth_(token);
 
-  const { client, sheet } = getQrSheet_(clientId);
+  const plat = normalizePlatform_(platform);
+  const { client, sheet } = getQrSheet_(clientId, plat);
   const lastRow = sheet.getLastRow();
   const lastCol = sheet.getLastColumn();
-  if (lastRow < 2) return emptyDashboardResponse_();
+  if (lastRow < 2) return Object.assign(emptyDashboardResponse_(), { platform: plat });
 
   const all = sheet.getRange(1, 1, lastRow, lastCol).getValues();
   const COL = buildColMap_(all[0]);
@@ -375,7 +417,7 @@ function getDashboardData(filters, token, clientId) {
 
     const matchesFilters =
       (!country  || country  === 'Toate' || r[COL.country] === country) &&
-      (!postType || postType === 'Toate' || r[COL.tip]     === postType);
+      (!postType || postType === 'Toate' || normalizePostType_(r[COL.tip]) === normalizePostType_(postType));
 
     if (matchesFilters && rDate &&
         (!dateStart || rDate >= dateStart) &&
@@ -398,7 +440,7 @@ function getDashboardData(filters, token, clientId) {
 
       // post-type aggregation
       if (COL.tip != null) {
-        const t = (r[COL.tip] || '').toString().trim() || 'Necunoscut';
+        const t = normalizePostType_(r[COL.tip]) || 'Necunoscut';
         if (!byType[t]) byType[t] = { count: 0, totalReach: 0, totalEng: 0 };
         const eng = (Number(r[COL.reactions]) || 0) + (Number(r[COL.comments]) || 0) + (Number(r[COL.shares]) || 0);
         byType[t].count++;
@@ -471,7 +513,7 @@ function getDashboardData(filters, token, clientId) {
     prevPeriod: prevStart && prevEnd ? {
       start: Utilities.formatDate(prevStart, tz, 'dd/MM/yyyy'),
       end:   Utilities.formatDate(prevEnd,   tz, 'dd/MM/yyyy'),
-      label: Utilities.formatDate(prevStart, tz, 'dd/MM/yyyy') + ' – ' + Utilities.formatDate(prevEnd, tz, 'dd/MM/yyyy')
+      label: Utilities.formatDate(prevStart, tz, 'dd/MM/yyyy') + ' - ' + Utilities.formatDate(prevEnd, tz, 'dd/MM/yyyy')
     } : null,
     summary,
     bestPost,
@@ -512,11 +554,30 @@ function getDashboardData(filters, token, clientId) {
     },
     reachBuckets: [
       { label: '<1k',     count: reachBuckets[0] },
-      { label: '1k–5k',   count: reachBuckets[1] },
-      { label: '5k–10k',  count: reachBuckets[2] },
-      { label: '10k–25k', count: reachBuckets[3] },
+      { label: '1k-5k',   count: reachBuckets[1] },
+      { label: '5k-10k',  count: reachBuckets[2] },
+      { label: '10k-25k', count: reachBuckets[3] },
       { label: '25k+',    count: reachBuckets[4] }
     ],
+    reachStats: (function () {
+      const arr = filtered.map(r => Number(r[COL.reach]) || 0).filter(v => v > 0).sort((a, b) => a - b);
+      const n = arr.length;
+      if (!n) return { n: 0, median: 0, avg: 0, p90: 0, max: 0, paretoShare: 0, paretoPosts: 0 };
+      const sum = arr.reduce((s, v) => s + v, 0);
+      const pick = q => arr[Math.min(n - 1, Math.max(0, Math.floor(q * n)))];
+      // Pareto: how much of total reach comes from the top 20% of posts.
+      const topN = Math.max(1, Math.ceil(n * 0.2));
+      const topSum = arr.slice(n - topN).reduce((s, v) => s + v, 0);
+      return {
+        n,
+        median:       pick(0.5),
+        avg:          Math.round(sum / n),
+        p90:          pick(0.9),
+        max:          arr[n - 1],
+        paretoShare:  sum > 0 ? Math.round(topSum / sum * 100) : 0,
+        paretoPosts:  Math.round(topN / n * 100)
+      };
+    })(),
     topics: {
       totalPosts:        curPostCount,
       postsWithHashtag,
@@ -531,9 +592,10 @@ function getDashboardData(filters, token, clientId) {
                            .sort((a, b) => b.avgReach - a.avgReach)
                            .slice(0, 12)
     },
-    followersData: getFollowersData_(filters, client),
+    followersData: getFollowersData_(filters, client, plat),
+    platform: plat,
     countries:  COL.country != null ? uniqueList_(rows.map(r => r[COL.country]), ['Unknown', 'Country']) : ['Toate'],
-    postTypes:  COL.tip     != null ? uniqueList_(rows.map(r => r[COL.tip]),     ['Tip']) : ['Toate'],
+    postTypes:  COL.tip     != null ? uniqueList_(rows.map(r => normalizePostType_(r[COL.tip])), ['Tip']) : ['Toate'],
     dbLastUpdate: maxDate ? Utilities.formatDate(maxDate, tz, 'dd/MM/yyyy') : ''
   };
 }
@@ -547,7 +609,7 @@ function buildPostSnapshot_(r, tz, COL) {
   return {
     pagina:    String(r[COL.pagina]  || ''),
     data:      r[COL.data] ? Utilities.formatDate(new Date(r[COL.data]), tz, 'dd/MM/yyyy HH:mm') : '',
-    type:      COL.tip != null ? String(r[COL.tip] || '') : '',
+    type:      COL.tip != null ? normalizePostType_(r[COL.tip]) : '',
     descriere: desc.length > 160 ? desc.substring(0, 160) + '…' : desc,
     reach,
     views:      Number(r[COL.views])      || 0,
@@ -562,7 +624,7 @@ function buildPostSnapshot_(r, tz, COL) {
 
 function computeCadence_(dates, dateStart, dateEnd) {
   if (!dates.length) {
-    return { posts: 0, daysCovered: 0, postsPerWeek: 0, longestGapDays: 0, consistencyScore: 0, grade: '—' };
+    return { posts: 0, daysCovered: 0, postsPerWeek: 0, longestGapDays: 0, consistencyScore: 0, grade: '-' };
   }
   const sorted = dates.slice().sort((a, b) => a - b);
   const periodStart = dateStart || sorted[0];
@@ -666,17 +728,18 @@ function emptyDashboardResponse_() {
     prevPeriod: null,
     summary: { posts: 0, postsDelta: null, reach: 0, reachDelta: null, views: 0, viewsDelta: null, engagementRate: 0, topType: null },
     bestPost: null, worstPost: null,
-    cadence: { posts: 0, daysCovered: 0, postsPerWeek: 0, longestGapDays: 0, consistencyScore: 0, grade: '—' },
+    cadence: { posts: 0, daysCovered: 0, postsPerWeek: 0, longestGapDays: 0, consistencyScore: 0, grade: '-' },
     byDow: new Array(7).fill(0).map((_, i) => ({ dow: i, count: 0, avgReach: 0, avgEr: 0 })),
     byCountry: [], top10: [], chartData: [],
     byType: [],
     byHour: new Array(7 * 24).fill(0).map((_, i) => ({ dow: Math.floor(i / 24), hour: i % 24, count: 0, avgReach: 0 })),
     engagementMix: { reactions: 0, comments: 0, shares: 0, linkClicks: 0 },
     reachBuckets: [
-      { label: '<1k', count: 0 }, { label: '1k–5k', count: 0 },
-      { label: '5k–10k', count: 0 }, { label: '10k–25k', count: 0 },
+      { label: '<1k', count: 0 }, { label: '1k-5k', count: 0 },
+      { label: '5k-10k', count: 0 }, { label: '10k-25k', count: 0 },
       { label: '25k+', count: 0 }
     ],
+    reachStats: { n: 0, median: 0, avg: 0, p90: 0, max: 0, paretoShare: 0, paretoPosts: 0 },
     topics: { totalPosts: 0, postsWithHashtag: 0, uniqueHashtags: 0, topHashtags: [] },
     followersData: emptyFollowers_(),
     countries: ['Toate'], postTypes: ['Toate'],
@@ -721,9 +784,10 @@ function uniqueList_(values, exclude) {
 
 // ── FOLLOWERS (RAW_IMPORT) ─────────────────────────────
 // Layout: row1 sep=|Country|sep=|Country2…  row3 Date|Primary|Date|Primary…  row4+ data.
-function getFollowersData_(filters, client) {
+function getFollowersData_(filters, client, platform) {
   try {
-    const sheet = clientTab_(client, TAB_SUFFIX.followers);
+    const plat   = normalizePlatform_(platform);
+    const sheet  = clientTab_(client, TAB_SUFFIX[plat].followers);
     if (!sheet) return emptyFollowers_();
 
     const lastCol = sheet.getLastColumn();
@@ -745,6 +809,8 @@ function getFollowersData_(filters, client) {
     const empty = emptyFollowers_();
     if (lastCol < 2 || lastRow < 4) return Object.assign(empty, { demographics });
 
+    const tz = Session.getScriptTimeZone();
+
     const dateCols = [];
     for (let c = 0; c < lastCol - 1; c++) {
       const h  = String(matrix[HEADER_ROW][c]   || '').trim().toLowerCase();
@@ -765,16 +831,53 @@ function getFollowersData_(filters, client) {
       if (!pair) continue;
       countries.push({ name, dateCol: pair.dateCol, primaryCol: pair.primaryCol });
     }
-    if (!countries.length) return Object.assign(empty, { demographics });
 
-    const tz = Session.getScriptTimeZone();
+    // Single-block fallback: Meta's per-page export skips the country marker
+    // and just has "sep=" on row 1, a section label on row 2 ("Facebook
+    // follows"), the Date|Primary header on row 3 and data below. Treat that
+    // as the global feed (fd.all) with no country breakdown.
+    if (!countries.length) {
+      if (!dateCols.length) return Object.assign(empty, { demographics });
+      const pair  = dateCols[0];
+      const daily = {};
+      let rawCount = 0;
+      for (let r = DATA_START; r < lastRow; r++) {
+        const d = parseFollowersDate_(matrix[r][pair.dateCol]);
+        if (!d) continue;
+        rawCount++;
+        if (dateStart && d < dateStart) continue;
+        if (dateEnd   && d > dateEnd)   continue;
+        const key = Utilities.formatDate(d, tz, 'yyyy-MM-dd');
+        daily[key] = (daily[key] || 0) + (parseInt(matrix[r][pair.primaryCol], 10) || 0);
+      }
+      const sortedDates  = Object.keys(daily).sort();
+      const dailyValues  = sortedDates.map(d => ({ date: d, value: daily[d] }));
+      const total        = dailyValues.reduce((s, v) => s + v.value, 0);
+      const prevTotal    = computePrevFollowers_(matrix, pair, dateStart, dateEnd, DATA_START, lastRow);
+      return {
+        countries: [],
+        all: {
+          dailyValues,
+          total,
+          avgPerDay:   dailyValues.length ? Math.round(total / dailyValues.length) : 0,
+          prevTotal,
+          prevDiff:    total - prevTotal,
+          prevPct:     prevTotal > 0 ? Math.round((total - prevTotal) / prevTotal * 100) : null,
+          rawCount
+        },
+        demographics
+      };
+    }
+
     const perCountryDaily = {};
+    let rawCount = 0;
 
     countries.forEach(ct => {
       const daily = {};
       for (let r = DATA_START; r < lastRow; r++) {
         const d = parseFollowersDate_(matrix[r][ct.dateCol]);
         if (!d) continue;
+        rawCount++;
         if (dateStart && d < dateStart) continue;
         if (dateEnd   && d > dateEnd)   continue;
         const key = Utilities.formatDate(d, tz, 'yyyy-MM-dd');
@@ -820,7 +923,8 @@ function getFollowersData_(filters, client) {
         avgPerDay:   allDailyValues.length ? Math.round(allTotal / allDailyValues.length) : 0,
         prevTotal:   allPrev,
         prevDiff:    allTotal - allPrev,
-        prevPct:     allPrev > 0 ? Math.round((allTotal - allPrev) / allPrev * 100) : null
+        prevPct:     allPrev > 0 ? Math.round((allTotal - allPrev) / allPrev * 100) : null,
+        rawCount
       },
       demographics
     };
@@ -950,10 +1054,10 @@ function writeAuditLog(entry) {
       Utilities.formatDate(new Date(), tz, 'dd/MM/yyyy HH:mm:ss'),
       entry.operator || 'Necunoscut',
       entry.action   || '',
-      entry.client   || '—',
-      entry.country  || '—',
-      entry.dateStart|| '—',
-      entry.dateEnd  || '—',
+      entry.client   || '-',
+      entry.country  || '-',
+      entry.dateStart|| '-',
+      entry.dateEnd  || '-',
       entry.details  || ''
     ]);
     const lr = sheet.getLastRow();
@@ -987,11 +1091,11 @@ function submitBugReport(payload, token) {
   const row = {
     timestamp:   when,
     operator:    v.role || 'guest',
-    client:      String(payload.client    || '—'),
-    module:      String(payload.module    || '—'),
-    filters:     String(payload.filters   || '—'),
-    userAgent:   String(payload.userAgent || '—').substring(0, 500),
-    screen:      String(payload.screen    || '—'),
+    client:      String(payload.client    || '-'),
+    module:      String(payload.module    || '-'),
+    filters:     String(payload.filters   || '-'),
+    userAgent:   String(payload.userAgent || '-').substring(0, 500),
+    screen:      String(payload.screen    || '-'),
     description: description.substring(0, 5000),
     status:      'OPEN'
   };
@@ -1029,7 +1133,7 @@ function submitBugReport(payload, token) {
       const brand = getBrandConfig().name;
       MailApp.sendEmail({
         to: adminEmail,
-        subject: '🐛 Bug Report ' + brand + ' — ' + row.client + ' / ' + row.module,
+        subject: '🐛 Bug Report ' + brand + ' - ' + row.client + ' / ' + row.module,
         body:
           'Raport nou de bug înregistrat în dashboard:\n\n' +
           '🕐 Data:        ' + row.timestamp + '\n' +
@@ -1041,7 +1145,7 @@ function submitBugReport(payload, token) {
           '🌐 User Agent:  ' + row.userAgent + '\n\n' +
           '─── DESCRIERE ───\n' +
           row.description + '\n\n' +
-          '— ' + brand
+          '- ' + brand
       });
     }
   } catch (e) {
@@ -1066,7 +1170,7 @@ function sendAccessRequest(name, email) {
         '📧 Email: ' + email + '\n' +
         '🕐 Data: ' + Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'dd/MM/yyyy HH:mm') + '\n\n' +
         'Pentru a acorda acces, răspunde la acest email cu parola.\n\n' +
-        '— ' + brand
+        '- ' + brand
     });
     return { ok: true };
   } catch (e) {
