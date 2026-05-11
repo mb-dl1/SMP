@@ -122,18 +122,22 @@ body{
 /* ── LOGO AREA ── */
 .logo-area{
   display:flex;flex-direction:column;
-  align-items:center;gap:10px;
+  align-items:center;gap:14px;
   margin-bottom:2px;text-align:center;
 }
-.logo-icon{
-  width:62px;height:62px;border-radius:18px;
-  background:linear-gradient(135deg,#6366f1,#8b5cf6);
-  display:flex;align-items:center;justify-content:center;
-  box-shadow:0 12px 40px rgba(99,102,241,0.50),0 0 0 1px rgba(255,255,255,0.10);
-  animation:logoFloat 3.8s ease-in-out infinite;
+.logo-mark{
+  height:62px;
+  display:inline-flex;align-items:center;justify-content:center;
+  position:relative;
+  animation:logoFloat 3.8s ease-in-out infinite, logoGlow 2.6s ease-in-out infinite;
+  will-change:filter,transform;
 }
+.logo-mark svg{height:100%;width:auto;display:block;overflow:visible;}
 @keyframes logoFloat{0%,100%{transform:translateY(0);}50%{transform:translateY(-3px);}}
-.logo-icon svg{width:30px;height:30px;}
+@keyframes logoGlow{
+  0%,100%{filter:drop-shadow(0 0 6px rgba(99,102,241,0.35)) drop-shadow(0 0 18px rgba(99,102,241,0.18));}
+  50%    {filter:drop-shadow(0 0 14px rgba(165,180,252,0.75)) drop-shadow(0 0 40px rgba(99,102,241,0.42));}
+}
 .logo-title{font-size:20px;font-weight:800;letter-spacing:-.4px;color:var(--text);}
 .logo-sub{
   font-size:10px;color:var(--sub);
@@ -415,9 +419,18 @@ input[type="text"]:focus{
 
   <!-- LOGO -->
   <div class="logo-area">
-    <div class="logo-icon" aria-hidden="true">
-      <svg viewBox="0 0 24 24" fill="none">
-        <path d="M13 2L4 14h7l-1 8 10-14h-7l0-6z" fill="rgba(255,255,255,0.95)"/>
+    <div class="logo-mark" aria-label="Social Media Dashboard" role="img">
+      <svg viewBox="0 0 676 132" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="smpShimmer" gradientUnits="userSpaceOnUse" x1="-260" y1="0" x2="-60" y2="0">
+            <stop offset="0"   stop-color="#a5b4fc" stop-opacity="0.9"/>
+            <stop offset="0.5" stop-color="#ffffff" stop-opacity="1"/>
+            <stop offset="1"   stop-color="#a5b4fc" stop-opacity="0.9"/>
+            <animate attributeName="x1" values="-300;860" dur="2.4s" repeatCount="indefinite"/>
+            <animate attributeName="x2" values="-100;1060" dur="2.4s" repeatCount="indefinite"/>
+          </linearGradient>
+        </defs>
+        <path fill-rule="evenodd" clip-rule="evenodd" d="M588.771 0.155396C657.764 0.155396 684.646 18.0252 672.681 46.6168C662.114 72.1007 629.172 92.6121 549.302 92.6121L562.51 62.1558C592.345 62.1558 608.35 56.251 613.633 42.4213C618.916 28.2809 598.405 22.8423 577.116 22.6869H562.044L518.379 131.149H456.845L509.677 0H512.164H571.212H588.771V0.155396ZM488.389 0.155396L435.557 131.304H374.022L403.857 57.3387L319.17 130.372L274.418 131.304H257.169L287.004 57.3387L201.229 131.304H157.72L310.002 0.155396H362.99H371.536L342.323 72.8776L430.895 0L488.389 0.155396ZM222.207 0.155396H273.952L264.317 22.8422C227.024 23.153 189.42 32.0102 177.921 61.068L172.016 75.6746C158.342 109.705 108.306 131.459 67.9052 131.459H0L9.63414 108.773C63.0881 108.462 94.166 99.6046 105.82 70.5468L111.88 55.9402C125.399 21.9099 181.961 0.155396 222.207 0.155396Z" fill="url(#smpShimmer)"/>
       </svg>
     </div>
     <div class="logo-title">Social Media Dashboard</div>
