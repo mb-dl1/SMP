@@ -197,24 +197,6 @@ body.has-client .db-pill{display:inline-flex;}
 .f-cal-ico{width:14px;height:14px;stroke:var(--sub);flex-shrink:0;}
 .f-bar-range-display{font-size:13px;font-weight:500;color:var(--text);flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .f-bar-range-display.placeholder{color:var(--sub);font-weight:400;}
-.f-bar-range-clear{
-  display:none;flex-shrink:0;cursor:pointer;
-  width:22px;height:22px;border-radius:50%;
-  align-items:center;justify-content:center;
-  background:transparent;
-  border:1px solid var(--border);
-  color:var(--sub);
-  transition:var(--transition-fast);
-}
-.f-bar-range-clear:hover{
-  background:rgba(239,68,68,0.10);
-  border-color:rgba(239,68,68,0.32);
-  color:#f87171;
-  transform:scale(1.08);
-}
-.f-bar-range-clear:active{transform:scale(0.94);}
-.f-bar-range-clear svg{width:10px;height:10px;stroke:currentColor;fill:none;stroke-width:2.4;stroke-linecap:round;}
-.f-bar-range-clear.visible{display:inline-flex;}
 [data-theme="light"] .cal-range-dropdown{background:#fff;}
 /* Search button - floats at the bottom center */
 .f-search-btn{flex-shrink:0;display:flex;align-items:center;gap:8px;padding:0 24px;margin:6px 8px 6px 0;background:linear-gradient(135deg,#6366f1,#8b5cf6);color:#fff;border:none;border-radius:12px;font-size:13px;font-weight:700;cursor:pointer;font-family:'Inter',sans-serif;transition:var(--transition-fast);box-shadow:0 3px 14px rgba(99,102,241,0.4);white-space:nowrap;}
@@ -1137,7 +1119,6 @@ body.module-no-filters .filters{display:none;}
           <div class="date-range-wrap">
             <svg class="f-cal-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
             <span class="f-bar-range-display" id="dateRangeDisplay">Alege perioada...</span>
-            <span class="f-bar-range-clear" id="dateRangeClear" title="Resetează perioada" role="button" tabindex="0" aria-label="Resetează perioada"><svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></span>
           </div>
           <!-- Hidden inputs kept for getFilters() compatibility -->
           <input type="hidden" id="dateStart">
@@ -1295,20 +1276,16 @@ function getFilters(){var ds=document.getElementById('dateStart').value||'';var 
 
   function updateDisplay(){
     var disp=document.getElementById('dateRangeDisplay');
-    var clr =document.getElementById('dateRangeClear');
     if(!disp) return;
     if(rangeStart && rangeEnd){
       disp.textContent = fmtDMY(rangeStart) + ' → ' + fmtDMY(rangeEnd);
       disp.classList.remove('placeholder');
-      if(clr) clr.classList.add('visible');
     } else if(committedAlltime){
       disp.textContent = 'Tot intervalul';
       disp.classList.remove('placeholder');
-      if(clr) clr.classList.add('visible');
     } else {
       disp.textContent = 'Alege perioada...';
       disp.classList.add('placeholder');
-      if(clr) clr.classList.remove('visible');
     }
   }
 
@@ -1666,7 +1643,6 @@ function getFilters(){var ds=document.getElementById('dateStart').value||'';var 
   window._initCalendars=function(){
     var field=document.getElementById('dateRangeField');
     var cal  =document.getElementById('calRange');
-    var clr  =document.getElementById('dateRangeClear');
     if(!field||!cal){setTimeout(window._initCalendars,100);return;}
 
     updateDisplay();
@@ -1678,18 +1654,6 @@ function getFilters(){var ds=document.getElementById('dateStart').value||'';var 
       e.stopPropagation();
       isOpen() ? closeDropdown() : openDropdown();
     });
-
-    if(clr){
-      clr.addEventListener('click',function(e){
-        e.stopPropagation();
-        rangeStart=null; rangeEnd=null; committedAlltime=false;
-        draftStart=null; draftEnd=null;
-        pickingEnd=false; hoverDate=null; activePreset=null;
-        syncHiddenInputs(); updateDisplay(); persist();
-        closeDropdown();
-        if(typeof loadData==='function') loadData();
-      });
-    }
 
     document.addEventListener('mousedown',function(e){
       if(field && !field.contains(e.target) && cal && !cal.contains(e.target)){
