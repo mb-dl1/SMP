@@ -790,9 +790,11 @@ function getFollowersData_(filters, client) {
       if (!dateCols.length) return Object.assign(empty, { demographics });
       const pair  = dateCols[0];
       const daily = {};
+      let rawCount = 0;
       for (let r = DATA_START; r < lastRow; r++) {
         const d = parseFollowersDate_(matrix[r][pair.dateCol]);
         if (!d) continue;
+        rawCount++;
         if (dateStart && d < dateStart) continue;
         if (dateEnd   && d > dateEnd)   continue;
         const key = Utilities.formatDate(d, tz, 'yyyy-MM-dd');
@@ -810,19 +812,22 @@ function getFollowersData_(filters, client) {
           avgPerDay:   dailyValues.length ? Math.round(total / dailyValues.length) : 0,
           prevTotal,
           prevDiff:    total - prevTotal,
-          prevPct:     prevTotal > 0 ? Math.round((total - prevTotal) / prevTotal * 100) : null
+          prevPct:     prevTotal > 0 ? Math.round((total - prevTotal) / prevTotal * 100) : null,
+          rawCount
         },
         demographics
       };
     }
 
     const perCountryDaily = {};
+    let rawCount = 0;
 
     countries.forEach(ct => {
       const daily = {};
       for (let r = DATA_START; r < lastRow; r++) {
         const d = parseFollowersDate_(matrix[r][ct.dateCol]);
         if (!d) continue;
+        rawCount++;
         if (dateStart && d < dateStart) continue;
         if (dateEnd   && d > dateEnd)   continue;
         const key = Utilities.formatDate(d, tz, 'yyyy-MM-dd');
@@ -868,7 +873,8 @@ function getFollowersData_(filters, client) {
         avgPerDay:   allDailyValues.length ? Math.round(allTotal / allDailyValues.length) : 0,
         prevTotal:   allPrev,
         prevDiff:    allTotal - allPrev,
-        prevPct:     allPrev > 0 ? Math.round((allTotal - allPrev) / allPrev * 100) : null
+        prevPct:     allPrev > 0 ? Math.round((allTotal - allPrev) / allPrev * 100) : null,
+        rawCount
       },
       demographics
     };

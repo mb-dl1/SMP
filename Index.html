@@ -2099,10 +2099,16 @@ function renderMiniFollowers(fd){
       (fd.demographics.topCities && fd.demographics.topCities.length) ||
       (fd.demographics.topCountries && fd.demographics.topCountries.length)
     ));
+    var hasRaw=!!(fd && fd.all && fd.all.rawCount > 0);
     var slug=_esc(ACTIVE_CLIENT||'<slug>');
-    var msg = hasDemo
-      ? 'Tab-ul <code>'+slug+'-fb-fl</code> conține date demografice (vizibile în <strong>Audience</strong>) dar nu și creșterea zilnică.<br><small>Pentru graficul de trend, exportă <strong>Results → Follows</strong> din Meta și lipește-l în același tab, sub datele existente.</small>'
-      : 'Datele de urmăritori nu sunt disponibile.<br><small>Adaugă un tab <code>'+slug+'-fb-fl</code> cu exportul <strong>Results → Follows</strong> (creștere zilnică) și/sau <strong>Audience demographics</strong>.</small>';
+    var msg;
+    if(hasRaw){
+      msg='Tab-ul <code>'+slug+'-fb-fl</code> conține date de urmăritori, dar nu există valori în <strong>perioada selectată</strong>.<br><small>Mărește intervalul Data start / Data end ca să incluzi datele importate.</small>';
+    } else if(hasDemo){
+      msg='Tab-ul <code>'+slug+'-fb-fl</code> conține date demografice (vizibile în <strong>Audience</strong>) dar nu și creșterea zilnică.<br><small>Pentru graficul de trend, exportă <strong>Results → Follows</strong> din Meta și lipește-l în același tab, sub datele existente.</small>';
+    } else {
+      msg='Datele de urmăritori nu sunt disponibile.<br><small>Adaugă un tab <code>'+slug+'-fb-fl</code> cu exportul <strong>Results → Follows</strong> (creștere zilnică) și/sau <strong>Audience demographics</strong>.</small>';
+    }
     wrap.innerHTML='<div class="empty" style="padding:20px;line-height:1.65">'+msg+'</div>';
     return;
   }
