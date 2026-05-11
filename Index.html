@@ -171,7 +171,8 @@ body.sb-expanded .sb-footer-info{display:block;}
 .f-bar-range-clear{font-size:11px;color:var(--sub);cursor:pointer;padding:2px 4px;border-radius:4px;transition:var(--transition-fast);flex-shrink:0;display:none;}
 .f-bar-range-clear:hover{color:#f87171;background:rgba(239,68,68,0.1);}
 .f-bar-range-clear.visible{display:block;}
-.cal-range-dropdown{width:300px;left:0;}
+.cal-range-dropdown{width:660px;left:0;padding:0;overflow:hidden;}
+@media(max-width:760px){.cal-range-dropdown{width:calc(100vw - 32px);max-width:520px;}}
 [data-theme="light"] .cal-range-dropdown{background:#fff;}
 /* Search button — floats at the bottom center */
 .f-search-btn{flex-shrink:0;display:flex;align-items:center;gap:8px;padding:0 24px;margin:6px 8px 6px 0;background:linear-gradient(135deg,#6366f1,#8b5cf6);color:#fff;border:none;border-radius:12px;font-size:13px;font-weight:700;cursor:pointer;font-family:'Inter',sans-serif;transition:var(--transition-fast);box-shadow:0 3px 14px rgba(99,102,241,0.4);white-space:nowrap;}
@@ -553,6 +554,85 @@ body.sb-expanded{--sidebar-w:220px;}
 .cal-clear:hover{background:rgba(239,68,68,0.09);border-color:rgba(239,68,68,0.22);color:#f87171;}
 .cal-picking-hint{font-size:10px;background:rgba(99,102,241,0.12);border:1px solid rgba(99,102,241,0.25);border-radius:7px;padding:5px 10px;color:#a5b4fc;text-align:center;margin-bottom:6px;}
 
+/* === Redesigned range calendar === */
+.cal-shell{display:flex;align-items:stretch;}
+.cal-presets{
+  width:172px;flex-shrink:0;
+  border-right:1px solid var(--border);
+  padding:12px 8px 10px;
+  display:flex;flex-direction:column;gap:1px;
+  background:var(--input-bg);
+  max-height:430px;overflow-y:auto;
+}
+[data-theme="light"] .cal-presets{background:#f7f8fa;}
+.cal-presets-title{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.8px;color:var(--sub);padding:4px 10px 8px;}
+.cal-preset-btn{
+  text-align:left;font-family:'Inter',sans-serif;
+  background:transparent;border:1px solid transparent;border-radius:8px;
+  padding:7px 10px;font-size:12px;font-weight:500;
+  color:var(--text);cursor:pointer;transition:var(--transition-fast);
+  display:flex;align-items:center;justify-content:space-between;gap:6px;
+}
+.cal-preset-btn:hover{background:var(--hover);}
+.cal-preset-btn.active{background:rgba(99,102,241,0.18);color:#a5b4fc;font-weight:700;border-color:rgba(99,102,241,0.32);}
+.cal-preset-kbd{font-size:9px;font-weight:600;color:var(--sub);opacity:.6;padding:1px 5px;border:1px solid var(--border);border-radius:5px;}
+.cal-preset-btn.active .cal-preset-kbd{opacity:.85;color:#a5b4fc;border-color:rgba(99,102,241,0.4);}
+
+.cal-main{flex:1;display:flex;flex-direction:column;padding:14px 14px 12px;min-width:0;}
+.cal-typing-row{display:flex;align-items:center;gap:8px;margin-bottom:11px;}
+.cal-typed-input{
+  flex:1;background:var(--input-bg);border:1px solid var(--border);
+  border-radius:9px;padding:8px 11px;font-size:12px;color:var(--text);
+  font-family:'Inter',sans-serif;outline:none;transition:var(--transition-fast);
+  font-variant-numeric:tabular-nums;
+}
+.cal-typed-input:focus{border-color:rgba(99,102,241,0.55);background:var(--hover);box-shadow:0 0 0 3px rgba(99,102,241,0.12);}
+.cal-typed-input.invalid{border-color:rgba(239,68,68,0.65);box-shadow:0 0 0 3px rgba(239,68,68,0.1);}
+.cal-len-badge{
+  font-size:10px;font-weight:700;padding:6px 10px;border-radius:7px;
+  background:rgba(99,102,241,0.14);color:#a5b4fc;border:1px solid rgba(99,102,241,0.3);
+  white-space:nowrap;font-variant-numeric:tabular-nums;
+}
+.cal-len-badge.picking{background:rgba(245,158,11,0.14);color:#fbbf24;border-color:rgba(245,158,11,0.3);}
+.cal-len-badge.empty{background:var(--light);color:var(--sub);border-color:var(--border);}
+
+.cal-months-wrap{display:flex;gap:14px;align-items:flex-start;}
+.cal-month-pane{flex:1;min-width:0;}
+.cal-pane-nav{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;gap:6px;}
+.cal-pane-nav.no-prev .cal-nav-btn.prev,
+.cal-pane-nav.no-next .cal-nav-btn.next{visibility:hidden;pointer-events:none;}
+.cal-pane-label{font-size:12px;font-weight:700;color:var(--text);cursor:pointer;padding:5px 8px;border-radius:7px;transition:var(--transition-fast);flex:1;text-align:center;border:1px solid transparent;}
+.cal-pane-label:hover{background:var(--hover);border-color:rgba(99,102,241,0.2);}
+
+.cal-footer-bar{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  margin-top:12px;padding-top:11px;border-top:1px solid var(--border);
+  flex-wrap:wrap;
+}
+.cal-footer-left{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--sub);}
+.cal-footer-compare{display:inline-flex;align-items:center;gap:6px;padding:4px 9px;border-radius:7px;background:rgba(99,102,241,0.1);border:1px solid rgba(99,102,241,0.22);color:#a5b4fc;font-weight:600;font-size:10.5px;}
+.cal-footer-compare::before{content:'';width:6px;height:6px;border-radius:50%;background:#10b981;box-shadow:0 0 8px rgba(16,185,129,0.6);}
+.cal-footer-right{display:flex;gap:6px;flex-wrap:wrap;}
+.cal-btn{padding:7px 14px;border-radius:8px;font-size:12px;font-weight:600;cursor:pointer;font-family:'Inter',sans-serif;border:1px solid var(--border);transition:var(--transition-fast);background:var(--light);color:var(--text);}
+.cal-btn.ghost{background:var(--light);color:var(--sub);}
+.cal-btn.ghost:hover{background:var(--hover);color:var(--text);}
+.cal-btn.primary{background:linear-gradient(135deg,#6366f1,#8b5cf6);color:#fff;border-color:transparent;box-shadow:0 4px 14px rgba(99,102,241,0.32);}
+.cal-btn.primary:hover:not(:disabled){transform:translateY(-1px);box-shadow:0 6px 18px rgba(99,102,241,0.45);}
+.cal-btn.primary:disabled{opacity:.4;cursor:not-allowed;transform:none;box-shadow:none;}
+.cal-btn.danger{background:transparent;color:var(--sub);}
+.cal-btn.danger:hover{background:rgba(239,68,68,0.1);color:#f87171;border-color:rgba(239,68,68,0.3);}
+
+.cal-day.future{opacity:.22;cursor:not-allowed;pointer-events:none;text-decoration:line-through;}
+.cal-day.range-start.range-end{border-radius:8px !important;}
+
+@media(max-width:760px){
+  .cal-shell{flex-direction:column;}
+  .cal-presets{width:auto;max-height:none;border-right:none;border-bottom:1px solid var(--border);flex-direction:row;flex-wrap:wrap;overflow-x:auto;}
+  .cal-presets-title{width:100%;}
+  .cal-preset-btn{flex:0 0 auto;}
+  .cal-months-wrap{flex-direction:column;}
+}
+
 /* ── CLIENT PICKER ── */
 body:not(.has-client) .filters,
 body:not(.has-client) #mainContent,
@@ -905,28 +985,7 @@ body.module-no-filters .filters{display:none;}
   <!-- FILTERS -->
   <div class="filters">
     <div class="filters-inner">
-      <!-- Shortcuts row -->
-      <div class="f-shortcuts-row">
-        <div class="shortcuts">
-          <button class="shortcut-btn" data-period="last7days">
-            <span class="sc-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg></span>
-            <span>Ultimele 7 zile</span>
-          </button>
-          <button class="shortcut-btn" data-period="last30days">
-            <span class="sc-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/><path d="M8 14h.01"/><path d="M12 14h.01"/></svg></span>
-            <span>Ultimele 30 zile</span>
-          </button>
-          <button class="shortcut-btn" data-period="last90days">
-            <span class="sc-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg></span>
-            <span>Ultimele 90 zile</span>
-          </button>
-          <button class="shortcut-btn" data-period="alltime">
-            <span class="sc-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></span>
-            <span>Urmărește toate datele</span>
-          </button>
-        </div>
-      </div>
-      <!-- Search bar row -->
+      <!-- Search bar row (presets now live inside the calendar dropdown) -->
       <div class="f-search-bar">
         <!-- Single date range field -->
         <div class="f-bar-field f-bar-field-date" id="dateRangeField">
@@ -1013,242 +1072,487 @@ function parseDMY(s){if(!s)return null;s=s.trim();var m=s.match(/^(\d{1,2})[\/\.
 function fmt(n){if(!n||isNaN(n))return'0';return Number(n).toLocaleString('ro-RO');}
 function getFilters(){var ds=document.getElementById('dateStart').value||'';var de=document.getElementById('dateEnd').value||'';return{dateStart:ds,dateEnd:de};}
 
-/* ── RANGE CALENDAR PICKER ── */
+/* ── RANGE CALENDAR PICKER (redesigned) ──
+   - Dual-month view + preset sidebar
+   - Draft state: clicks don't fire loadData until user presses Apply (or picks a preset)
+   - Type DD/MM/YYYY - DD/MM/YYYY directly into the field
+   - Future dates beyond DB_LAST_DATE are disabled
+   - Range persisted per client via localStorage
+*/
 (function(){
   var MN_RO=['Ianuarie','Februarie','Martie','Aprilie','Mai','Iunie','Iulie','August','Septembrie','Octombrie','Noiembrie','Decembrie'];
   var MN_SHORT=['Ian','Feb','Mar','Apr','Mai','Iun','Iul','Aug','Sep','Oct','Nov','Dec'];
   var WD=['Lu','Ma','Mi','Jo','Vi','Sâ','Du'];
+  var STORAGE_PREFIX='dash_range_';
 
-  // Stare range
-  var rangeStart = null;
-  var rangeEnd   = null;
-  var pickingEnd = false;
-  var hoverDate  = null;
-  var viewYear   = new Date().getFullYear();
-  var viewMonth  = new Date().getMonth();
-  var showYM     = false;
-  var ymYear     = viewYear;
+  // Committed (what getFilters/loadData see via hidden inputs)
+  var rangeStart=null, rangeEnd=null;
+  var committedAlltime=false; // distinguishes "user picked alltime" from "nothing selected yet"
+  // Draft (inside dropdown, before Apply)
+  var draftStart=null, draftEnd=null;
+  var pickingEnd=false, hoverDate=null;
+  var activePreset=null;
+  // Viewport
+  var _n=new Date(); var viewMonth=_n.getMonth()-1, viewYear=_n.getFullYear();
+  if(viewMonth<0){viewMonth=11;viewYear--;}
+  var showYM=false, ymYear=viewYear, ymPane='left';
 
-  function d0(dt){ var d=new Date(dt); d.setHours(0,0,0,0); return d; }
+  function d0(dt){var d=new Date(dt);d.setHours(0,0,0,0);return d;}
+  function addMonths(y,m,n){var d=new Date(y,m+n,1);return {y:d.getFullYear(),m:d.getMonth()};}
+  function daysBetween(a,b){return Math.round((d0(b)-d0(a))/86400000)+1;}
+  function maxDate(){return DB_LAST_DATE ? d0(DB_LAST_DATE) : d0(new Date());}
+
+  function PRESETS_DEFS(){
+    var ref=maxDate();
+    function back(n){var d=new Date(ref);d.setDate(d.getDate()-n);return d0(d);}
+    var firstThisMonth=d0(new Date(ref.getFullYear(),ref.getMonth(),1));
+    var lastMonthEnd=d0(new Date(ref.getFullYear(),ref.getMonth(),0));
+    var lastMonthStart=d0(new Date(lastMonthEnd.getFullYear(),lastMonthEnd.getMonth(),1));
+    var q=Math.floor(ref.getMonth()/3);
+    var qStart=d0(new Date(ref.getFullYear(),q*3,1));
+    var ytdStart=d0(new Date(ref.getFullYear(),0,1));
+    var yesterday=back(1);
+    return [
+      {id:'today',      label:'Astăzi',           start:ref,            end:ref},
+      {id:'yesterday',  label:'Ieri',             start:yesterday,      end:yesterday},
+      {id:'last7days',  label:'Ultimele 7 zile',  start:back(6),        end:ref},
+      {id:'last14days', label:'Ultimele 14 zile', start:back(13),       end:ref},
+      {id:'last30days', label:'Ultimele 30 zile', start:back(29),       end:ref},
+      {id:'last90days', label:'Ultimele 90 zile', start:back(89),       end:ref},
+      {id:'thismonth',  label:'Luna curentă',     start:firstThisMonth, end:ref},
+      {id:'lastmonth',  label:'Luna trecută',     start:lastMonthStart, end:lastMonthEnd},
+      {id:'thisquarter',label:'Trim. curent',     start:qStart,         end:ref},
+      {id:'ytd',        label:'De la 1 ian.',     start:ytdStart,       end:ref},
+      {id:'alltime',    label:'Tot intervalul',   start:null,           end:null}
+    ];
+  }
+
+  function detectPreset(s,e){
+    if(!s && !e) return 'alltime';
+    if(!s || !e) return null;
+    var defs=PRESETS_DEFS();
+    var ts=d0(s).getTime(), te=d0(e).getTime();
+    for(var i=0;i<defs.length;i++){
+      var p=defs[i];
+      if(!p.start || !p.end) continue;
+      if(d0(p.start).getTime()===ts && d0(p.end).getTime()===te) return p.id;
+    }
+    return null;
+  }
+
+  function syncHiddenInputs(){
+    var ds=document.getElementById('dateStart');
+    var de=document.getElementById('dateEnd');
+    if(ds) ds.value = rangeStart ? fmtISO(rangeStart) : '';
+    if(de) de.value = rangeEnd   ? fmtISO(rangeEnd)   : '';
+  }
 
   function updateDisplay(){
-    var disp = document.getElementById('dateRangeDisplay');
-    var clr  = document.getElementById('dateRangeClear');
-    var ds   = document.getElementById('dateStart');
-    var de   = document.getElementById('dateEnd');
+    var disp=document.getElementById('dateRangeDisplay');
+    var clr =document.getElementById('dateRangeClear');
     if(!disp) return;
     if(rangeStart && rangeEnd){
       disp.textContent = fmtDMY(rangeStart) + ' → ' + fmtDMY(rangeEnd);
       disp.classList.remove('placeholder');
       if(clr) clr.classList.add('visible');
-      if(ds) ds.value = fmtISO(rangeStart);
-      if(de) de.value = fmtISO(rangeEnd);
-    } else if(rangeStart && pickingEnd){
-      disp.textContent = fmtDMY(rangeStart) + ' → ...';
+    } else if(committedAlltime){
+      disp.textContent = 'Tot intervalul';
       disp.classList.remove('placeholder');
       if(clr) clr.classList.add('visible');
-      if(ds) ds.value = fmtISO(rangeStart);
-      if(de) de.value = '';
     } else {
       disp.textContent = 'Alege perioada...';
       disp.classList.add('placeholder');
       if(clr) clr.classList.remove('visible');
-      if(ds) ds.value = '';
-      if(de) de.value = '';
     }
   }
 
-  function isRangeStart(dt){ return rangeStart && dt.getTime()===rangeStart.getTime(); }
-  function isRangeEnd(dt){
-    var end = rangeEnd || (pickingEnd ? hoverDate : null);
-    return end && dt.getTime()===end.getTime();
-  }
-  function isInRange(dt){
-    var end = rangeEnd || (pickingEnd ? hoverDate : null);
-    if(!rangeStart || !end) return false;
-    var lo = rangeStart < end ? rangeStart : end;
-    var hi = rangeStart < end ? end : rangeStart;
-    return dt > lo && dt < hi;
+  function persist(){
+    try{
+      var key=STORAGE_PREFIX + (window.ACTIVE_CLIENT || 'global');
+      localStorage.setItem(key, JSON.stringify({
+        s: rangeStart ? fmtISO(rangeStart) : '',
+        e: rangeEnd   ? fmtISO(rangeEnd)   : '',
+        a: !!committedAlltime
+      }));
+    }catch(_){}
   }
 
-  function open(){
-    var cal = document.getElementById('calRange');
-    if(!cal) return;
-    if(rangeStart){ viewYear=rangeStart.getFullYear(); viewMonth=rangeStart.getMonth(); }
-    showYM=false; renderDays(); cal.classList.add('open');
+  function commitDraft(){
+    rangeStart = draftStart ? d0(draftStart) : null;
+    rangeEnd   = draftEnd   ? d0(draftEnd)   : null;
+    committedAlltime = (!rangeStart && !rangeEnd && activePreset==='alltime');
+    syncHiddenInputs();
+    updateDisplay();
+    persist();
   }
-  function close(){
-    var cal = document.getElementById('calRange');
+
+  function loadDraftFromCommitted(){
+    draftStart = rangeStart ? new Date(rangeStart) : null;
+    draftEnd   = rangeEnd   ? new Date(rangeEnd)   : null;
+    pickingEnd=false; hoverDate=null;
+    activePreset = detectPreset(draftStart, draftEnd);
+  }
+
+  function anchorView(){
+    if(draftStart){
+      // Anchor right pane on draftStart's month so range is visible on left+right
+      var p=addMonths(draftStart.getFullYear(), draftStart.getMonth(), 0);
+      viewYear=p.y; viewMonth=p.m;
+    } else {
+      var n=new Date();
+      var prev=addMonths(n.getFullYear(), n.getMonth(), -1);
+      viewYear=prev.y; viewMonth=prev.m;
+    }
+  }
+
+  function isDayDisabled(dt){return dt > maxDate();}
+  function isDraftStart(dt){return draftStart && dt.getTime()===d0(draftStart).getTime();}
+  function isDraftEnd(dt){
+    var end = draftEnd || (pickingEnd ? hoverDate : null);
+    return end && dt.getTime()===d0(end).getTime();
+  }
+  function isInDraftRange(dt){
+    var end = draftEnd || (pickingEnd ? hoverDate : null);
+    if(!draftStart || !end) return false;
+    var s=d0(draftStart), e=d0(end);
+    var lo = s<e?s:e, hi = s<e?e:s;
+    return dt>lo && dt<hi;
+  }
+
+  function openDropdown(){
+    var cal=document.getElementById('calRange'); if(!cal) return;
+    loadDraftFromCommitted();
+    anchorView();
+    showYM=false;
+    render();
+    cal.classList.add('open');
+    setTimeout(function(){var i=cal.querySelector('#calTypedInput');if(i)i.focus();},10);
+  }
+  function closeDropdown(){
+    var cal=document.getElementById('calRange');
     if(cal) cal.classList.remove('open');
-    hoverDate=null; renderDays();
+    hoverDate=null;
   }
   function isOpen(){
-    var cal = document.getElementById('calRange');
+    var cal=document.getElementById('calRange');
     return cal && cal.classList.contains('open');
   }
 
-  function renderDays(){
-    var cal = document.getElementById('calRange');
-    if(!cal) return;
-    var today = d0(new Date());
-    var first = new Date(viewYear, viewMonth, 1);
-    var startDow = (first.getDay()+6)%7;
-    var daysInMonth = new Date(viewYear, viewMonth+1, 0).getDate();
-
-    // Hint
-    var hintHtml = '';
-    if(pickingEnd && rangeStart && !rangeEnd){
-      hintHtml = '<div class="cal-picking-hint">📅 Acum selectează data de <strong>sfârșit</strong></div>';
-    } else if(!rangeStart){
-      hintHtml = '<div class="cal-picking-hint">📅 Selectează data de <strong>început</strong></div>';
-    } else if(rangeStart && rangeEnd){
-      hintHtml = '<div class="cal-picking-hint">✅ '+fmtDMY(rangeStart)+' → '+fmtDMY(rangeEnd)+'</div>';
-    }
-
-    var html = hintHtml +
-      '<div class="cal-nav">'+
-        '<button class="cal-nav-btn" id="calRange_pp">‹</button>'+
-        '<div class="cal-month-label" id="calRange_ml">'+MN_RO[viewMonth]+' '+viewYear+'</div>'+
-        '<button class="cal-nav-btn" id="calRange_np">›</button>'+
-      '</div><div class="cal-weekdays">';
-    WD.forEach(function(w){html+='<div class="cal-wd">'+w+'</div>';});
-    html += '</div><div class="cal-grid'+(pickingEnd?' picking':'')+'">';
-
-    var prevDays = new Date(viewYear, viewMonth, 0).getDate();
-    for(var i=0;i<startDow;i++){
-      html+='<div class="cal-day other-month disabled">'+(prevDays-startDow+1+i)+'</div>';
-    }
-    for(var d=1;d<=daysInMonth;d++){
-      var dt = d0(new Date(viewYear, viewMonth, d));
-      var cls = 'cal-day';
-      if(dt.getTime()===today.getTime()) cls+=' today';
-      if(isRangeStart(dt)) cls+=' range-start';
-      if(isRangeEnd(dt))   cls+=' range-end';
-      if(isInRange(dt))    cls+=' in-range';
-      html+='<div class="'+cls+'" data-ts="'+dt.getTime()+'">'+d+'</div>';
-    }
-    var total2=startDow+daysInMonth; var rem=(7-total2%7)%7;
-    for(var n=1;n<=rem;n++) html+='<div class="cal-day other-month disabled">'+n+'</div>';
-    html += '</div>';
-
-    // Year/month selector (suprapus)
-    if(showYM){
-      html = '<div class="cal-ym-select show">'+
-        '<div class="cal-year-row">'+
-          '<button class="cal-nav-btn" id="calRange_yp">‹</button>'+
-          '<div class="cal-year-val" id="calRange_yv">'+(ymYear||viewYear)+'</div>'+
-          '<button class="cal-nav-btn" id="calRange_yn">›</button>'+
-        '</div><div class="cal-months-grid">';
-      for(var mi=0;mi<12;mi++){
-        var act=(mi===viewMonth&&(ymYear||viewYear)===viewYear)?'active':'';
-        html+='<button class="cal-m-btn '+act+'" data-m="'+mi+'">'+MN_SHORT[mi]+'</button>';
-      }
-      html+='</div></div>';
-    }
-
-    html += '<div class="cal-actions"><button class="cal-clear" id="calRange_cl">✕ Resetează perioada</button></div>';
-    cal.innerHTML = html;
-
-    if(!showYM){
-      // Nav buttons
-      cal.querySelector('#calRange_pp').addEventListener('click',function(e){e.stopPropagation();viewMonth--;if(viewMonth<0){viewMonth=11;viewYear--;}renderDays();});
-      cal.querySelector('#calRange_np').addEventListener('click',function(e){e.stopPropagation();viewMonth++;if(viewMonth>11){viewMonth=0;viewYear++;}renderDays();});
-      cal.querySelector('#calRange_ml').addEventListener('click',function(e){e.stopPropagation();showYM=true;ymYear=viewYear;renderDays();});
-      // Day hover + click
-      cal.querySelectorAll('.cal-day:not(.disabled)').forEach(function(cell){
-        var dt = d0(new Date(parseInt(cell.getAttribute('data-ts'))));
-        cell.addEventListener('mouseenter',function(){
-          if(pickingEnd && rangeStart && !rangeEnd){ hoverDate=dt; renderDays(); }
-        });
-        cell.addEventListener('mouseleave',function(){
-          if(pickingEnd){ hoverDate=null; renderDays(); }
-        });
-        cell.addEventListener('click',function(e){
-          e.stopPropagation();
-          try {
-            if(!rangeStart || (!pickingEnd && rangeEnd!==null)){
-              // Prima click: start
-              rangeStart=dt; rangeEnd=null; pickingEnd=true; hoverDate=null;
-              updateDisplay(); clearActiveShortcut(); renderDays();
-            } else {
-              // A doua click: end — fire loadData IMMEDIATELY (no setTimeout) so
-              // any failure in the visual cleanup can't suppress the data refresh.
-              if(dt < rangeStart){ rangeEnd=rangeStart; rangeStart=dt; }
-              else { rangeEnd=dt; }
-              pickingEnd=false; hoverDate=null;
-              updateDisplay();
-              clearActiveShortcut();
-              loadData();                                              // ← runs synchronously, before any DOM rebuild
-              try { renderDays(); } catch(err) { console.error('renderDays error:', err); }
-              try { close(); }      catch(err) { console.error('close error:', err); }
-            }
-          } catch(err) { console.error('cal cell click error:', err); }
-        });
-      });
-    } else {
-      // YM selector events
-      cal.querySelector('#calRange_yp').addEventListener('click',function(e){e.stopPropagation();ymYear--;cal.querySelector('#calRange_yv').textContent=ymYear;});
-      cal.querySelector('#calRange_yn').addEventListener('click',function(e){e.stopPropagation();ymYear++;cal.querySelector('#calRange_yv').textContent=ymYear;});
-      cal.querySelectorAll('.cal-m-btn').forEach(function(btn){
-        btn.addEventListener('click',function(e){e.stopPropagation();viewMonth=parseInt(btn.getAttribute('data-m'));viewYear=ymYear;showYM=false;renderDays();});
-      });
-    }
-
-    // Buton reset
-    cal.querySelector('#calRange_cl').addEventListener('click',function(e){
-      e.stopPropagation();
-      rangeStart=null; rangeEnd=null; pickingEnd=false; hoverDate=null;
-      updateDisplay(); clearActiveShortcut(); renderDays(); close();
-    });
+  function applyDraft(){
+    if((draftStart && !draftEnd) || (!draftStart && draftEnd)) return; // incomplete
+    commitDraft();
+    closeDropdown();
+    if(typeof loadData==='function') loadData();
+  }
+  function cancelDraft(){closeDropdown();}
+  function resetDraft(){
+    draftStart=null; draftEnd=null; pickingEnd=false; hoverDate=null; activePreset='alltime';
+    render();
   }
 
-  window._initCalendars = function(){
-    var field = document.getElementById('dateRangeField');
-    var cal   = document.getElementById('calRange');
-    var clr   = document.getElementById('dateRangeClear');
-    if(!field||!cal){ setTimeout(window._initCalendars,100); return; }
+  function applyPreset(id){
+    var defs=PRESETS_DEFS();
+    var p=null;
+    for(var i=0;i<defs.length;i++){if(defs[i].id===id){p=defs[i];break;}}
+    if(!p) return;
+    draftStart = p.start ? d0(p.start) : null;
+    draftEnd   = p.end   ? d0(p.end)   : null;
+    pickingEnd=false; hoverDate=null;
+    activePreset=p.id;
+    if(draftStart){viewYear=draftStart.getFullYear();viewMonth=draftStart.getMonth();}
+    commitDraft();
+    closeDropdown();
+    if(typeof loadData==='function') loadData();
+  }
 
-    // Pre-populeaza din URL/state dacă există
+  function onDayClick(dt){
+    if(isDayDisabled(dt)) return;
+    if(!draftStart || (draftStart && draftEnd)){
+      draftStart=dt; draftEnd=null; pickingEnd=true; hoverDate=null;
+      activePreset=null;
+      render();
+    } else {
+      if(dt < draftStart){draftEnd=draftStart; draftStart=dt;}
+      else {draftEnd=dt;}
+      pickingEnd=false; hoverDate=null;
+      activePreset=detectPreset(draftStart, draftEnd);
+      render();
+    }
+  }
+  function onDayHover(dt){
+    if(pickingEnd && draftStart && !draftEnd){hoverDate=dt; render();}
+  }
+
+  function parseTypedRange(s){
+    if(!s) return null;
+    s=s.trim();
+    if(/^(toate|all|tot intervalul|tot)$/i.test(s)) return {s:null,e:null};
+    // Separator must be " - " (with spaces) or "→" or " to " — '-' inside DMY is allowed
+    var parts=s.split(/\s+[→]\s+|\s+-\s+|\s+to\s+/i);
+    if(parts.length!==2) return null;
+    var a=parseDMY(parts[0]);
+    var b=parseDMY(parts[1]);
+    if(!a||!b) return null;
+    if(a>b){var t=a;a=b;b=t;}
+    return {s:d0(a),e:d0(b)};
+  }
+
+  function renderMonthPane(side, py, pm){
+    var today=d0(new Date());
+    var first=new Date(py,pm,1);
+    var startDow=(first.getDay()+6)%7;
+    var daysInMonth=new Date(py,pm+1,0).getDate();
+    var prevDays=new Date(py,pm,0).getDate();
+    var max=maxDate();
+    var navCls='cal-pane-nav';
+    if(side==='right') navCls+=' no-prev';
+    if(side==='left')  navCls+=' no-next';
+    var html='<div class="cal-month-pane '+side+'">'+
+      '<div class="'+navCls+'">'+
+        '<button class="cal-nav-btn prev" data-dir="-1">‹</button>'+
+        '<div class="cal-pane-label" data-pane="'+side+'">'+MN_RO[pm]+' '+py+'</div>'+
+        '<button class="cal-nav-btn next" data-dir="1">›</button>'+
+      '</div><div class="cal-weekdays">';
+    WD.forEach(function(w){html+='<div class="cal-wd">'+w+'</div>';});
+    html+='</div><div class="cal-grid'+(pickingEnd?' picking':'')+'">';
+    for(var i=0;i<startDow;i++){html+='<div class="cal-day other-month disabled">'+(prevDays-startDow+1+i)+'</div>';}
+    for(var d=1;d<=daysInMonth;d++){
+      var dt=d0(new Date(py,pm,d));
+      var cls='cal-day';
+      var future = dt>max;
+      if(future) cls+=' disabled future';
+      if(dt.getTime()===today.getTime()) cls+=' today';
+      if(isDraftStart(dt)) cls+=' range-start';
+      if(isDraftEnd(dt)) cls+=' range-end';
+      if(isInDraftRange(dt)) cls+=' in-range';
+      html+='<div class="'+cls+'" data-ts="'+dt.getTime()+'">'+d+'</div>';
+    }
+    var total=startDow+daysInMonth; var rem=(7-total%7)%7;
+    for(var n=1;n<=rem;n++) html+='<div class="cal-day other-month disabled">'+n+'</div>';
+    html+='</div></div>';
+    return html;
+  }
+
+  function renderYM(){
+    var html='<div class="cal-ym-select show">'+
+      '<div class="cal-year-row">'+
+        '<button class="cal-nav-btn" id="calYmPrev">‹</button>'+
+        '<div class="cal-year-val" id="calYmVal">'+ymYear+'</div>'+
+        '<button class="cal-nav-btn" id="calYmNext">›</button>'+
+      '</div><div class="cal-months-grid">';
+    for(var mi=0;mi<12;mi++){
+      var act=(mi===viewMonth&&ymYear===viewYear)?'active':'';
+      html+='<button class="cal-m-btn '+act+'" data-m="'+mi+'">'+MN_SHORT[mi]+'</button>';
+    }
+    html+='</div></div>';
+    return html;
+  }
+
+  function render(){
+    var cal=document.getElementById('calRange'); if(!cal) return;
+    var right=addMonths(viewYear,viewMonth,1);
+
+    // Length badge
+    var lenTxt='—', lenCls='cal-len-badge empty';
+    if(draftStart && draftEnd){
+      var n=daysBetween(draftStart, draftEnd);
+      lenTxt = n + ' ' + (n===1?'zi':'zile');
+      lenCls='cal-len-badge';
+    } else if(!draftStart && !draftEnd && activePreset==='alltime'){
+      lenTxt='Tot intervalul'; lenCls='cal-len-badge';
+    } else if(draftStart && pickingEnd){
+      lenTxt='Alege sfârșit'; lenCls='cal-len-badge picking';
+    }
+
+    var typed='';
+    if(draftStart && draftEnd) typed=fmtDMY(draftStart)+' - '+fmtDMY(draftEnd);
+    else if(draftStart && pickingEnd) typed=fmtDMY(draftStart)+' - ';
+
+    var defs=PRESETS_DEFS();
+    var presetsHtml='<div class="cal-presets-title">Presetate</div>'+defs.map(function(p){
+      return '<button class="cal-preset-btn'+(activePreset===p.id?' active':'')+'" data-preset="'+p.id+'">'+
+        '<span>'+p.label+'</span>'+
+      '</button>';
+    }).join('');
+
+    var canApply = (draftStart && draftEnd) || (!draftStart && !draftEnd);
+
+    var monthsHtml = showYM
+      ? renderYM()
+      : '<div class="cal-months-wrap">'+renderMonthPane('left',viewYear,viewMonth)+renderMonthPane('right',right.y,right.m)+'</div>';
+
+    cal.innerHTML =
+      '<div class="cal-shell">'+
+        '<div class="cal-presets">'+presetsHtml+'</div>'+
+        '<div class="cal-main">'+
+          '<div class="cal-typing-row">'+
+            '<input class="cal-typed-input" id="calTypedInput" placeholder="DD/MM/YYYY - DD/MM/YYYY" value="'+typed+'" autocomplete="off" spellcheck="false">'+
+            '<span class="'+lenCls+'">'+lenTxt+'</span>'+
+          '</div>'+
+          monthsHtml+
+          '<div class="cal-footer-bar">'+
+            '<div class="cal-footer-left">'+
+              '<span class="cal-footer-compare">vs. perioada anterioară</span>'+
+            '</div>'+
+            '<div class="cal-footer-right">'+
+              '<button class="cal-btn danger" id="calBtnReset">Resetează</button>'+
+              '<button class="cal-btn ghost"  id="calBtnCancel">Anulează</button>'+
+              '<button class="cal-btn primary" id="calBtnApply"'+(canApply?'':' disabled')+'>Aplică</button>'+
+            '</div>'+
+          '</div>'+
+        '</div>'+
+      '</div>';
+
+    attachEvents();
+  }
+
+  function attachEvents(){
+    var cal=document.getElementById('calRange'); if(!cal) return;
+
+    // Presets
+    cal.querySelectorAll('.cal-preset-btn').forEach(function(btn){
+      btn.addEventListener('click',function(e){e.stopPropagation();applyPreset(btn.getAttribute('data-preset'));});
+    });
+
+    // Typed input
+    var inp=cal.querySelector('#calTypedInput');
+    if(inp){
+      inp.addEventListener('click',function(e){e.stopPropagation();});
+      inp.addEventListener('keydown',function(e){
+        if(e.key==='Enter'){
+          e.preventDefault();
+          var p=parseTypedRange(inp.value);
+          if(p===null){inp.classList.add('invalid');return;}
+          inp.classList.remove('invalid');
+          draftStart=p.s; draftEnd=p.e;
+          activePreset=detectPreset(draftStart,draftEnd);
+          if(draftStart){viewYear=draftStart.getFullYear();viewMonth=draftStart.getMonth();}
+          applyDraft();
+        } else if(e.key==='Escape'){
+          e.preventDefault(); cancelDraft();
+        }
+      });
+      inp.addEventListener('input',function(){inp.classList.remove('invalid');});
+    }
+
+    if(!showYM){
+      cal.querySelectorAll('.cal-pane-nav .cal-nav-btn').forEach(function(b){
+        b.addEventListener('click',function(e){
+          e.stopPropagation();
+          var dir=parseInt(b.getAttribute('data-dir'),10);
+          var nm=addMonths(viewYear,viewMonth,dir);
+          viewYear=nm.y; viewMonth=nm.m;
+          render();
+        });
+      });
+      cal.querySelectorAll('.cal-pane-label').forEach(function(lab){
+        lab.addEventListener('click',function(e){
+          e.stopPropagation();
+          var pane=lab.getAttribute('data-pane');
+          ymPane=pane;
+          ymYear = pane==='right' ? addMonths(viewYear,viewMonth,1).y : viewYear;
+          showYM=true; render();
+        });
+      });
+      cal.querySelectorAll('.cal-day:not(.disabled)').forEach(function(cell){
+        var dt=d0(new Date(parseInt(cell.getAttribute('data-ts'),10)));
+        cell.addEventListener('mouseenter',function(){onDayHover(dt);});
+        cell.addEventListener('mouseleave',function(){if(pickingEnd){hoverDate=null;render();}});
+        cell.addEventListener('click',function(e){e.stopPropagation();onDayClick(dt);});
+      });
+    } else {
+      var yp=cal.querySelector('#calYmPrev'), yn=cal.querySelector('#calYmNext'), yv=cal.querySelector('#calYmVal');
+      if(yp) yp.addEventListener('click',function(e){e.stopPropagation();ymYear--;if(yv)yv.textContent=ymYear;});
+      if(yn) yn.addEventListener('click',function(e){e.stopPropagation();ymYear++;if(yv)yv.textContent=ymYear;});
+      cal.querySelectorAll('.cal-m-btn').forEach(function(btn){
+        btn.addEventListener('click',function(e){
+          e.stopPropagation();
+          var m=parseInt(btn.getAttribute('data-m'),10);
+          if(ymPane==='right'){
+            var prev=addMonths(ymYear,m,-1);
+            viewYear=prev.y; viewMonth=prev.m;
+          } else {
+            viewYear=ymYear; viewMonth=m;
+          }
+          showYM=false; render();
+        });
+      });
+    }
+
+    var bA=cal.querySelector('#calBtnApply');
+    var bC=cal.querySelector('#calBtnCancel');
+    var bR=cal.querySelector('#calBtnReset');
+    if(bA) bA.addEventListener('click',function(e){e.stopPropagation();applyDraft();});
+    if(bC) bC.addEventListener('click',function(e){e.stopPropagation();cancelDraft();});
+    if(bR) bR.addEventListener('click',function(e){e.stopPropagation();resetDraft();});
+  }
+
+  window._initCalendars=function(){
+    var field=document.getElementById('dateRangeField');
+    var cal  =document.getElementById('calRange');
+    var clr  =document.getElementById('dateRangeClear');
+    if(!field||!cal){setTimeout(window._initCalendars,100);return;}
+
     updateDisplay();
 
-    // Block propagation inside calendar
     cal.addEventListener('mousedown',function(e){e.stopPropagation();});
     cal.addEventListener('click',function(e){e.stopPropagation();});
 
-    // Toggle on field click
     field.addEventListener('click',function(e){
       e.stopPropagation();
-      isOpen() ? close() : open();
+      isOpen() ? closeDropdown() : openDropdown();
     });
 
-    // Clear button
     if(clr){
       clr.addEventListener('click',function(e){
         e.stopPropagation();
-        rangeStart=null; rangeEnd=null; pickingEnd=false; hoverDate=null;
-        updateDisplay(); clearActiveShortcut(); close();
+        rangeStart=null; rangeEnd=null; committedAlltime=false;
+        draftStart=null; draftEnd=null;
+        pickingEnd=false; hoverDate=null; activePreset=null;
+        syncHiddenInputs(); updateDisplay(); persist();
+        closeDropdown();
+        if(typeof loadData==='function') loadData();
       });
     }
 
-    // Close on outside mousedown
     document.addEventListener('mousedown',function(e){
       if(field && !field.contains(e.target) && cal && !cal.contains(e.target)){
-        close();
+        if(isOpen()) closeDropdown();
       }
+    });
+    document.addEventListener('keydown',function(e){
+      if(!isOpen()) return;
+      if(e.key==='Escape'){cancelDraft();}
     });
   };
 
-  // Folosit de shortcuts
-  window._setCalRange = function(start, end){
+  // External API — used by initial-load default preset and by setShortcut()
+  window._setCalRange=function(start, end, opts){
     rangeStart = start ? d0(start) : null;
     rangeEnd   = end   ? d0(end)   : null;
-    pickingEnd = false; hoverDate = null;
+    committedAlltime = !!(opts && opts.alltime);
+    syncHiddenInputs();
     updateDisplay();
-    // Sync hidden inputs direct
-    var ds = document.getElementById('dateStart');
-    var de = document.getElementById('dateEnd');
-    if(ds) ds.value = rangeStart ? fmtISO(rangeStart) : '';
-    if(de) de.value = rangeEnd   ? fmtISO(rangeEnd)   : '';
+    persist();
+  };
+  window._getCalRange=function(){return {start:rangeStart, end:rangeEnd};};
+
+  window._restoreCalRange=function(clientId){
+    try{
+      var key=STORAGE_PREFIX + (clientId || 'global');
+      var raw=localStorage.getItem(key);
+      if(!raw) return false;
+      var obj=JSON.parse(raw);
+      if(!obj) return false;
+      var s = obj.s ? new Date(obj.s+'T00:00:00') : null;
+      var e = obj.e ? new Date(obj.e+'T00:00:00') : null;
+      if(obj.s && (!s || isNaN(s.getTime()))) return false;
+      if(obj.e && (!e || isNaN(e.getTime()))) return false;
+      // If neither dates nor alltime flag, treat as "no saved range"
+      if(!s && !e && !obj.a) return false;
+      window._setCalRange(s,e,{alltime: !!obj.a});
+      return true;
+    }catch(_){return false;}
   };
 })();
 
@@ -1344,7 +1648,9 @@ function selectClient(id){
   renderModuleTabs();
   document.body.classList.toggle('module-no-filters', !!STATIC_MODULES[ACTIVE_MODULE]);
   CURRENT_DATA=null;
-  window._firstLoad=true;
+  // Try to restore the last selected range for this client; if so, skip the default "last 30 days" override on first load.
+  var restored = window._restoreCalRange ? window._restoreCalRange(id) : false;
+  window._firstLoad = !restored;
   if(STATIC_MODULES[ACTIVE_MODULE]){renderActiveModule(null);}
   else{loadData();}
 }
