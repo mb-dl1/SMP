@@ -163,6 +163,10 @@ body{
   pointer-events:none;
 }
 @keyframes slideUp{from{opacity:0;transform:translateY(20px) scale(0.97);}to{opacity:1;transform:translateY(0) scale(1);}}
+/* Compact card for session-resume state */
+.card.resume{width:auto;min-width:240px;padding:14px 20px;border-radius:14px;}
+.card.resume .resume-row{display:flex;align-items:center;justify-content:center;gap:10px;color:var(--sub);font-weight:600;font-size:12.5px;letter-spacing:.1px;}
+.card.resume .resume-spinner{width:16px;height:16px;border:2px solid rgba(255,255,255,0.08);border-top-color:#6366f1;border-radius:50%;display:inline-block;animation:sp 0.7s linear infinite;flex-shrink:0;}
 
 .panel{display:flex;flex-direction:column;gap:15px;}
 
@@ -433,7 +437,6 @@ input[type="text"]:focus{
         <path fill-rule="evenodd" clip-rule="evenodd" d="M588.771 0.155396C657.764 0.155396 684.646 18.0252 672.681 46.6168C662.114 72.1007 629.172 92.6121 549.302 92.6121L562.51 62.1558C592.345 62.1558 608.35 56.251 613.633 42.4213C618.916 28.2809 598.405 22.8423 577.116 22.6869H562.044L518.379 131.149H456.845L509.677 0H512.164H571.212H588.771V0.155396ZM488.389 0.155396L435.557 131.304H374.022L403.857 57.3387L319.17 130.372L274.418 131.304H257.169L287.004 57.3387L201.229 131.304H157.72L310.002 0.155396H362.99H371.536L342.323 72.8776L430.895 0L488.389 0.155396ZM222.207 0.155396H273.952L264.317 22.8422C227.024 23.153 189.42 32.0102 177.921 61.068L172.016 75.6746C158.342 109.705 108.306 131.459 67.9052 131.459H0L9.63414 108.773C63.0881 108.462 94.166 99.6046 105.82 70.5468L111.88 55.9402C125.399 21.9099 181.961 0.155396 222.207 0.155396Z" fill="url(#smpShimmer)"/>
       </svg>
     </div>
-    <div class="logo-title">Social Media Dashboard</div>
     <div class="logo-sub">Performance Analytics Platform</div>
   </div>
 
@@ -545,10 +548,9 @@ input[type="text"]:focus{
   var token=localStorage.getItem('dash_token');
   var exp=localStorage.getItem('dash_token_exp');
   if(token&&exp&&Date.now()<parseInt(exp,10)){
-    document.getElementById('box').innerHTML=
-      '<div style="display:flex;align-items:center;justify-content:center;gap:12px;padding:52px 0;color:var(--sub);font-weight:600;font-size:13px;">'+
-      '<span style="width:20px;height:20px;border:2px solid rgba(255,255,255,0.08);border-top-color:#6366f1;border-radius:50%;display:inline-block;animation:sp 0.7s linear infinite;flex-shrink:0;"></span>'+
-      'Se verifică sesiunea...</div>';
+    var box=document.getElementById('box');
+    box.classList.add('resume');
+    box.innerHTML='<div class="resume-row"><span class="resume-spinner"></span>Se verifică sesiunea...</div>';
     google.script.run
       .withSuccessHandler(function(v){
         if(v&&(v.ok===undefined?!!v:v.ok)){
