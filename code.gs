@@ -759,6 +759,8 @@ function getFollowersData_(filters, client) {
     const empty = emptyFollowers_();
     if (lastCol < 2 || lastRow < 4) return Object.assign(empty, { demographics });
 
+    const tz = Session.getScriptTimeZone();
+
     const dateCols = [];
     for (let c = 0; c < lastCol - 1; c++) {
       const h  = String(matrix[HEADER_ROW][c]   || '').trim().toLowerCase();
@@ -779,9 +781,41 @@ function getFollowersData_(filters, client) {
       if (!pair) continue;
       countries.push({ name, dateCol: pair.dateCol, primaryCol: pair.primaryCol });
     }
-    if (!countries.length) return Object.assign(empty, { demographics });
 
-    const tz = Session.getScriptTimeZone();
+    // Single-block fallback: Meta's per-page export skips the country marker
+    // and just has "sep=" on row 1, a section label on row 2 ("Facebook
+    // follows"), the Date|Primary header on row 3 and data below. Treat that
+    // as the global feed (fd.all) with no country breakdown.
+    if (!countries.length) {
+      if (!dateCols.length) return Object.assign(empty, { demographics });
+      const pair  = dateCols[0];
+      const daily = {};
+      for (let r = DATA_START; r < lastRow; r++) {
+        const d = parseFollowersDate_(matrix[r][pair.dateCol]);
+        if (!d) continue;
+        if (dateStart && d < dateStart) continue;
+        if (dateEnd   && d > dateEnd)   continue;
+        const key = Utilities.formatDate(d, tz, 'yyyy-MM-dd');
+        daily[key] = (daily[key] || 0) + (parseInt(matrix[r][pair.primaryCol], 10) || 0);
+      }
+      const sortedDates  = Object.keys(daily).sort();
+      const dailyValues  = sortedDates.map(d => ({ date: d, value: daily[d] }));
+      const total        = dailyValues.reduce((s, v) => s + v.value, 0);
+      const prevTotal    = computePrevFollowers_(matrix, pair, dateStart, dateEnd, DATA_START, lastRow);
+      return {
+        countries: [],
+        all: {
+          dailyValues,
+          total,
+          avgPerDay:   dailyValues.length ? Math.round(total / dailyValues.length) : 0,
+          prevTotal,
+          prevDiff:    total - prevTotal,
+          prevPct:     prevTotal > 0 ? Math.round((total - prevTotal) / prevTotal * 100) : null
+        },
+        demographics
+      };
+    }
+
     const perCountryDaily = {};
 
     countries.forEach(ct => {
