@@ -531,6 +531,25 @@ function getDashboardData(filters, token, clientId) {
       { label: '10k–25k', count: reachBuckets[3] },
       { label: '25k+',    count: reachBuckets[4] }
     ],
+    reachStats: (function () {
+      const arr = filtered.map(r => Number(r[COL.reach]) || 0).filter(v => v > 0).sort((a, b) => a - b);
+      const n = arr.length;
+      if (!n) return { n: 0, median: 0, avg: 0, p90: 0, max: 0, paretoShare: 0, paretoPosts: 0 };
+      const sum = arr.reduce((s, v) => s + v, 0);
+      const pick = q => arr[Math.min(n - 1, Math.max(0, Math.floor(q * n)))];
+      // Pareto: how much of total reach comes from the top 20% of posts.
+      const topN = Math.max(1, Math.ceil(n * 0.2));
+      const topSum = arr.slice(n - topN).reduce((s, v) => s + v, 0);
+      return {
+        n,
+        median:       pick(0.5),
+        avg:          Math.round(sum / n),
+        p90:          pick(0.9),
+        max:          arr[n - 1],
+        paretoShare:  sum > 0 ? Math.round(topSum / sum * 100) : 0,
+        paretoPosts:  Math.round(topN / n * 100)
+      };
+    })(),
     topics: {
       totalPosts:        curPostCount,
       postsWithHashtag,
@@ -691,6 +710,7 @@ function emptyDashboardResponse_() {
       { label: '5k–10k', count: 0 }, { label: '10k–25k', count: 0 },
       { label: '25k+', count: 0 }
     ],
+    reachStats: { n: 0, median: 0, avg: 0, p90: 0, max: 0, paretoShare: 0, paretoPosts: 0 },
     topics: { totalPosts: 0, postsWithHashtag: 0, uniqueHashtags: 0, topHashtags: [] },
     followersData: emptyFollowers_(),
     countries: ['Toate'], postTypes: ['Toate'],
