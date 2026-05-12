@@ -766,6 +766,16 @@ body.module-no-filters .filters{display:none;}
 .cm-trend-legend{display:flex;flex-wrap:wrap;gap:14px;font-size:11px;color:var(--sub);margin-top:8px;}
 .cm-trend-legend .leg{display:inline-flex;align-items:center;gap:6px;}
 .cm-trend-legend .leg .sw{width:14px;height:3px;border-radius:2px;}
+.cm-refresh{
+  margin-left:8px;width:24px;height:24px;border-radius:7px;
+  background:var(--light);border:1px solid var(--border);color:var(--sub);cursor:pointer;
+  display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;
+  transition:var(--transition-fast);vertical-align:middle;
+}
+.cm-refresh:hover{background:rgba(99,102,241,0.10);border-color:rgba(99,102,241,0.30);color:#a5b4fc;}
+.cm-refresh.spin svg{animation:cmSpin .6s linear infinite;}
+.cm-refresh svg{width:11px;height:11px;}
+@keyframes cmSpin{from{transform:rotate(0deg);}to{transform:rotate(360deg);}}
 .cm-insight{margin-top:12px;padding:10px 12px;border-radius:9px;background:rgba(99,102,241,0.07);border:1px solid rgba(99,102,241,0.18);font-size:11px;line-height:1.55;color:var(--text);display:flex;align-items:flex-start;gap:8px;}
 .cm-insight-ico{flex-shrink:0;font-size:13px;line-height:1;margin-top:1px;}
 .cm-rankings{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px;}
@@ -1875,6 +1885,11 @@ function selectModule(id){
   renderModuleTabs();
   document.body.classList.toggle('module-no-filters', !!STATIC_MODULES[id]);
   if(STATIC_MODULES[id]){renderActiveModule(null);}
+  else if(id==='competitors'){
+    // Competitors data lives in a sheet the operator may have just edited
+    // manually. Always refetch to stay in sync with the live tab.
+    loadData();
+  }
   else if(CURRENT_DATA){renderActiveModule(CURRENT_DATA);}
   else{loadData();}
 }
@@ -3009,7 +3024,7 @@ function renderCompetitorsModule(data){
 
   main.innerHTML=
     '<div style="display:flex;flex-direction:column;gap:18px;padding:18px 0">'+
-      '<div><div class="section-title">🏁 Snapshot - tu vs competitorii tăi</div>'+
+      '<div><div class="section-title">🏁 Snapshot - tu vs competitorii tăi <button type="button" class="cm-refresh" id="cmRefreshBtn" title="Reîncarcă din sheet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15"/></svg></button></div>'+
         '<div class="cm-cards">'+cards+'</div>'+
         (insight?'<div class="cm-insight"><span class="cm-insight-ico">💡</span><span>'+insight+'</span></div>':'')+
       '</div>'+
@@ -3067,6 +3082,13 @@ function _competitorsHelp(plat, tabName){
 // addCompetitorSnapshot endpoint, surfaces ok/err feedback and reloads
 // the module's data on success.
 function _wireCompetitorsForm(){
+  var refresh=document.getElementById('cmRefreshBtn');
+  if(refresh){
+    refresh.addEventListener('click', function(){
+      refresh.classList.add('spin');
+      if(typeof loadData==='function') loadData();
+    });
+  }
   var f=document.getElementById('cmForm');
   if(!f) return;
   _wireCompetitorsDatePicker();

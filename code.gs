@@ -1245,6 +1245,7 @@ function addCompetitorSnapshot(token, clientId, platform, payload) {
 
   const tabName = c.slug + TAB_SUFFIX[plat].competitors;
   const ss      = getMainSs_();
+  Logger.log('addCompetitorSnapshot → client=' + clientId + ' plat=' + plat + ' tab=' + tabName + ' payload=' + JSON.stringify(payload));
 
   return withLock_(function () {
     let sheet = ss.getSheetByName(tabName);
@@ -1285,12 +1286,13 @@ function addCompetitorSnapshot(token, clientId, platform, payload) {
       if (i >= 0) row[i] = payloadByKey[k];
     });
     sheet.appendRow(row);
+    Logger.log('addCompetitorSnapshot → appended to "' + tabName + '" row=' + JSON.stringify(row));
     writeAuditLog({
       operator: 'Competitors',
       action:   'COMP_ADD',
       details:  'Tab: ' + tabName + ' | Competitor: ' + name
     });
-    return { ok: true, tab: tabName };
+    return { ok: true, tab: tabName, rowCount: sheet.getLastRow() };
   });
 }
 
