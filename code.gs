@@ -148,17 +148,25 @@ function buildColMap_(headerRow) {
   return map;
 }
 
-// Facebook content: relabel raw Meta export types to friendlier names.
-//   "video" / "videos" → "Reels"
-//   "photo" / "photos" → "Feed posts"
-// Applied at the read boundary so filters, aggregations and snapshots
+// Facebook + Instagram content: relabel raw Meta export types to friendlier
+// names. Applied at the read boundary so filters, aggregations and snapshots
 // stay consistent across the whole dashboard.
+//   Facebook:
+//     "video"  / "videos"     -> "Reels"
+//     "photo"  / "photos"     -> "Feed posts"
+//   Instagram:
+//     "ig reel"               -> "Reels"
+//     "ig carousel" (+album)  -> "Carousel"
+//     "ig image"              -> "Feed Post"
 function normalizePostType_(raw) {
   const s = String(raw == null ? '' : raw).trim();
   if (!s) return '';
   const k = s.toLowerCase();
   if (k === 'video' || k === 'videos') return 'Reels';
   if (k === 'photo' || k === 'photos') return 'Feed posts';
+  if (k === 'ig reel'  || k === 'ig reels') return 'Reels';
+  if (k === 'ig carousel' || k === 'ig carousel album') return 'Carousel';
+  if (k === 'ig image' || k === 'ig images') return 'Feed Post';
   return s;
 }
 function withLock_(fn) {
