@@ -2901,7 +2901,6 @@ function renderCompetitorsModule(data){
           '<tr><td>2026-05-12</td><td>Streamyard</td><td>@streamyard</td><td>18500</td><td>10</td><td>412</td><td>postează zilnic</td></tr>'+
           '<tr><td>2026-05-12</td><td>Restream</td><td>@restream</td><td>22100</td><td>8</td><td>210</td><td>focus pe ads</td></tr>'+
         '</table>'+
-        '<p style="margin-top:14px;font-size:11px"><strong>Date</strong> = data snapshot-ului · <strong>Posts</strong> = câte postări a făcut competitorul în ultimele 14 zile · <strong>New Follows</strong> = câți urmăritori noi a câștigat în acele 14 zile (din Meta Benchmarking pe FB; lasă gol pe IG). La fiecare 2 săptămâni adaugă o linie nouă pentru fiecare competitor - graficele se actualizează automat.</p>'+
         (cd.error?'<p style="color:#f87171;margin-top:10px">Eroare: '+_esc(cd.error)+'</p>':'')+
       '</div>'+
       helpPanel;
@@ -3024,7 +3023,12 @@ function renderCompetitorsModule(data){
 
   main.innerHTML=
     '<div style="display:flex;flex-direction:column;gap:18px;padding:18px 0">'+
-      '<div><div class="section-title">🏁 Snapshot - tu vs competitorii tăi <button type="button" class="cm-refresh" id="cmRefreshBtn" title="Reîncarcă din sheet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15"/></svg></button></div>'+
+      '<div><div class="section-title">🏁 Snapshot - tu vs competitorii tăi'+
+        ' <span class="fw-info-btn" tabindex="0" aria-label="Info">ℹ'+
+          '<span class="fw-info-tooltip">Acest modul grafic urmărește datele de competitori adăugate în baza de date. Pentru ca rezultatele să fie cât mai apropiate de realitate, datele introduse trebuie să fie corecte. Graficele se actualizează automat, iar baza de date va fi verificată o dată la 7 zile de către un operator de date.</span>'+
+        '</span>'+
+        ' <button type="button" class="cm-refresh" id="cmRefreshBtn" title="Reîncarcă din sheet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15"/></svg></button>'+
+      '</div>'+
         '<div class="cm-cards">'+cards+'</div>'+
         (insight?'<div class="cm-insight"><span class="cm-insight-ico">💡</span><span>'+insight+'</span></div>':'')+
       '</div>'+
