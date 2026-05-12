@@ -225,6 +225,7 @@ body.has-client .db-pill{display:inline-flex;}
 .section-title::before{content:'';width:3px;height:14px;background:linear-gradient(180deg,#6366f1,#8b5cf6);border-radius:2px;flex-shrink:0;}
 .section-title::after{content:'';flex:1;height:1px;background:var(--border);}
 .kpi-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:12px;}
+.kpi-grid-8{grid-template-columns:repeat(8,1fr);}
 .kpi-card{background:var(--card);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid var(--card-b);border-radius:var(--radius-lg);overflow:hidden;transition:var(--transition-fast);cursor:default;position:relative;}
 .kpi-card::after{content:'';position:absolute;inset:0;border-radius:var(--radius-lg);background:linear-gradient(135deg,rgba(255,255,255,0.02) 0%,transparent 60%);pointer-events:none;}
 .kpi-card:hover{transform:translateY(-4px);box-shadow:0 16px 40px rgba(0,0,0,0.25),var(--shadow-glow);}
@@ -1718,16 +1719,33 @@ function applyPlatformPills(client){
   var plat=(client&&client.platforms)||{fb:!!(client&&client.connected),ig:false};
   if(fbNav){
     fbNav.classList.toggle('disabled', !plat.fb);
+    fbNav.classList.toggle('active', plat.fb && ACTIVE_PLATFORM==='fb');
     var fbBadge=fbNav.querySelector('.sb-badge');
     if(fbBadge) fbBadge.classList.toggle('sb-badge-new', !!plat.fb);
     if(fbBadge) fbBadge.style.display=plat.fb?'':'none';
   }
   if(igNav){
     igNav.classList.toggle('disabled', !plat.ig);
+    igNav.classList.toggle('active', plat.ig && ACTIVE_PLATFORM==='ig');
     var igBadge=igNav.querySelector('.sb-badge');
     if(igBadge) igBadge.classList.toggle('sb-badge-new', !!plat.ig);
     if(igBadge) igBadge.style.display=plat.ig?'':'none';
   }
+}
+
+function switchPlatform(p){
+  if(!ACTIVE_CLIENT) return;
+  var c=CLIENTS.find(function(x){return x.id===ACTIVE_CLIENT;});
+  if(!c) return;
+  var pf=c.platforms||{};
+  if(!pf[p]) return;                          // refuse to switch to a disconnected platform
+  if(ACTIVE_PLATFORM===p) return;
+  ACTIVE_PLATFORM=p;
+  try{localStorage.setItem('dash_platform_'+ACTIVE_CLIENT, p);}catch(e){}
+  applyPlatformPills(c);
+  CURRENT_DATA=null;
+  if(STATIC_MODULES[ACTIVE_MODULE]) renderActiveModule(null);
+  else loadData();
 }
 
 var MODULES=[
@@ -1819,9 +1837,13 @@ function selectClient(id){
   var client=CLIENTS.find(function(c){return c.id===id;});
   if(!client)return;
   ACTIVE_CLIENT=id;
-  // Pick the first platform the client has connected; fall back to FB.
+  // Restore the last platform picked for this client; otherwise fall back to
+  // the first platform the client has connected.
   var pf=client.platforms||{};
-  ACTIVE_PLATFORM = pf.fb ? 'fb' : (pf.ig ? 'ig' : 'fb');
+  var savedPlat=null;
+  try{savedPlat=localStorage.getItem('dash_platform_'+id);}catch(e){}
+  if(savedPlat && pf[savedPlat]) ACTIVE_PLATFORM=savedPlat;
+  else ACTIVE_PLATFORM = pf.fb ? 'fb' : (pf.ig ? 'ig' : 'fb');
   try{localStorage.setItem('dash_client',id);}catch(e){}
   document.body.classList.add('has-client');
   document.getElementById('clientPillName').textContent=client.name;
@@ -2069,10 +2091,21 @@ function renderActiveModule(data){
 }
 
 function _kpiBlock(data){
-  var kpiKeys=['reach','views','reactions','linkClicks','comments','shares','engagementRate'];
-  var kpiLabels=['Reach','Vizualizări','Reacții','Link Clicks','Comentarii','Share-uri','Engage Rate'];
+  var isIg=data.platform==='ig';
+  var kpiKeys, kpiLabels;
+  if(isIg){
+    kpiKeys  =['reach','views','reactions','saves','comments','shares','follows','engagementRate'];
+    kpiLabels=['Reach','Vizualizări','Likes','Saves','Comentarii','Share-uri','Follows','Engage Rate'];
+  } else {
+    kpiKeys  =['reach','views','reactions','linkClicks','comments','shares','engagementRate'];
+    kpiLabels=['Reach','Vizualizări','Reacții','Link Clicks','Comentarii','Share-uri','Engage Rate'];
+  }
   var prevLabel=data.prevPeriod?data.prevPeriod.label:null;
-  return '<div class="kpi-grid">'+kpiKeys.map(function(key,i){
+  // Use a wider grid on IG so 8 KPI cards still breathe; CSS class
+  // (rather than inline style) so the mobile breakpoint can collapse
+  // it to 2 columns just like the default grid.
+  var gridCls=isIg?'kpi-grid kpi-grid-8':'kpi-grid';
+  return '<div class="'+gridCls+'">'+kpiKeys.map(function(key,i){
     var curr=data.kpis[key]||0;var prev=data.prevKpis?(data.prevKpis[key]||0):0;
     var diff=(prevLabel && prev>0)?Math.round((curr-prev)/prev*100):null;
     var badge='';
@@ -2128,7 +2161,7 @@ function _bwCardHtml(p, kind){
     '<div class="bw-stats">'+
       '<div class="bw-stat"><div class="bw-stat-label">Reach</div><div class="bw-stat-val">'+fmt(p.reach||0)+'</div></div>'+
       '<div class="bw-stat"><div class="bw-stat-label">Views</div><div class="bw-stat-val">'+fmt(p.views||0)+'</div></div>'+
-      '<div class="bw-stat"><div class="bw-stat-label">Engage</div><div class="bw-stat-val">'+fmt((p.reactions||0)+(p.comments||0)+(p.shares||0))+'</div></div>'+
+      '<div class="bw-stat"><div class="bw-stat-label">Engage</div><div class="bw-stat-val">'+fmt((p.reactions||0)+(p.comments||0)+(p.shares||0)+(p.saves||0))+'</div></div>'+
       '<div class="bw-stat"><div class="bw-stat-label">ER %</div><div class="bw-stat-val">'+(p.engagementRate||0).toFixed(2)+'</div></div>'+
     '</div>'+
   '</div>';
@@ -2162,7 +2195,21 @@ function renderCadence(c){
 }
 
 function renderContentModule(data){
-  var top10Html=data.top10.map(function(p,i){return'<div class="post-row"><div class="p-rank">'+(i+1)+'</div><div class="p-main"><div class="p-page">'+p.pagina+'</div><div class="p-desc">'+p.descriere+'</div></div><div class="p-country">'+(p.data||'-')+'</div><div class="p-num big">'+fmt(p.reach)+'</div><div class="p-num">'+fmt(p.views)+'</div><div class="p-num">'+(p.linkClicks?fmt(p.linkClicks):'-')+'</div><div class="p-num">'+p.engagementRate.toFixed(2)+'%</div><div class="p-link">'+(p.link?'<a href="'+p.link+'" target="_blank">↗</a>':'-')+'</div></div>';}).join('');
+  var isIg=data.platform==='ig';
+  // Top 10 by Reach — column 6 is "Clicks" for FB and "Saves" for IG.
+  var top10Html=data.top10.map(function(p,i){
+    var midMetric = isIg
+      ? (p.saves?fmt(p.saves):'-')
+      : (p.linkClicks?fmt(p.linkClicks):'-');
+    return'<div class="post-row"><div class="p-rank">'+(i+1)+'</div><div class="p-main"><div class="p-page">'+p.pagina+'</div><div class="p-desc">'+p.descriere+'</div></div><div class="p-country">'+(p.data||'-')+'</div><div class="p-num big">'+fmt(p.reach)+'</div><div class="p-num">'+fmt(p.views)+'</div><div class="p-num">'+midMetric+'</div><div class="p-num">'+p.engagementRate.toFixed(2)+'%</div><div class="p-link">'+(p.link?'<a href="'+p.link+'" target="_blank">↗</a>':'-')+'</div></div>';
+  }).join('');
+  var top10MidLabel = isIg ? 'Saves' : 'Clicks';
+  var igDurationBlock = isIg
+    ? '<div><div class="section-title">⏱️ Reels - Performanță după durată</div><div class="glass-card" id="byDurationWrap"></div></div>'
+    : '';
+  var igTopSavesBlock = isIg
+    ? '<div><div class="section-title">🔖 Top 10 Postări după Saves</div><div class="glass-card" style="padding:0;overflow:hidden" id="topSavesWrap"></div></div>'
+    : '';
   document.getElementById('mainContent').innerHTML=
     renderSummaryCard(data)+
     _kpiBlock(data)+
@@ -2177,9 +2224,11 @@ function renderContentModule(data){
       '<div><div class="section-title">📊 Distribuție Reach</div><div class="glass-card" id="reachHistWrap"></div></div>'+
     '</div>'+
     '<div><div class="section-title">📑 Performanță pe Tip Postare</div><div class="glass-card" id="postTypeWrap"></div></div>'+
+    igDurationBlock+
     '<div><div class="section-title">🏷️ Topics & Hashtags</div><div class="glass-card" id="topicsWrap"></div></div>'+
     '<div><div class="section-title">⏰ Cel mai bun moment pentru postare</div><div class="glass-card" id="heatmapWrap"></div></div>'+
-    '<div><div class="section-title">📋 Top 10 Postări după Reach</div><div class="glass-card" style="padding:0;overflow:hidden"><div class="post-hdr"><div>#</div><div>Pagina / Descriere</div><div>Data</div><div style="text-align:right">Reach</div><div style="text-align:right">Views</div><div style="text-align:right">Clicks</div><div style="text-align:right">ER %</div><div>🔗</div></div>'+(data.top10.length?top10Html:'<div class="empty">Nu există date</div>')+'</div></div>'+
+    '<div><div class="section-title">📋 Top 10 Postări după Reach</div><div class="glass-card" style="padding:0;overflow:hidden"><div class="post-hdr"><div>#</div><div>Pagina / Descriere</div><div>Data</div><div style="text-align:right">Reach</div><div style="text-align:right">Views</div><div style="text-align:right">'+top10MidLabel+'</div><div style="text-align:right">ER %</div><div>🔗</div></div>'+(data.top10.length?top10Html:'<div class="empty">Nu există date</div>')+'</div></div>'+
+    igTopSavesBlock+
     '<div><div class="section-title">⚡ Cadență Postări</div><div class="cad-strip" id="cadenceWrap"></div></div>';
   renderMiniFollowers(data.followersData);
   renderLineChart(data.chartData);
@@ -2190,6 +2239,10 @@ function renderContentModule(data){
   renderTopics(data.topics||{});
   renderHeatmap(data.byHour);
   renderCadence(data.cadence||{});
+  if(isIg){
+    renderByDuration(data.byDuration||[]);
+    renderTopSaves(data.top10Saves||[]);
+  }
 }
 
 /* ── Mini followers chart (compact version of Audience chart) ── */
@@ -2359,12 +2412,22 @@ function renderEngagementDonut(mix, ctx){
   var prev=(ctx&&ctx.prevKpis)||{};
   var posts=(ctx&&ctx.summary&&ctx.summary.posts)||0;
   var er=(ctx&&ctx.summary&&ctx.summary.engagementRate)||0;
-  var data=[
-    {key:'reactions',  label:'Reacții',     color:'#ec4899'},
-    {key:'comments',   label:'Comentarii',  color:'#f59e0b'},
-    {key:'shares',     label:'Share-uri',   color:'#10b981'},
-    {key:'linkClicks', label:'Link Clicks', color:'#06b6d4'}
-  ].map(function(d){return Object.assign(d,{value:(mix&&mix[d.key])||0,prev:prev[d.key]||0});});
+  var isIg=(ctx&&ctx.platform)==='ig';
+  // IG swaps Link Clicks for Saves and renames Reacții → Likes.
+  var data=isIg
+    ? [
+        {key:'reactions',  label:'Likes',       color:'#ec4899'},
+        {key:'comments',   label:'Comentarii',  color:'#f59e0b'},
+        {key:'shares',     label:'Share-uri',   color:'#10b981'},
+        {key:'saves',      label:'Saves',       color:'#06b6d4'}
+      ]
+    : [
+        {key:'reactions',  label:'Reacții',     color:'#ec4899'},
+        {key:'comments',   label:'Comentarii',  color:'#f59e0b'},
+        {key:'shares',     label:'Share-uri',   color:'#10b981'},
+        {key:'linkClicks', label:'Link Clicks', color:'#06b6d4'}
+      ];
+  data=data.map(function(d){return Object.assign(d,{value:(mix&&mix[d.key])||0,prev:prev[d.key]||0});});
   var total=data.reduce(function(s,d){return s+d.value;},0);
   if(!total){wrap.innerHTML='<div class="empty">Nu există date</div>';return;}
 
@@ -2406,8 +2469,10 @@ function renderEngagementDonut(mix, ctx){
   var insightTxt;
   if(top.key==='comments' && topPct>=35) insightTxt='Audiență <strong>conversațională</strong> - '+topPct+'% din engagement vine din comentarii. Răspunde rapid pentru a întreține discuția.';
   else if(top.key==='shares' && topPct>=25) insightTxt='Conținut <strong>cu potențial viral</strong> - '+topPct+'% din engagement sunt share-uri. Identifică formatele care se distribuie.';
+  else if(top.key==='saves' && topPct>=25) insightTxt='Conținut <strong>save-worthy</strong> - '+topPct+'% sunt saves. Postările tale merită revenit la ele (educațional / referință). Replică formatele care produc saves.';
   else if(top.key==='linkClicks' && topPct>=30) insightTxt='Conținut <strong>orientat spre acțiune</strong> - '+topPct+'% sunt link clicks. Profită cu CTA-uri clare.';
-  else if(top.key==='reactions' && topPct>=70) insightTxt='Engagement <strong>predominant pasiv</strong> - '+topPct+'% sunt doar reacții. Testează întrebări în descriere ca să crești comentariile.';
+  else if(top.key==='reactions' && topPct>=70 && !isIg) insightTxt='Engagement <strong>predominant pasiv</strong> - '+topPct+'% sunt doar reacții. Testează întrebări în descriere ca să crești comentariile.';
+  else if(top.key==='reactions' && topPct>=70 &&  isIg) insightTxt='Engagement <strong>predominant la suprafață</strong> - '+topPct+'% sunt doar likes. Pentru reach susținut, urmărește mai multe Saves și Shares (semnale puternice în algoritmul IG).';
   else insightTxt='Mix <strong>echilibrat</strong> - niciun tip de engagement nu domină clar.';
 
   var erTxt=er.toFixed(2)+'% ER';
@@ -2438,6 +2503,70 @@ function renderPostTypeBars(byType){
     return '<div class="pt-row"><div class="pt-name">'+(t.type||'-')+'</div><div class="pt-bar-track"><div class="pt-bar-fill" style="width:'+pct+'%;background:'+color+'">'+fmt(t.avgReach)+'</div></div><div class="pt-count">'+t.count+'×</div><div class="pt-er">'+t.avgEr.toFixed(2)+'%</div></div>';
   }).join('');
   wrap.innerHTML='<div class="pt-hdr"><div>Tip</div><div>Reach mediu</div><div>Postări</div><div>ER mediu</div></div>'+rows;
+}
+
+/* ── Reels duration buckets (IG only) ── */
+function renderByDuration(rows){
+  var wrap=document.getElementById('byDurationWrap');
+  if(!wrap) return;
+  if(!rows.length || rows.every(function(r){return !r.count;})){
+    wrap.innerHTML='<div class="empty">Niciun Reel în perioada selectată.<br><small>Postările Image / Carousel nu au durată, așa că nu apar aici.</small></div>';
+    return;
+  }
+  var maxR=Math.max.apply(null, rows.map(function(r){return r.avgReach;}))||1;
+  var html=rows.map(function(r,i){
+    var pct=r.count>0?Math.max(4,Math.round(r.avgReach/maxR*100)):0;
+    var color=BAR_COLORS[i%BAR_COLORS.length];
+    var hint=r.count===0?' style="opacity:.45"':'';
+    return '<div class="pt-row"'+hint+'>'+
+      '<div class="pt-name">'+r.label+'</div>'+
+      '<div class="pt-bar-track"><div class="pt-bar-fill" style="width:'+pct+'%;background:'+color+'">'+(r.count>0?fmt(r.avgReach):'-')+'</div></div>'+
+      '<div class="pt-count">'+r.count+'×</div>'+
+      '<div class="pt-er">'+r.avgEr.toFixed(2)+'%</div>'+
+    '</div>';
+  }).join('');
+  // Pick the best-performing bucket as an actionable insight.
+  var withData=rows.filter(function(r){return r.count>0;});
+  var bestByReach=withData.slice().sort(function(a,b){return b.avgReach-a.avgReach;})[0];
+  var bestBySaves=withData.slice().sort(function(a,b){return b.savesRate-a.savesRate;})[0];
+  var insight='';
+  if(bestByReach){
+    insight='Reels de <strong>'+bestByReach.label+'</strong> performează cel mai bine la reach mediu ('+fmt(bestByReach.avgReach)+').';
+    if(bestBySaves && bestBySaves.label!==bestByReach.label && bestBySaves.savesRate>0){
+      insight+=' Pentru <strong>saves rate</strong>, <strong>'+bestBySaves.label+'</strong> conduce cu '+bestBySaves.savesRate.toFixed(2)+'%.';
+    }
+  }
+  wrap.innerHTML=
+    '<div class="pt-hdr"><div>Durată</div><div>Reach mediu</div><div>Reels</div><div>ER mediu</div></div>'+
+    html+
+    (insight?'<div class="rh-insight" style="margin-top:14px"><span class="rh-insight-ico">💡</span><span>'+insight+'</span></div>':'');
+}
+
+/* ── Top 10 by Saves (IG only) ── */
+function renderTopSaves(list){
+  var wrap=document.getElementById('topSavesWrap');
+  if(!wrap) return;
+  if(!list.length){
+    wrap.innerHTML='<div class="empty" style="padding:24px">Niciun save înregistrat în perioada selectată.</div>';
+    return;
+  }
+  var rows=list.map(function(p,i){
+    return '<div class="post-row">'+
+      '<div class="p-rank">'+(i+1)+'</div>'+
+      '<div class="p-main"><div class="p-page">'+_esc(p.pagina)+'</div><div class="p-desc">'+_esc(p.descriere||'')+'</div></div>'+
+      '<div class="p-country">'+_esc(p.data||'-')+'</div>'+
+      '<div class="p-num big">'+fmt(p.saves)+'</div>'+
+      '<div class="p-num">'+fmt(p.reach)+'</div>'+
+      '<div class="p-num">'+p.savesRate.toFixed(2)+'%</div>'+
+      '<div class="p-num">'+(p.type||'-')+'</div>'+
+      '<div class="p-link">'+(p.link?'<a href="'+_esc(p.link)+'" target="_blank" rel="noopener">↗</a>':'-')+'</div>'+
+    '</div>';
+  }).join('');
+  wrap.innerHTML=
+    '<div class="post-hdr"><div>#</div><div>Pagina / Descriere</div><div>Data</div>'+
+    '<div style="text-align:right">Saves</div><div style="text-align:right">Reach</div>'+
+    '<div style="text-align:right">Save rate</div><div style="text-align:right">Tip</div><div>🔗</div></div>'+
+    rows;
 }
 
 /* ── Reach distribution histogram ── */
@@ -3080,6 +3209,17 @@ document.getElementById('btnLogout').addEventListener('click', function(){
   if(token){ google.script.run.logout(token); }
   localStorage.removeItem('dash_token');localStorage.removeItem('dash_token_exp');localStorage.removeItem('dash_role');
   location.reload();
+});
+
+// Sidebar platform switch — clicking a non-disabled FB or IG nav-item
+// switches the active platform for the current client.
+['tab-facebook','tab-instagram'].forEach(function(id){
+  var el=document.getElementById(id);
+  if(!el) return;
+  el.addEventListener('click',function(){
+    if(el.classList.contains('disabled')) return;
+    switchPlatform(id==='tab-instagram'?'ig':'fb');
+  });
 });
 
 document.getElementById('sbToggle').addEventListener('click',function(){
