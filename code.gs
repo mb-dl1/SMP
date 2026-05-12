@@ -1227,6 +1227,51 @@ const COMP_HEADER_ALIASES = {
   'notes':        ['notes', 'note', 'observatii', 'observații']
 };
 
+// Public, token-gated: append one competitor snapshot row to the
+// <slug>-<platform>-competitors tab. Creates the tab + header row if it
+// doesn't exist yet so the operator can start using the dashboard form
+// without any spreadsheet setup.
+function addCompetitorSnapshot(token, clientId, platform, payload) {
+  requireAuth_(token);
+  const plat = normalizePlatform_(platform);
+  const c    = findClient_(clientId);
+  if (!c) throw new Error('Client necunoscut: ' + clientId);
+  if (!payload || typeof payload !== 'object') throw new Error('Payload invalid.');
+  const name = String(payload.competitor || '').trim();
+  if (!name) throw new Error('Numele competitorului este obligatoriu.');
+
+  let date = payload.date ? new Date(payload.date) : new Date();
+  if (isNaN(date.getTime())) date = new Date();
+
+  const tabName = c.slug + TAB_SUFFIX[plat].competitors;
+  const ss      = getMainSs_();
+
+  return withLock_(function () {
+    let sheet = ss.getSheetByName(tabName);
+    if (!sheet) {
+      sheet = ss.insertSheet(tabName);
+      sheet.getRange(1, 1, 1, 7).setValues([['Date', 'Competitor', 'Handle', 'Followers', 'Posts', 'New Follows', 'Notes']]);
+      sheet.setFrozenRows(1);
+      sheet.getRange(1, 1, 1, 7).setFontWeight('bold');
+    }
+    sheet.appendRow([
+      date,
+      name,
+      String(payload.handle  || '').trim(),
+      Number(payload.followers)  || 0,
+      Number(payload.posts)      || 0,
+      Number(payload.newFollows) || 0,
+      String(payload.notes   || '').trim()
+    ]);
+    writeAuditLog({
+      operator: 'Competitors',
+      action:   'COMP_ADD',
+      details:  'Tab: ' + tabName + ' | Competitor: ' + name
+    });
+    return { ok: true, tab: tabName };
+  });
+}
+
 function emptyFollowers_() {
   return {
     countries: [],

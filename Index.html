@@ -777,6 +777,41 @@ body.module-no-filters .filters{display:none;}
 .cm-help-body ul{margin:4px 0 4px 16px;color:var(--sub);}
 .cm-help-body li{padding:2px 0;}
 .cm-help-tip{padding:8px 10px;border-radius:7px;background:rgba(99,102,241,0.06);border:1px solid rgba(99,102,241,0.12);font-size:11px;color:var(--text);margin-top:2px;}
+.cm-form{display:flex;flex-direction:column;gap:14px;margin-top:6px;}
+.cm-form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;}
+.cm-field{display:flex;flex-direction:column;gap:5px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--sub);}
+.cm-field-full{grid-column:1/-1;}
+.cm-field input{
+  background:var(--input-bg);border:1px solid var(--card-b);border-radius:9px;
+  padding:9px 11px;font-family:'Inter',sans-serif;font-size:12.5px;font-weight:500;
+  color:var(--text);outline:none;transition:var(--transition-fast);
+  text-transform:none;letter-spacing:0;
+}
+.cm-field input::placeholder{color:var(--sub);font-weight:400;}
+.cm-field input:focus{border-color:rgba(99,102,241,0.45);box-shadow:0 0 0 3px rgba(99,102,241,0.10);}
+.cm-field input[type="date"]{font-family:'JetBrains Mono',monospace;font-size:11.5px;}
+.cm-form-row{display:flex;align-items:center;gap:14px;flex-wrap:wrap;}
+.cm-form-btn{
+  padding:9px 18px;border:none;border-radius:9px;cursor:pointer;
+  background:linear-gradient(135deg,#6366f1,#8b5cf6);color:#fff;
+  font-family:'Inter',sans-serif;font-size:12px;font-weight:700;letter-spacing:.3px;
+  box-shadow:0 3px 12px rgba(99,102,241,0.30);
+  transition:var(--transition-fast);
+}
+.cm-form-btn:hover{transform:translateY(-1px);box-shadow:0 5px 16px rgba(99,102,241,0.42);}
+.cm-form-btn:disabled{opacity:.55;cursor:not-allowed;transform:none;box-shadow:none;}
+.cm-form-meta{font-size:10.5px;color:var(--sub);line-height:1.5;}
+.cm-form-meta code{background:var(--light);padding:1px 5px;border-radius:4px;font-family:'JetBrains Mono',monospace;font-size:10px;color:#a5b4fc;}
+.cm-form-msg{min-height:18px;font-size:11px;line-height:1.5;}
+.cm-form-msg.ok{color:#34d399;}
+.cm-form-msg.err{color:#f87171;}
+.cm-help-guide{margin-top:6px;border-top:1px solid var(--border);padding-top:12px;}
+.cm-help-guide summary{cursor:pointer;font-size:11px;font-weight:700;color:var(--sub);letter-spacing:.4px;list-style:none;padding:4px 0;}
+.cm-help-guide summary::-webkit-details-marker{display:none;}
+.cm-help-guide summary::before{content:"▸ ";color:#a5b4fc;margin-right:4px;display:inline-block;transition:transform .2s;}
+.cm-help-guide[open] summary::before{content:"▾ ";}
+.cm-help-guide summary:hover{color:var(--text);}
+.cm-help-guide a{color:#a5b4fc;text-decoration:underline;}
 
 /* Reports module */
 .rep-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;}
@@ -2846,6 +2881,7 @@ function renderCompetitorsModule(data){
         (cd.error?'<p style="color:#f87171;margin-top:10px">Eroare: '+_esc(cd.error)+'</p>':'')+
       '</div>'+
       helpPanel;
+    _wireCompetitorsForm();
     return;
   }
 
@@ -2980,41 +3016,99 @@ function renderCompetitorsModule(data){
       '</div>'+
       helpPanel+
     '</div>';
+  _wireCompetitorsForm();
 }
 
-// Always-visible help panel rendered under the data — explains the tab
-// schema and how the operator fills it for each platform.
+// Inline form panel — the operator types competitor data here and the
+// dashboard appends it to the <slug>-<plat>-competitors tab via the
+// addCompetitorSnapshot endpoint. The platform-specific data-source
+// guide is collapsed underneath as a <details> block so it doesn't
+// dominate the panel when the operator already knows the routine.
 function _competitorsHelp(plat, tabName){
+  var today=new Date(); var iso=today.toISOString().slice(0,10);
   var platformGuide = plat==='fb'
-    ? '<div><strong>Facebook</strong> · Meta Business Suite → Insights → Benchmarking'+
+    ? '<strong>Facebook</strong> · Meta Business Suite → Insights → Benchmarking'+
         '<ul>'+
-          '<li><code>Page name</code> → coloana <strong>Competitor</strong></li>'+
-          '<li><code>@handle</code> → coloana <strong>Handle</strong> (manual)</li>'+
-          '<li><code>Followers</code> → coloana <strong>Followers</strong></li>'+
-          '<li><code>Published Content</code> → coloana <strong>Posts</strong></li>'+
-          '<li><code>Follows</code> → coloana <strong>New Follows</strong></li>'+
-        '</ul>'+
-      '</div>'
-    : '<div><strong>Instagram</strong> · Phlanx + profilul public'+
+          '<li><code>Page name</code> → câmpul <strong>Competitor</strong></li>'+
+          '<li><code>@handle</code> → câmpul <strong>Handle</strong> (manual)</li>'+
+          '<li><code>Followers</code> → câmpul <strong>Followers</strong></li>'+
+          '<li><code>Published Content</code> → câmpul <strong>Posts</strong></li>'+
+          '<li><code>Follows</code> → câmpul <strong>New Follows</strong></li>'+
+        '</ul>'
+    : '<strong>Instagram</strong> · <a href="https://phlanx.com/engagement-calculator" target="_blank" rel="noopener">Phlanx</a> + profilul public'+
         '<ul>'+
-          '<li>Profile name → coloana <strong>Competitor</strong></li>'+
-          '<li>@username → coloana <strong>Handle</strong></li>'+
-          '<li>Numărul de followers din profil → coloana <strong>Followers</strong></li>'+
-          '<li>Numără manual postările din grid în ultimele 14 zile → coloana <strong>Posts</strong></li>'+
-          '<li>New Follows nu este disponibil public pe IG; lasă coloana goală.</li>'+
-        '</ul>'+
-      '</div>';
+          '<li>Profile name → câmpul <strong>Competitor</strong></li>'+
+          '<li>@username → câmpul <strong>Handle</strong></li>'+
+          '<li>Numărul de followers din profil → câmpul <strong>Followers</strong></li>'+
+          '<li>Numără manual postările din grid în ultimele 14 zile → câmpul <strong>Posts</strong></li>'+
+          '<li>New Follows nu este disponibil public pe IG; lasă câmpul gol.</li>'+
+        '</ul>';
 
   return '<div class="cm-help">'+
-    '<div class="cm-help-title">📖 Cum adaug un competitor</div>'+
-    '<div class="cm-help-body">'+
-      '<p>Tab name: <code>'+_esc(tabName)+'</code>. La fiecare 2 săptămâni, deschide tab-ul și adaugă câte o linie pentru fiecare competitor (1-5).</p>'+
-      '<p><strong>Coloanele de completat:</strong> Date · Competitor · Handle · Followers · Posts · New Follows · Notes (opțional)</p>'+
-      platformGuide+
-      '<p class="cm-help-tip"><strong>Pro tip:</strong> dacă vrei să apară și brandul tău pe carduri și în ranking-uri cu același tip de date (Followers absolut, New Follows), adaugă o linie cu <strong>Competitor</strong> = numele exact al clientului. Dashboard-ul o marchează automat ca "tu".</p>'+
-      '<p class="cm-help-tip"><strong>Format date:</strong> folosește același date pentru toți competitorii dintr-o sesiune (e.g. toți cu 12/05/2026). La următoarea sesiune (peste 14 zile), folosește data aceea pentru toate liniile noi.</p>'+
-    '</div>'+
+    '<div class="cm-help-title">➕ Adaugă snapshot competitor</div>'+
+    '<form class="cm-form" id="cmForm" autocomplete="off">'+
+      '<div class="cm-form-grid">'+
+        '<label class="cm-field"><span>Date *</span><input type="date" name="date" value="'+iso+'" required></label>'+
+        '<label class="cm-field"><span>Competitor *</span><input type="text" name="competitor" placeholder="ex. Streamyard" required maxlength="80"></label>'+
+        '<label class="cm-field"><span>Handle</span><input type="text" name="handle" placeholder="@streamyard" maxlength="80"></label>'+
+        '<label class="cm-field"><span>Followers *</span><input type="number" name="followers" min="0" required></label>'+
+        '<label class="cm-field"><span>Posts (14d) *</span><input type="number" name="posts" min="0" required></label>'+
+        '<label class="cm-field"><span>New Follows (14d)</span><input type="number" name="newFollows" min="0" placeholder="opțional"></label>'+
+        '<label class="cm-field cm-field-full"><span>Notes</span><input type="text" name="notes" placeholder="observații (opțional)" maxlength="160"></label>'+
+      '</div>'+
+      '<div class="cm-form-row">'+
+        '<button type="submit" class="cm-form-btn" id="cmFormSubmit">Adaugă snapshot</button>'+
+        '<div class="cm-form-meta">Se va înregistra în tab-ul <code>'+_esc(tabName)+'</code> (se creează automat dacă nu există).</div>'+
+      '</div>'+
+      '<div class="cm-form-msg" id="cmFormMsg"></div>'+
+    '</form>'+
+    '<details class="cm-help-guide">'+
+      '<summary>📖 De unde iei datele · platform guide</summary>'+
+      '<div class="cm-help-body">'+
+        platformGuide+
+        '<p class="cm-help-tip"><strong>Pro tip:</strong> dacă vrei ca brandul tău să apară și pe carduri și în ranking-uri cu date absolute (followers, new follows), introdu o linie cu <strong>Competitor</strong> = numele exact al clientului. Dashboard-ul o marchează automat ca "tu".</p>'+
+        '<p class="cm-help-tip"><strong>Cadență:</strong> folosește același Date pentru toți competitorii dintr-o sesiune (e.g. toți cu 12/05/2026). La următoarea sesiune (peste 14 zile), folosește data aceea pentru toate liniile noi.</p>'+
+      '</div>'+
+    '</details>'+
   '</div>';
+}
+
+// Attached after the module renders. Reads the form, calls the
+// addCompetitorSnapshot endpoint, surfaces ok/err feedback and reloads
+// the module's data on success.
+function _wireCompetitorsForm(){
+  var f=document.getElementById('cmForm');
+  if(!f) return;
+  f.addEventListener('submit', function(e){
+    e.preventDefault();
+    if(!ACTIVE_CLIENT) return;
+    var btn=document.getElementById('cmFormSubmit');
+    var msg=document.getElementById('cmFormMsg');
+    var fd=new FormData(f);
+    var payload={
+      date:       fd.get('date'),
+      competitor: fd.get('competitor'),
+      handle:     fd.get('handle'),
+      followers:  fd.get('followers'),
+      posts:      fd.get('posts'),
+      newFollows: fd.get('newFollows'),
+      notes:      fd.get('notes')
+    };
+    btn.disabled=true; btn.textContent='Se înregistrează...'; msg.className='cm-form-msg'; msg.textContent='';
+    google.script.run
+      .withSuccessHandler(function(res){
+        msg.className='cm-form-msg ok';
+        msg.textContent='✓ Competitor adăugat. Reîncărcăm datele...';
+        // Refresh the module so the new card / ranking position shows up.
+        setTimeout(function(){ if(typeof loadData==='function') loadData(); }, 350);
+      })
+      .withFailureHandler(function(err){
+        msg.className='cm-form-msg err';
+        msg.textContent='Eroare: '+(err&&err.message?err.message:err);
+        btn.disabled=false; btn.textContent='Adaugă snapshot';
+      })
+      .addCompetitorSnapshot(_token(), ACTIVE_CLIENT, ACTIVE_PLATFORM, payload);
+  });
 }
 
 function buildCompetitorTrend_(cd){
