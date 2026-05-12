@@ -79,6 +79,8 @@ body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--text);min-h
 .sb-badge-new{background:#10b981;}
 /* Footer */
 .sb-footer{width:100%;padding:10px 0;border-top:1px solid var(--border);display:flex;flex-direction:column;align-items:center;gap:6px;flex-shrink:0;}
+.sb-footer-row{display:flex;align-items:center;justify-content:center;gap:10px;}
+body.sb-expanded .sb-footer-row{width:100%;justify-content:flex-start;}
 .op-avatar{width:32px;height:32px;background:linear-gradient(135deg,#6366f1,#8b5cf6);border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;color:#fff;cursor:pointer;flex-shrink:0;box-shadow:0 2px 8px rgba(99,102,241,0.4);transition:var(--transition-fast);}
 .op-avatar:hover{transform:scale(1.08);}
 .sb-logout-btn{width:36px;height:36px;display:flex;align-items:center;justify-content:center;border-radius:10px;background:transparent;border:none;color:var(--sub);cursor:pointer;transition:var(--transition-fast);}
@@ -96,7 +98,6 @@ body.sb-expanded .nav-item .sb-tooltip{display:none;}
 body.sb-expanded .nav-label{display:inline;}
 body.sb-expanded .sb-badge{position:static;width:auto;height:auto;border-radius:5px;background:none;}
 body.sb-expanded .sb-footer{align-items:flex-start;padding:10px 14px;}
-body.sb-expanded .sb-footer-row{display:flex;align-items:center;gap:10px;width:100%;}
 body.sb-expanded .sb-footer-info{display:block;}
 .nav-label{display:none;}
 .sb-footer-info{display:none;font-size:11px;}
@@ -1065,7 +1066,7 @@ body.module-no-filters .filters{display:none;}
 
   <!-- Footer -->
   <div class="sb-footer">
-    <div class="sb-footer-row" style="display:flex;align-items:center;gap:10px;width:100%;">
+    <div class="sb-footer-row">
       <div class="op-avatar" id="opAvatar" title="Profil">U</div>
       <div class="sb-footer-info">
         <div class="op-name-txt" id="opName">Utilizator</div>
@@ -1195,7 +1196,15 @@ var isDark=true;
 var DB_LAST_DATE=null;
 var CURRENT_DATA=null;
 
-(function(){var op=localStorage.getItem('dash_operator')||'Operator';document.getElementById('opName').textContent=op;document.getElementById('opAvatar').textContent=op.charAt(0).toUpperCase();})();
+(function(){
+  var op=localStorage.getItem('dash_operator')||'Operator';
+  document.getElementById('opName').textContent=op;
+  document.getElementById('opAvatar').textContent=op.charAt(0).toUpperCase();
+  var role=(localStorage.getItem('dash_role')||'').toLowerCase();
+  var label=role==='root'?'Admin':(role?role.charAt(0).toUpperCase()+role.slice(1):'Guest');
+  var roleEl=document.getElementById('opRole');
+  if(roleEl) roleEl.textContent=label;
+})();
 (function(){var saved=localStorage.getItem('mb_theme');if(saved==='light'){isDark=false;document.documentElement.setAttribute('data-theme','light');document.getElementById('toggleTrack').classList.remove('on');}else{isDark=true;document.getElementById('toggleTrack').classList.add('on');}})();
 document.getElementById('themeSwitch').addEventListener('click',function(){isDark=!isDark;document.documentElement.setAttribute('data-theme',isDark?'dark':'light');document.getElementById('toggleTrack').classList.toggle('on',isDark);try{localStorage.setItem('mb_theme',isDark?'dark':'light');}catch(e){}});
 
@@ -3205,10 +3214,29 @@ document.getElementById('btnRefreshDB').addEventListener('click', function(){
 });
 
 document.getElementById('btnLogout').addEventListener('click', function(){
+  var btn=this;
+  btn.disabled=true;
   var token=localStorage.getItem('dash_token');
-  if(token){ google.script.run.logout(token); }
-  localStorage.removeItem('dash_token');localStorage.removeItem('dash_token_exp');localStorage.removeItem('dash_role');
-  location.reload();
+  // Clear local session state right away so a slow logout RPC can't leave
+  // the user with a stale dashboard.
+  localStorage.removeItem('dash_token');
+  localStorage.removeItem('dash_token_exp');
+  localStorage.removeItem('dash_role');
+  localStorage.removeItem('dash_client');
+  function goToLogin(){
+    google.script.run
+      .withSuccessHandler(function(h){document.open();document.write(h);document.close();})
+      .withFailureHandler(function(){location.reload();})
+      .getLoginHtml();
+  }
+  if(token){
+    google.script.run
+      .withSuccessHandler(goToLogin)
+      .withFailureHandler(goToLogin)
+      .logout(token);
+  } else {
+    goToLogin();
+  }
 });
 
 // Sidebar platform switch — clicking a non-disabled FB or IG nav-item

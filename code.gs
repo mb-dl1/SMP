@@ -186,6 +186,10 @@ function getIndexHtml() {
   return HtmlService.createHtmlOutputFromFile('Index').getContent();
 }
 
+function getLoginHtml() {
+  return HtmlService.createHtmlOutputFromFile('Login').getContent();
+}
+
 function getBrandConfig() {
   const p = props_();
   return {
