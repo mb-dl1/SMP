@@ -1092,9 +1092,7 @@ function getCompetitorsData_(client, platform, filteredRows, COL, tz) {
     const cHandle = idx('handle');
     const cFoll   = idx('followers');
     const cPosts  = idx('posts');
-    const cLikes  = idx('avg likes');
-    const cComm   = idx('avg comments');
-    const cShar   = idx('avg shares');
+    const cNewF   = idx('new follows');
     const cNotes  = idx('notes');
     if (cDate < 0 || cName < 0) {
       return Object.assign(emptyCompetitors_(), { configured: true, self, error: 'Tab-ul competitors trebuie să conțină măcar coloanele Date și Competitor.' });
@@ -1115,27 +1113,20 @@ function getCompetitorsData_(client, platform, filteredRows, COL, tz) {
         handle:      cHandle >= 0 ? String(row[cHandle] || '').trim() : '',
         followers:   cFoll   >= 0 ? Number(row[cFoll])   || 0 : 0,
         posts:       cPosts  >= 0 ? Number(row[cPosts])  || 0 : 0,
-        avgLikes:    cLikes  >= 0 ? Number(row[cLikes])  || 0 : 0,
-        avgComments: cComm   >= 0 ? Number(row[cComm])   || 0 : 0,
-        avgShares:   cShar   >= 0 ? Number(row[cShar])   || 0 : 0,
+        newFollows:  cNewF   >= 0 ? Number(row[cNewF])   || 0 : 0,
         notes:       cNotes  >= 0 ? String(row[cNotes] || '') : ''
       });
     }
     // Sort chronologically so the trend chart joins points in order.
     snapshots.sort((a, b) => a.date.localeCompare(b.date));
 
-    // Group by competitor, expose the latest snapshot + the prior snapshot
-    // so the UI can show "+250 followers since last snapshot".
+    // Group by competitor, expose the latest snapshot + the prior snapshot.
     const byName = {};
     snapshots.forEach(s => { (byName[s.competitor] = byName[s.competitor] || []).push(s); });
-    const competitors = Object.keys(byName).sort().map(name => {
+    let competitors = Object.keys(byName).sort().map(name => {
       const series = byName[name];
       const latest = series[series.length - 1];
       const prev   = series.length > 1 ? series[series.length - 2] : null;
-      const eng    = latest.avgLikes + latest.avgComments + latest.avgShares;
-      // Engagement-per-follower * 100 — a cross-platform ER proxy that works
-      // without per-post reach data on the competitor side.
-      const er     = latest.followers > 0 ? (eng / latest.followers) * 100 : 0;
       const postsPerWeek = (latest.posts || 0) / 2; // tab cadence is biweekly (14d)
       return {
         name,
@@ -1145,11 +1136,28 @@ function getCompetitorsData_(client, platform, filteredRows, COL, tz) {
         followers:    latest.followers,
         followersΔ:   prev ? (latest.followers - prev.followers) : null,
         followersPct: prev && prev.followers > 0 ? Math.round((latest.followers - prev.followers) / prev.followers * 1000) / 10 : null,
-        engagementPerPost: Math.round(eng),
-        er,
+        newFollows:   latest.newFollows || 0,
         postsPerWeek
       };
     });
+
+    // If the operator added a row with the client's own name in the
+    // competitors tab, treat it as the "self" snapshot — merge auto-derived
+    // posts/week with manually-entered followers + new-follows numbers so
+    // the self card has the same shape as competitor cards.
+    const clientNameLc = String(client.name || '').toLowerCase();
+    const selfTabIdx   = clientNameLc ? competitors.findIndex(c => c.name.toLowerCase() === clientNameLc) : -1;
+    if (selfTabIdx >= 0) {
+      const sTab = competitors[selfTabIdx];
+      self = Object.assign({}, self, {
+        followers:    sTab.followers,
+        followersΔ:   sTab.followersΔ,
+        followersPct: sTab.followersPct,
+        newFollows:   sTab.newFollows,
+        snapshots:    sTab.snapshots
+      });
+      competitors.splice(selfTabIdx, 1);
+    }
 
     return { configured: true, snapshots, competitors, self };
   } catch (e) {
@@ -1215,6 +1223,7 @@ const COMP_HEADER_ALIASES = {
   'avg likes':    ['avg likes', 'likes', 'reactions', 'avg reactions'],
   'avg comments': ['avg comments', 'comments'],
   'avg shares':   ['avg shares', 'shares', 'reshares', 'saves'],
+  'new follows':  ['new follows', 'new followers', 'follows new', 'follows (14d)'],
   'notes':        ['notes', 'note', 'observatii', 'observații']
 };
 

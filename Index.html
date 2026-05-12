@@ -768,6 +768,15 @@ body.module-no-filters .filters{display:none;}
 .cm-trend-legend .leg .sw{width:14px;height:3px;border-radius:2px;}
 .cm-insight{margin-top:12px;padding:10px 12px;border-radius:9px;background:rgba(99,102,241,0.07);border:1px solid rgba(99,102,241,0.18);font-size:11px;line-height:1.55;color:var(--text);display:flex;align-items:flex-start;gap:8px;}
 .cm-insight-ico{flex-shrink:0;font-size:13px;line-height:1;margin-top:1px;}
+.cm-rankings{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px;}
+.cm-help{margin-top:8px;padding:18px 20px;background:rgba(99,102,241,0.04);border:1px solid var(--card-b);border-radius:var(--radius-lg);}
+.cm-help-title{font-size:12px;font-weight:700;color:var(--text);text-transform:uppercase;letter-spacing:.7px;margin-bottom:10px;}
+.cm-help-body{font-size:11.5px;line-height:1.65;color:var(--sub);display:flex;flex-direction:column;gap:8px;}
+.cm-help-body strong{color:var(--text);font-weight:700;}
+.cm-help-body code{background:var(--light);padding:1px 6px;border-radius:5px;font-family:'JetBrains Mono',monospace;font-size:10.5px;color:#a5b4fc;}
+.cm-help-body ul{margin:4px 0 4px 16px;color:var(--sub);}
+.cm-help-body li{padding:2px 0;}
+.cm-help-tip{padding:8px 10px;border-radius:7px;background:rgba(99,102,241,0.06);border:1px solid rgba(99,102,241,0.12);font-size:11px;color:var(--text);margin-top:2px;}
 
 /* Reports module */
 .rep-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;}
@@ -2820,6 +2829,7 @@ function renderCompetitorsModule(data){
   var slug=_esc(ACTIVE_CLIENT||'<slug>');
   var plat=(data.platform==='ig')?'ig':'fb';
   var tabName=slug+'-'+plat+'-competitors';
+  var helpPanel=_competitorsHelp(plat, tabName);
 
   // Empty / not-configured state: show the setup guide.
   if(!cd.configured || !cd.competitors || !cd.competitors.length){
@@ -2828,30 +2838,33 @@ function renderCompetitorsModule(data){
         '<h3>🏁 Modul Competitors - setup</h3>'+
         '<p>Pentru a activa benchmarking-ul, creează un tab numit <code>'+tabName+'</code> în același spreadsheet și adaugă o linie pentru fiecare snapshot biweekly al fiecărui competitor (1-5 competitori). Folosește exact aceleași coloane:</p>'+
         '<table>'+
-          '<tr><th>Date</th><th>Competitor</th><th>Handle</th><th>Followers</th><th>Posts</th><th>Avg Likes</th><th>Avg Comments</th><th>Avg Shares</th><th>Notes</th></tr>'+
-          '<tr><td>2026-05-12</td><td>Streamyard</td><td>@streamyard</td><td>18500</td><td>10</td><td>320</td><td>22</td><td>14</td><td>postează zilnic</td></tr>'+
-          '<tr><td>2026-05-12</td><td>Restream</td><td>@restream</td><td>22100</td><td>8</td><td>410</td><td>18</td><td>9</td><td>focus pe ads</td></tr>'+
+          '<tr><th>Date</th><th>Competitor</th><th>Handle</th><th>Followers</th><th>Posts</th><th>New Follows</th><th>Notes</th></tr>'+
+          '<tr><td>2026-05-12</td><td>Streamyard</td><td>@streamyard</td><td>18500</td><td>10</td><td>412</td><td>postează zilnic</td></tr>'+
+          '<tr><td>2026-05-12</td><td>Restream</td><td>@restream</td><td>22100</td><td>8</td><td>210</td><td>focus pe ads</td></tr>'+
         '</table>'+
-        '<p style="margin-top:14px;font-size:11px"><strong>Date</strong> = data snapshot-ului · <strong>Posts</strong> = câte postări a făcut competitorul în ultimele 14 zile · <strong>Avg Likes / Comments / Shares</strong> = media per postare în acea fereastră de 14 zile. La fiecare 2 săptămâni adaugă o linie nouă pentru fiecare competitor - graficele se actualizează automat.</p>'+
+        '<p style="margin-top:14px;font-size:11px"><strong>Date</strong> = data snapshot-ului · <strong>Posts</strong> = câte postări a făcut competitorul în ultimele 14 zile · <strong>New Follows</strong> = câți urmăritori noi a câștigat în acele 14 zile (din Meta Benchmarking pe FB; lasă gol pe IG). La fiecare 2 săptămâni adaugă o linie nouă pentru fiecare competitor - graficele se actualizează automat.</p>'+
         (cd.error?'<p style="color:#f87171;margin-top:10px">Eroare: '+_esc(cd.error)+'</p>':'')+
-      '</div>';
+      '</div>'+
+      helpPanel;
     return;
   }
 
-  // Build the renderable list: self first, then competitors.
+  // Build the renderable list: self first, then competitors. Option A
+  // scope: scale (followers), growth (delta + new follows), cadence
+  // (posts/week). No engagement metrics in this module.
   var self=cd.self||{};
+  var hasSelfData = self && (self.posts>0 || self.followers>0);
   var entries=[];
-  if(self && (self.posts>0 || self.avgLikes>0)){
+  if(hasSelfData){
     entries.push({
       name:        (self.name||'Tu')+' (tu)',
       handle:      self.selfPeriod ? 'ultimele 14 zile · '+self.selfPeriod : '',
       followers:   self.followers||0,
-      followersΔ:  null,
-      followersPct:null,
-      engPerPost:  self.engagementPerPost||0,
+      followersΔ:  self['followersΔ']===undefined?null:self['followersΔ'],
+      followersPct:self.followersPct===undefined?null:self.followersPct,
+      newFollows:  self.newFollows||0,
       postsPerWeek:self.postsPerWeek||0,
       posts:       self.posts||0,
-      er:          self.er||0,
       isSelf:      true
     });
   }
@@ -2862,16 +2875,17 @@ function renderCompetitorsModule(data){
       followers:   c.followers,
       followersΔ:  c['followersΔ'],
       followersPct:c.followersPct,
-      engPerPost:  c.engagementPerPost,
+      newFollows:  c.newFollows||0,
       postsPerWeek:c.postsPerWeek,
       posts:       c.latest?c.latest.posts:0,
-      er:          c.er,
       isSelf:      false
     });
   });
 
-  // Snapshot cards.
   var palette=['#6366f1','#ec4899','#f59e0b','#06b6d4','#10b981','#a78bfa'];
+
+  // Snapshot cards: Followers + Δ pill + New Follows + Posts/week. No
+  // engagement, no ER.
   var cards=entries.map(function(e,i){
     var color=e.isSelf?'#a5b4fc':palette[(i)%palette.length];
     var dot='<span class="dot" style="background:'+color+'"></span>';
@@ -2883,62 +2897,69 @@ function renderCompetitorsModule(data){
       var sign=d>0?'+':'';
       deltaPill='<span class="delta '+cls+'">'+sign+fmt(d)+(p!==null?' ('+sign+p+'%)':'')+'</span>';
     }
+    var newFollowsRow = e.newFollows>0
+      ? '<div class="cm-card-row"><span>Urmăritori noi (14d)</span><strong>+'+fmt(e.newFollows)+'</strong></div>'
+      : '';
     return '<div class="cm-card '+(e.isSelf?'self':'')+'">'+
       '<div class="cm-card-name">'+dot+_esc(e.name)+'</div>'+
       (e.handle?'<div class="cm-card-handle">'+_esc(e.handle)+'</div>':'')+
-      (e.followers || !e.isSelf
-        ? '<div class="cm-card-row"><span>Followers</span><span><strong>'+followersStr+'</strong>'+deltaPill+'</span></div>'
-        : '')+
-      '<div class="cm-card-row"><span>Engagement / post</span><strong>'+fmt(e.engPerPost)+'</strong></div>'+
+      '<div class="cm-card-row"><span>Followers</span><span><strong>'+followersStr+'</strong>'+deltaPill+'</span></div>'+
+      newFollowsRow+
       '<div class="cm-card-row"><span>Posts / săptămână</span><strong>'+e.postsPerWeek.toFixed(1)+'</strong></div>'+
-      '<div class="cm-card-row"><span>ER</span><strong>'+e.er.toFixed(2)+'%</strong></div>'+
     '</div>';
   }).join('');
 
-  // Engagement-per-post ranking bars.
-  var maxEng=Math.max.apply(null, entries.map(function(e){return e.engPerPost||0;}))||1;
-  var engBars=entries.slice().sort(function(a,b){return b.engPerPost-a.engPerPost;}).map(function(e){
-    var pct=Math.max(4, Math.round((e.engPerPost/maxEng)*100));
-    return '<div class="cm-bar-row '+(e.isSelf?'self':'')+'">'+
-      '<div class="cm-bar-name '+(e.isSelf?'self':'')+'" title="'+_esc(e.name)+'">'+_esc(e.name)+'</div>'+
-      '<div class="cm-bar-track"><div class="cm-bar-fill" style="width:'+pct+'%"></div></div>'+
-      '<div class="cm-bar-val">'+fmt(e.engPerPost)+'</div>'+
-    '</div>';
-  }).join('');
+  // Three rankings — followers, posts/week, growth velocity (new follows).
+  function rankingBars(metric, formatter){
+    var max=Math.max.apply(null, entries.map(function(e){return e[metric]||0;}))||1;
+    return entries.slice().sort(function(a,b){return (b[metric]||0)-(a[metric]||0);}).map(function(e){
+      var v=e[metric]||0;
+      var pct=Math.max(2, Math.round((v/max)*100));
+      return '<div class="cm-bar-row '+(e.isSelf?'self':'')+'">'+
+        '<div class="cm-bar-name '+(e.isSelf?'self':'')+'" title="'+_esc(e.name)+'">'+_esc(e.name)+'</div>'+
+        '<div class="cm-bar-track"><div class="cm-bar-fill" style="width:'+pct+'%"></div></div>'+
+        '<div class="cm-bar-val">'+formatter(v)+'</div>'+
+      '</div>';
+    }).join('');
+  }
+  var followersBars   = rankingBars('followers',   function(v){return v>0?fmt(v):'-';});
+  var postsBars       = rankingBars('postsPerWeek',function(v){return v.toFixed(1);});
+  var hasAnyNewFollows= entries.some(function(e){return e.newFollows>0;});
+  var velocityBars    = hasAnyNewFollows
+    ? rankingBars('newFollows', function(v){return v>0?'+'+fmt(v):'-';})
+    : '';
 
-  // Posts/week ranking bars.
-  var maxPosts=Math.max.apply(null, entries.map(function(e){return e.postsPerWeek||0;}))||1;
-  var postBars=entries.slice().sort(function(a,b){return b.postsPerWeek-a.postsPerWeek;}).map(function(e){
-    var pct=Math.max(4, Math.round((e.postsPerWeek/maxPosts)*100));
-    return '<div class="cm-bar-row '+(e.isSelf?'self':'')+'">'+
-      '<div class="cm-bar-name '+(e.isSelf?'self':'')+'" title="'+_esc(e.name)+'">'+_esc(e.name)+'</div>'+
-      '<div class="cm-bar-track"><div class="cm-bar-fill" style="width:'+pct+'%"></div></div>'+
-      '<div class="cm-bar-val">'+e.postsPerWeek.toFixed(1)+'</div>'+
-    '</div>';
-  }).join('');
-
-  // Auto-insight: pick the most striking comparison between self and the
-  // top competitor (by engagement per post).
+  // Auto-insight — scale / growth / cadence. No engagement.
   var insight='';
   var selfEntry=entries.find(function(e){return e.isSelf;});
   var competitorEntries=entries.filter(function(e){return !e.isSelf;});
   if(selfEntry && competitorEntries.length){
-    var topEng=competitorEntries.slice().sort(function(a,b){return b.engPerPost-a.engPerPost;})[0];
-    var topFreq=competitorEntries.slice().sort(function(a,b){return b.postsPerWeek-a.postsPerWeek;})[0];
-    if(topEng.engPerPost > 0){
-      var engPct = selfEntry.engPerPost>0 ? Math.round((selfEntry.engPerPost - topEng.engPerPost)/topEng.engPerPost*100) : null;
-      if(engPct!==null && engPct>=15) insight='Engagement-ul tău per postare este cu <strong>+'+engPct+'%</strong> peste '+_esc(topEng.name)+'. Postările tale individuale performează mai bine - concentrează-te pe scalare.';
-      else if(engPct!==null && engPct<=-15) insight=_esc(topEng.name)+' generează cu <strong>'+Math.abs(engPct)+'%</strong> mai mult engagement per postare decât tine. Verifică ce formate folosesc.';
+    var topFollowers=competitorEntries.slice().sort(function(a,b){return b.followers-a.followers;})[0];
+    var topFreq     =competitorEntries.slice().sort(function(a,b){return b.postsPerWeek-a.postsPerWeek;})[0];
+    var topVelocity =competitorEntries.slice().sort(function(a,b){return b.newFollows-a.newFollows;})[0];
+
+    // Growth velocity beats everything if both sides have data.
+    if(!insight && selfEntry.newFollows>0 && topVelocity && topVelocity.newFollows>0){
+      var velRatio = topVelocity.newFollows / Math.max(1, selfEntry.newFollows);
+      if(velRatio >= 2)   insight=_esc(topVelocity.name)+' crește audiența de <strong>'+velRatio.toFixed(1)+'×</strong> mai rapid decât tine în ultimele 14 zile (+'+fmt(topVelocity.newFollows)+' vs +'+fmt(selfEntry.newFollows)+').';
+      else if(velRatio <= 0.5) insight='Crești audiența de <strong>'+(1/velRatio).toFixed(1)+'×</strong> mai rapid decât '+_esc(topVelocity.name)+' (+'+fmt(selfEntry.newFollows)+' vs +'+fmt(topVelocity.newFollows)+' new follows / 14d). Momentum bun, ține cadența.';
     }
-    if(!insight && topFreq.postsPerWeek > 0 && selfEntry.postsPerWeek > 0){
+    // Cadence comparison.
+    if(!insight && topFreq && topFreq.postsPerWeek>0 && selfEntry.postsPerWeek>0){
       var ratio = topFreq.postsPerWeek / selfEntry.postsPerWeek;
-      if(ratio >= 1.8) insight=_esc(topFreq.name)+' postează de <strong>'+ratio.toFixed(1)+'×</strong> mai des decât tine ('+topFreq.postsPerWeek.toFixed(1)+' vs '+selfEntry.postsPerWeek.toFixed(1)+' posts/săptămână). Crește cadența sau acceptă diferența ca strategie deliberată.';
-      else if(ratio <= 0.55) insight='Postezi de <strong>'+(1/ratio).toFixed(1)+'×</strong> mai des decât '+_esc(topFreq.name)+'. Asigură-te că volumul tău nu sacrifică calitatea per-postare.';
+      if(ratio >= 1.8)         insight=_esc(topFreq.name)+' postează de <strong>'+ratio.toFixed(1)+'×</strong> mai des decât tine ('+topFreq.postsPerWeek.toFixed(1)+' vs '+selfEntry.postsPerWeek.toFixed(1)+' posts/săptămână). Crește cadența sau acceptă diferența ca strategie deliberată.';
+      else if(ratio <= 0.55)    insight='Postezi de <strong>'+(1/ratio).toFixed(1)+'×</strong> mai des decât '+_esc(topFreq.name)+' ('+selfEntry.postsPerWeek.toFixed(1)+' vs '+topFreq.postsPerWeek.toFixed(1)+' posts/săptămână).';
     }
-    if(!insight) insight='Performanța ta este comparabilă cu a competitorilor monitorizați. Diferențiază-te prin format sau conținut, nu prin volum.';
+    // Scale comparison (followers).
+    if(!insight && topFollowers && topFollowers.followers>0 && selfEntry.followers>0){
+      var sRatio = topFollowers.followers / selfEntry.followers;
+      if(sRatio >= 2)          insight=_esc(topFollowers.name)+' are o audiență de <strong>'+sRatio.toFixed(1)+'×</strong> mai mare ('+fmt(topFollowers.followers)+' vs '+fmt(selfEntry.followers)+' urmăritori).';
+      else if(sRatio <= 0.5)    insight='Audiența ta este de <strong>'+(1/sRatio).toFixed(1)+'×</strong> mai mare decât a lui '+_esc(topFollowers.name)+'. Profită de scala pentru distribuție.';
+    }
+    if(!insight) insight='Ești comparabil cu competitorii pe scala audienței și cadență. Diferențiază-te prin format și conținut.';
   }
 
-  // Follower-trend chart (SVG line per competitor).
+  // Follower-trend chart (SVG line per competitor + self if available).
   var trendSvg=buildCompetitorTrend_(cd);
 
   main.innerHTML=
@@ -2950,11 +2971,50 @@ function renderCompetitorsModule(data){
       (trendSvg
         ? '<div><div class="section-title">📈 Creșterea audienței</div><div class="glass-card">'+trendSvg+'</div></div>'
         : '')+
-      '<div class="two-col">'+
-        '<div><div class="section-title">💬 Engagement per postare</div><div class="glass-card"><div class="cm-bars">'+engBars+'</div></div></div>'+
-        '<div><div class="section-title">📅 Frecvența postării</div><div class="glass-card"><div class="cm-bars">'+postBars+'</div></div></div>'+
+      '<div class="cm-rankings">'+
+        '<div><div class="section-title">👥 Audiență (followers)</div><div class="glass-card"><div class="cm-bars">'+followersBars+'</div></div></div>'+
+        '<div><div class="section-title">📅 Frecvența postării</div><div class="glass-card"><div class="cm-bars">'+postsBars+'</div></div></div>'+
+        (velocityBars
+          ? '<div><div class="section-title">🚀 Viteza de creștere</div><div class="glass-card"><div class="cm-bars">'+velocityBars+'</div></div></div>'
+          : '')+
       '</div>'+
+      helpPanel+
     '</div>';
+}
+
+// Always-visible help panel rendered under the data — explains the tab
+// schema and how the operator fills it for each platform.
+function _competitorsHelp(plat, tabName){
+  var platformGuide = plat==='fb'
+    ? '<div><strong>Facebook</strong> · Meta Business Suite → Insights → Benchmarking'+
+        '<ul>'+
+          '<li><code>Page name</code> → coloana <strong>Competitor</strong></li>'+
+          '<li><code>@handle</code> → coloana <strong>Handle</strong> (manual)</li>'+
+          '<li><code>Followers</code> → coloana <strong>Followers</strong></li>'+
+          '<li><code>Published Content</code> → coloana <strong>Posts</strong></li>'+
+          '<li><code>Follows</code> → coloana <strong>New Follows</strong></li>'+
+        '</ul>'+
+      '</div>'
+    : '<div><strong>Instagram</strong> · Phlanx + profilul public'+
+        '<ul>'+
+          '<li>Profile name → coloana <strong>Competitor</strong></li>'+
+          '<li>@username → coloana <strong>Handle</strong></li>'+
+          '<li>Numărul de followers din profil → coloana <strong>Followers</strong></li>'+
+          '<li>Numără manual postările din grid în ultimele 14 zile → coloana <strong>Posts</strong></li>'+
+          '<li>New Follows nu este disponibil public pe IG; lasă coloana goală.</li>'+
+        '</ul>'+
+      '</div>';
+
+  return '<div class="cm-help">'+
+    '<div class="cm-help-title">📖 Cum adaug un competitor</div>'+
+    '<div class="cm-help-body">'+
+      '<p>Tab name: <code>'+_esc(tabName)+'</code>. La fiecare 2 săptămâni, deschide tab-ul și adaugă câte o linie pentru fiecare competitor (1-5).</p>'+
+      '<p><strong>Coloanele de completat:</strong> Date · Competitor · Handle · Followers · Posts · New Follows · Notes (opțional)</p>'+
+      platformGuide+
+      '<p class="cm-help-tip"><strong>Pro tip:</strong> dacă vrei să apară și brandul tău pe carduri și în ranking-uri cu același tip de date (Followers absolut, New Follows), adaugă o linie cu <strong>Competitor</strong> = numele exact al clientului. Dashboard-ul o marchează automat ca "tu".</p>'+
+      '<p class="cm-help-tip"><strong>Format date:</strong> folosește același date pentru toți competitorii dintr-o sesiune (e.g. toți cu 12/05/2026). La următoarea sesiune (peste 14 zile), folosește data aceea pentru toate liniile noi.</p>'+
+    '</div>'+
+  '</div>';
 }
 
 function buildCompetitorTrend_(cd){
