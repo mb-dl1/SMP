@@ -21,8 +21,8 @@ const PROP = {
 // the qr (query) tab for content metrics and the fl tab for follower growth.
 const PLATFORMS = ['fb', 'ig'];
 const TAB_SUFFIX = {
-  fb: { qr: '-fb-qr', followers: '-fb-fl' },
-  ig: { qr: '-ig-qr', followers: '-ig-fl' }
+  fb: { qr: '-fb-qr', followers: '-fb-fl', competitors: '-fb-competitors' },
+  ig: { qr: '-ig-qr', followers: '-ig-fl', competitors: '-ig-competitors' }
 };
 const AUDIT_TAB  = '_audit-log';
 const BUGS_TAB   = '_bug-reports';
@@ -611,7 +611,8 @@ function getDashboardData(filters, token, clientId, platform) {
                            .sort((a, b) => b.avgReach - a.avgReach)
                            .slice(0, 12)
     },
-    followersData: getFollowersData_(filters, client, plat),
+    followersData:   getFollowersData_(filters, client, plat),
+    competitorsData: getCompetitorsData_(client, plat, filtered, COL, tz),
     platform: plat,
     countries:  COL.country != null ? uniqueList_(rows.map(r => r[COL.country]), ['Unknown', 'Country']) : ['Toate'],
     postTypes:  COL.tip     != null ? uniqueList_(rows.map(r => normalizePostType_(r[COL.tip])), ['Tip']) : ['Toate'],
@@ -782,7 +783,8 @@ function emptyDashboardResponse_() {
     ],
     reachStats: { n: 0, median: 0, avg: 0, p90: 0, max: 0, paretoShare: 0, paretoPosts: 0 },
     topics: { totalPosts: 0, postsWithHashtag: 0, uniqueHashtags: 0, topHashtags: [] },
-    followersData: emptyFollowers_(),
+    followersData:   emptyFollowers_(),
+    competitorsData: emptyCompetitors_(),
     countries: ['Toate'], postTypes: ['Toate'],
     dbLastUpdate: ''
   };
@@ -1051,6 +1053,170 @@ function parseFollowersDate_(v) {
   d.setHours(0, 0, 0, 0);
   return d;
 }
+
+// ── COMPETITORS (manual biweekly snapshots) ─────────────
+// Tab layout: <slug>-<platform>-competitors. Header row in row 1 with
+// columns (any order, case-insensitive):
+//   Date | Competitor | Handle | Followers | Posts | Avg Likes
+//   | Avg Comments | Avg Shares | Notes
+// Each row is one biweekly snapshot for one competitor. The operator
+// just appends rows; the dashboard reads the whole tab and groups by
+// competitor name.
+function emptyCompetitors_() {
+  return { configured: false, snapshots: [], competitors: [], self: null };
+}
+
+function getCompetitorsData_(client, platform, filteredRows, COL, tz) {
+  try {
+    const plat  = normalizePlatform_(platform);
+    const sheet = clientTab_(client, TAB_SUFFIX[plat].competitors);
+    const self  = buildCompetitorSelf_(filteredRows, COL, tz, client);
+    if (!sheet) return Object.assign(emptyCompetitors_(), { self });
+
+    const lastCol = sheet.getLastColumn();
+    const lastRow = sheet.getLastRow();
+    if (lastCol < 2 || lastRow < 2) return Object.assign(emptyCompetitors_(), { self });
+
+    const matrix = sheet.getRange(1, 1, lastRow, lastCol).getValues();
+    const header = matrix[0].map(h => String(h == null ? '' : h).trim().toLowerCase());
+    const idx = name => {
+      const aliases = COMP_HEADER_ALIASES[name] || [name];
+      for (const a of aliases) {
+        const i = header.indexOf(a);
+        if (i >= 0) return i;
+      }
+      return -1;
+    };
+    const cDate   = idx('date');
+    const cName   = idx('competitor');
+    const cHandle = idx('handle');
+    const cFoll   = idx('followers');
+    const cPosts  = idx('posts');
+    const cLikes  = idx('avg likes');
+    const cComm   = idx('avg comments');
+    const cShar   = idx('avg shares');
+    const cNotes  = idx('notes');
+    if (cDate < 0 || cName < 0) {
+      return Object.assign(emptyCompetitors_(), { configured: true, self, error: 'Tab-ul competitors trebuie să conțină măcar coloanele Date și Competitor.' });
+    }
+
+    const snapshots = [];
+    for (let r = 1; r < lastRow; r++) {
+      const row  = matrix[r];
+      const name = String(row[cName] || '').trim();
+      if (!name) continue;
+      const dRaw = row[cDate];
+      const d    = dRaw instanceof Date ? dRaw : (dRaw ? new Date(dRaw) : null);
+      if (!d || isNaN(d.getTime())) continue;
+      snapshots.push({
+        date:        Utilities.formatDate(d, tz, 'yyyy-MM-dd'),
+        dateLabel:   Utilities.formatDate(d, tz, 'dd/MM/yyyy'),
+        competitor:  name,
+        handle:      cHandle >= 0 ? String(row[cHandle] || '').trim() : '',
+        followers:   cFoll   >= 0 ? Number(row[cFoll])   || 0 : 0,
+        posts:       cPosts  >= 0 ? Number(row[cPosts])  || 0 : 0,
+        avgLikes:    cLikes  >= 0 ? Number(row[cLikes])  || 0 : 0,
+        avgComments: cComm   >= 0 ? Number(row[cComm])   || 0 : 0,
+        avgShares:   cShar   >= 0 ? Number(row[cShar])   || 0 : 0,
+        notes:       cNotes  >= 0 ? String(row[cNotes] || '') : ''
+      });
+    }
+    // Sort chronologically so the trend chart joins points in order.
+    snapshots.sort((a, b) => a.date.localeCompare(b.date));
+
+    // Group by competitor, expose the latest snapshot + the prior snapshot
+    // so the UI can show "+250 followers since last snapshot".
+    const byName = {};
+    snapshots.forEach(s => { (byName[s.competitor] = byName[s.competitor] || []).push(s); });
+    const competitors = Object.keys(byName).sort().map(name => {
+      const series = byName[name];
+      const latest = series[series.length - 1];
+      const prev   = series.length > 1 ? series[series.length - 2] : null;
+      const eng    = latest.avgLikes + latest.avgComments + latest.avgShares;
+      // Engagement-per-follower * 100 — a cross-platform ER proxy that works
+      // without per-post reach data on the competitor side.
+      const er     = latest.followers > 0 ? (eng / latest.followers) * 100 : 0;
+      const postsPerWeek = (latest.posts || 0) / 2; // tab cadence is biweekly (14d)
+      return {
+        name,
+        handle:       latest.handle,
+        snapshots:    series,
+        latest,
+        followers:    latest.followers,
+        followersΔ:   prev ? (latest.followers - prev.followers) : null,
+        followersPct: prev && prev.followers > 0 ? Math.round((latest.followers - prev.followers) / prev.followers * 1000) / 10 : null,
+        engagementPerPost: Math.round(eng),
+        er,
+        postsPerWeek
+      };
+    });
+
+    return { configured: true, snapshots, competitors, self };
+  } catch (e) {
+    Logger.log('getCompetitorsData_ error: ' + e.message + '\n' + e.stack);
+    return Object.assign(emptyCompetitors_(), { error: e.message });
+  }
+}
+
+// Derive the client's own biweekly snapshot from the qr tab so the
+// comparison cards never lag behind. Uses the last 14 days from the
+// most recent date in `filteredRows` (or "now" if filtering yielded
+// nothing).
+function buildCompetitorSelf_(filteredRows, COL, tz, client) {
+  if (!filteredRows || !filteredRows.length || !COL) {
+    return { name: client.name, posts: 0, avgLikes: 0, avgComments: 0, avgShares: 0, engagementPerPost: 0, er: 0, postsPerWeek: 0, followers: 0 };
+  }
+  // Most recent date in the filtered set.
+  let maxDate = null;
+  filteredRows.forEach(r => {
+    const d = r[COL.data] instanceof Date ? r[COL.data] : (r[COL.data] ? new Date(r[COL.data]) : null);
+    if (d && !isNaN(d.getTime()) && (!maxDate || d > maxDate)) maxDate = d;
+  });
+  if (!maxDate) maxDate = new Date();
+  const lower = new Date(maxDate.getTime() - 14 * 24 * 60 * 60 * 1000);
+  let posts = 0, reach = 0, likes = 0, comments = 0, shares = 0;
+  filteredRows.forEach(r => {
+    const d = r[COL.data] instanceof Date ? r[COL.data] : (r[COL.data] ? new Date(r[COL.data]) : null);
+    if (!d || d < lower || d > maxDate) return;
+    posts++;
+    reach    += Number(r[COL.reach])     || 0;
+    likes    += Number(r[COL.reactions]) || 0;
+    comments += Number(r[COL.comments])  || 0;
+    shares   += Number(r[COL.shares])    || 0;
+  });
+  const avgLikes    = posts > 0 ? Math.round(likes    / posts) : 0;
+  const avgComments = posts > 0 ? Math.round(comments / posts) : 0;
+  const avgShares   = posts > 0 ? Math.round(shares   / posts) : 0;
+  const engPerPost  = avgLikes + avgComments + avgShares;
+  // ER proxy on the self side uses reach (we have it). This is the *real*
+  // ER — the competitor proxy uses engagement/followers because we don't
+  // have their reach.
+  const er          = reach > 0 ? ((likes + comments + shares) / reach) * 100 : 0;
+  return {
+    name:        client.name,
+    posts,
+    avgLikes,
+    avgComments,
+    avgShares,
+    engagementPerPost: engPerPost,
+    er,
+    postsPerWeek:      posts / 2,
+    followers:         0,                       // we don't surface this on self for now
+    selfPeriod:        Utilities.formatDate(lower, tz, 'dd/MM/yyyy') + ' - ' + Utilities.formatDate(maxDate, tz, 'dd/MM/yyyy')
+  };
+}
+
+const COMP_HEADER_ALIASES = {
+  'date':         ['date', 'data', 'snapshot date'],
+  'competitor':   ['competitor', 'name', 'brand'],
+  'handle':       ['handle', '@', 'username', 'url'],
+  'followers':    ['followers', 'urmaritori', 'urmăritori'],
+  'posts':        ['posts', 'postari', 'postări', 'posts (14d)'],
+  'avg likes':    ['avg likes', 'likes', 'reactions', 'avg reactions'],
+  'avg comments': ['avg comments', 'comments'],
+  'avg shares':   ['avg shares', 'shares', 'reshares', 'saves'],
+  'notes':        ['notes', 'note', 'observatii', 'observații']
+};
 
 function emptyFollowers_() {
   return {

@@ -733,6 +733,42 @@ body.module-no-filters .filters{display:none;}
 .mod-empty-kpi-label{font-size:9px;font-weight:700;color:var(--sub);text-transform:uppercase;letter-spacing:.6px;margin-bottom:6px;}
 .mod-empty-kpi-val{font-family:'JetBrains Mono',monospace;font-size:18px;font-weight:700;color:var(--sub);}
 
+/* ── Competitors module ── */
+.cm-empty{padding:32px 28px;background:var(--card);backdrop-filter:blur(16px);border:1px dashed var(--card-b);border-radius:var(--radius-lg);color:var(--text);line-height:1.7;}
+.cm-empty h3{font-size:14px;margin-bottom:8px;color:var(--text);}
+.cm-empty p{color:var(--sub);font-size:12px;}
+.cm-empty code{background:var(--light);padding:1px 6px;border-radius:5px;font-family:'JetBrains Mono',monospace;font-size:11px;color:#a5b4fc;}
+.cm-empty table{margin-top:14px;border-collapse:collapse;font-size:11px;color:var(--text);}
+.cm-empty th,.cm-empty td{padding:7px 12px;border:1px solid var(--border);text-align:left;font-weight:500;}
+.cm-empty th{background:rgba(99,102,241,0.08);color:#a5b4fc;font-weight:700;text-transform:uppercase;font-size:9px;letter-spacing:.6px;}
+.cm-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-bottom:18px;}
+.cm-card{background:var(--card);backdrop-filter:blur(16px);border:1px solid var(--card-b);border-radius:var(--radius-lg);padding:16px;display:flex;flex-direction:column;gap:7px;position:relative;overflow:hidden;}
+.cm-card.self{border-color:rgba(99,102,241,0.45);box-shadow:inset 0 1px 0 rgba(165,180,252,0.15);}
+.cm-card.self::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,#6366f1,#8b5cf6);}
+.cm-card-name{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;color:var(--text);}
+.cm-card-name .dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;}
+.cm-card-handle{font-size:10px;color:var(--sub);font-family:'JetBrains Mono',monospace;}
+.cm-card-row{display:grid;grid-template-columns:1fr auto;font-size:11px;color:var(--sub);margin-top:6px;align-items:baseline;}
+.cm-card-row strong{font-family:'JetBrains Mono',monospace;font-size:13px;font-weight:700;color:var(--text);}
+.cm-card-row .delta{font-family:'JetBrains Mono',monospace;font-size:9px;font-weight:700;padding:2px 6px;border-radius:999px;margin-left:6px;}
+.cm-card-row .delta.pos{background:rgba(16,185,129,0.14);color:#34d399;}
+.cm-card-row .delta.neg{background:rgba(239,68,68,0.14);color:#f87171;}
+.cm-card-row .delta.neu{background:rgba(148,163,184,0.12);color:var(--sub);}
+.cm-bars{display:flex;flex-direction:column;gap:8px;}
+.cm-bar-row{display:grid;grid-template-columns:130px 1fr 70px;gap:10px;align-items:center;font-size:11px;}
+.cm-bar-name{color:var(--text);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.cm-bar-name.self{color:#a5b4fc;}
+.cm-bar-track{height:14px;background:var(--light);border-radius:5px;overflow:hidden;}
+.cm-bar-fill{height:100%;border-radius:5px;background:linear-gradient(90deg,#6366f1,#8b5cf6);transition:width .7s cubic-bezier(0.4,0,0.2,1);}
+.cm-bar-row.self .cm-bar-fill{background:linear-gradient(90deg,#34d399,#10b981);}
+.cm-bar-val{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--sub);text-align:right;font-weight:700;}
+.cm-trend{display:block;width:100%;height:240px;}
+.cm-trend-legend{display:flex;flex-wrap:wrap;gap:14px;font-size:11px;color:var(--sub);margin-top:8px;}
+.cm-trend-legend .leg{display:inline-flex;align-items:center;gap:6px;}
+.cm-trend-legend .leg .sw{width:14px;height:3px;border-radius:2px;}
+.cm-insight{margin-top:12px;padding:10px 12px;border-radius:9px;background:rgba(99,102,241,0.07);border:1px solid rgba(99,102,241,0.18);font-size:11px;line-height:1.55;color:var(--text);display:flex;align-items:flex-start;gap:8px;}
+.cm-insight-ico{flex-shrink:0;font-size:13px;line-height:1;margin-top:1px;}
+
 /* Reports module */
 .rep-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;}
 .rep-card{background:var(--card);backdrop-filter:blur(16px);border:1px solid var(--card-b);border-radius:var(--radius-lg);padding:20px;display:flex;flex-direction:column;gap:10px;}
@@ -1760,6 +1796,7 @@ function switchPlatform(p){
 var MODULES=[
   {id:'content', label:'Content',     icon:'<svg viewBox="0 0 24 24"><path d="M3 3h18v4H3z"/><path d="M3 11h12v10H3z"/><path d="M17 11h4v10h-4z"/></svg>'},
   {id:'audience',label:'Audience',    icon:'<svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>'},
+  {id:'competitors',label:'Competitors',icon:'<svg viewBox="0 0 24 24"><rect x="3" y="13" width="5" height="8" rx="1"/><rect x="9.5" y="8" width="5" height="13" rx="1"/><rect x="16" y="4" width="5" height="17" rx="1"/></svg>'},
   {id:'ads',     label:'Meta Ads',    icon:'<svg viewBox="0 0 24 24"><path d="M3 11l18-7-7 18-2-9-9-2z"/></svg>', badge:'Soon'},
   {id:'goals',   label:'Goals',       icon:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>', badge:'Soon'},
   {id:'reports', label:'Reports',     icon:'<svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M16 13H8"/><path d="M16 17H8"/><path d="M10 9H8"/></svg>'},
@@ -2090,6 +2127,7 @@ function closeDbPopover(){
 function renderActiveModule(data){
   switch(ACTIVE_MODULE){
     case 'audience':    renderAudienceModule(data); break;
+    case 'competitors': renderCompetitorsModule(data); break;
     case 'ads':         renderAdsModule(); break;
     case 'goals':       renderGoalsModule(); break;
     case 'reports':     renderReportsModule(); break;
@@ -2773,6 +2811,199 @@ function renderTopList(items, wrapId, withFlag){
       '<div class="tc-pct">'+it.pct.toFixed(1)+'%</div>'+
     '</div>';
   }).join('');
+}
+
+/* ── Competitors module ── */
+function renderCompetitorsModule(data){
+  var cd=data.competitorsData||{};
+  var main=document.getElementById('mainContent');
+  var slug=_esc(ACTIVE_CLIENT||'<slug>');
+  var plat=(data.platform==='ig')?'ig':'fb';
+  var tabName=slug+'-'+plat+'-competitors';
+
+  // Empty / not-configured state: show the setup guide.
+  if(!cd.configured || !cd.competitors || !cd.competitors.length){
+    main.innerHTML=
+      '<div class="cm-empty">'+
+        '<h3>🏁 Modul Competitors - setup</h3>'+
+        '<p>Pentru a activa benchmarking-ul, creează un tab numit <code>'+tabName+'</code> în același spreadsheet și adaugă o linie pentru fiecare snapshot biweekly al fiecărui competitor (1-5 competitori). Folosește exact aceleași coloane:</p>'+
+        '<table>'+
+          '<tr><th>Date</th><th>Competitor</th><th>Handle</th><th>Followers</th><th>Posts</th><th>Avg Likes</th><th>Avg Comments</th><th>Avg Shares</th><th>Notes</th></tr>'+
+          '<tr><td>2026-05-12</td><td>Streamyard</td><td>@streamyard</td><td>18500</td><td>10</td><td>320</td><td>22</td><td>14</td><td>postează zilnic</td></tr>'+
+          '<tr><td>2026-05-12</td><td>Restream</td><td>@restream</td><td>22100</td><td>8</td><td>410</td><td>18</td><td>9</td><td>focus pe ads</td></tr>'+
+        '</table>'+
+        '<p style="margin-top:14px;font-size:11px"><strong>Date</strong> = data snapshot-ului · <strong>Posts</strong> = câte postări a făcut competitorul în ultimele 14 zile · <strong>Avg Likes / Comments / Shares</strong> = media per postare în acea fereastră de 14 zile. La fiecare 2 săptămâni adaugă o linie nouă pentru fiecare competitor - graficele se actualizează automat.</p>'+
+        (cd.error?'<p style="color:#f87171;margin-top:10px">Eroare: '+_esc(cd.error)+'</p>':'')+
+      '</div>';
+    return;
+  }
+
+  // Build the renderable list: self first, then competitors.
+  var self=cd.self||{};
+  var entries=[];
+  if(self && (self.posts>0 || self.avgLikes>0)){
+    entries.push({
+      name:        (self.name||'Tu')+' (tu)',
+      handle:      self.selfPeriod ? 'ultimele 14 zile · '+self.selfPeriod : '',
+      followers:   self.followers||0,
+      followersΔ:  null,
+      followersPct:null,
+      engPerPost:  self.engagementPerPost||0,
+      postsPerWeek:self.postsPerWeek||0,
+      posts:       self.posts||0,
+      er:          self.er||0,
+      isSelf:      true
+    });
+  }
+  cd.competitors.forEach(function(c){
+    entries.push({
+      name:        c.name,
+      handle:      c.handle||'',
+      followers:   c.followers,
+      followersΔ:  c['followersΔ'],
+      followersPct:c.followersPct,
+      engPerPost:  c.engagementPerPost,
+      postsPerWeek:c.postsPerWeek,
+      posts:       c.latest?c.latest.posts:0,
+      er:          c.er,
+      isSelf:      false
+    });
+  });
+
+  // Snapshot cards.
+  var palette=['#6366f1','#ec4899','#f59e0b','#06b6d4','#10b981','#a78bfa'];
+  var cards=entries.map(function(e,i){
+    var color=e.isSelf?'#a5b4fc':palette[(i)%palette.length];
+    var dot='<span class="dot" style="background:'+color+'"></span>';
+    var followersStr=e.followers?fmt(e.followers):'-';
+    var deltaPill='';
+    if(e.followersΔ!==null && e.followersΔ!==undefined){
+      var d=e.followersΔ, p=e.followersPct;
+      var cls=d>0?'pos':(d<0?'neg':'neu');
+      var sign=d>0?'+':'';
+      deltaPill='<span class="delta '+cls+'">'+sign+fmt(d)+(p!==null?' ('+sign+p+'%)':'')+'</span>';
+    }
+    return '<div class="cm-card '+(e.isSelf?'self':'')+'">'+
+      '<div class="cm-card-name">'+dot+_esc(e.name)+'</div>'+
+      (e.handle?'<div class="cm-card-handle">'+_esc(e.handle)+'</div>':'')+
+      (e.followers || !e.isSelf
+        ? '<div class="cm-card-row"><span>Followers</span><span><strong>'+followersStr+'</strong>'+deltaPill+'</span></div>'
+        : '')+
+      '<div class="cm-card-row"><span>Engagement / post</span><strong>'+fmt(e.engPerPost)+'</strong></div>'+
+      '<div class="cm-card-row"><span>Posts / săptămână</span><strong>'+e.postsPerWeek.toFixed(1)+'</strong></div>'+
+      '<div class="cm-card-row"><span>ER</span><strong>'+e.er.toFixed(2)+'%</strong></div>'+
+    '</div>';
+  }).join('');
+
+  // Engagement-per-post ranking bars.
+  var maxEng=Math.max.apply(null, entries.map(function(e){return e.engPerPost||0;}))||1;
+  var engBars=entries.slice().sort(function(a,b){return b.engPerPost-a.engPerPost;}).map(function(e){
+    var pct=Math.max(4, Math.round((e.engPerPost/maxEng)*100));
+    return '<div class="cm-bar-row '+(e.isSelf?'self':'')+'">'+
+      '<div class="cm-bar-name '+(e.isSelf?'self':'')+'" title="'+_esc(e.name)+'">'+_esc(e.name)+'</div>'+
+      '<div class="cm-bar-track"><div class="cm-bar-fill" style="width:'+pct+'%"></div></div>'+
+      '<div class="cm-bar-val">'+fmt(e.engPerPost)+'</div>'+
+    '</div>';
+  }).join('');
+
+  // Posts/week ranking bars.
+  var maxPosts=Math.max.apply(null, entries.map(function(e){return e.postsPerWeek||0;}))||1;
+  var postBars=entries.slice().sort(function(a,b){return b.postsPerWeek-a.postsPerWeek;}).map(function(e){
+    var pct=Math.max(4, Math.round((e.postsPerWeek/maxPosts)*100));
+    return '<div class="cm-bar-row '+(e.isSelf?'self':'')+'">'+
+      '<div class="cm-bar-name '+(e.isSelf?'self':'')+'" title="'+_esc(e.name)+'">'+_esc(e.name)+'</div>'+
+      '<div class="cm-bar-track"><div class="cm-bar-fill" style="width:'+pct+'%"></div></div>'+
+      '<div class="cm-bar-val">'+e.postsPerWeek.toFixed(1)+'</div>'+
+    '</div>';
+  }).join('');
+
+  // Auto-insight: pick the most striking comparison between self and the
+  // top competitor (by engagement per post).
+  var insight='';
+  var selfEntry=entries.find(function(e){return e.isSelf;});
+  var competitorEntries=entries.filter(function(e){return !e.isSelf;});
+  if(selfEntry && competitorEntries.length){
+    var topEng=competitorEntries.slice().sort(function(a,b){return b.engPerPost-a.engPerPost;})[0];
+    var topFreq=competitorEntries.slice().sort(function(a,b){return b.postsPerWeek-a.postsPerWeek;})[0];
+    if(topEng.engPerPost > 0){
+      var engPct = selfEntry.engPerPost>0 ? Math.round((selfEntry.engPerPost - topEng.engPerPost)/topEng.engPerPost*100) : null;
+      if(engPct!==null && engPct>=15) insight='Engagement-ul tău per postare este cu <strong>+'+engPct+'%</strong> peste '+_esc(topEng.name)+'. Postările tale individuale performează mai bine - concentrează-te pe scalare.';
+      else if(engPct!==null && engPct<=-15) insight=_esc(topEng.name)+' generează cu <strong>'+Math.abs(engPct)+'%</strong> mai mult engagement per postare decât tine. Verifică ce formate folosesc.';
+    }
+    if(!insight && topFreq.postsPerWeek > 0 && selfEntry.postsPerWeek > 0){
+      var ratio = topFreq.postsPerWeek / selfEntry.postsPerWeek;
+      if(ratio >= 1.8) insight=_esc(topFreq.name)+' postează de <strong>'+ratio.toFixed(1)+'×</strong> mai des decât tine ('+topFreq.postsPerWeek.toFixed(1)+' vs '+selfEntry.postsPerWeek.toFixed(1)+' posts/săptămână). Crește cadența sau acceptă diferența ca strategie deliberată.';
+      else if(ratio <= 0.55) insight='Postezi de <strong>'+(1/ratio).toFixed(1)+'×</strong> mai des decât '+_esc(topFreq.name)+'. Asigură-te că volumul tău nu sacrifică calitatea per-postare.';
+    }
+    if(!insight) insight='Performanța ta este comparabilă cu a competitorilor monitorizați. Diferențiază-te prin format sau conținut, nu prin volum.';
+  }
+
+  // Follower-trend chart (SVG line per competitor).
+  var trendSvg=buildCompetitorTrend_(cd);
+
+  main.innerHTML=
+    '<div style="display:flex;flex-direction:column;gap:18px;padding:18px 0">'+
+      '<div><div class="section-title">🏁 Snapshot - tu vs competitorii tăi</div>'+
+        '<div class="cm-cards">'+cards+'</div>'+
+        (insight?'<div class="cm-insight"><span class="cm-insight-ico">💡</span><span>'+insight+'</span></div>':'')+
+      '</div>'+
+      (trendSvg
+        ? '<div><div class="section-title">📈 Creșterea audienței</div><div class="glass-card">'+trendSvg+'</div></div>'
+        : '')+
+      '<div class="two-col">'+
+        '<div><div class="section-title">💬 Engagement per postare</div><div class="glass-card"><div class="cm-bars">'+engBars+'</div></div></div>'+
+        '<div><div class="section-title">📅 Frecvența postării</div><div class="glass-card"><div class="cm-bars">'+postBars+'</div></div></div>'+
+      '</div>'+
+    '</div>';
+}
+
+function buildCompetitorTrend_(cd){
+  var comps=cd.competitors||[];
+  if(!comps.length) return '';
+  // Collect all snapshot dates across competitors.
+  var dateSet={};
+  comps.forEach(function(c){ (c.snapshots||[]).forEach(function(s){ dateSet[s.date]=1; }); });
+  var dates=Object.keys(dateSet).sort();
+  if(dates.length<2) return ''; // need at least 2 points for a trend line
+  var W=720,H=240,PL=44,PR=20,PT=20,PB=34;
+  var xs=function(i){return PL+(W-PL-PR)*(i/(dates.length-1));};
+  var allVals=[];
+  comps.forEach(function(c){ (c.snapshots||[]).forEach(function(s){ if(s.followers>0) allVals.push(s.followers); }); });
+  if(!allVals.length) return '';
+  var maxV=Math.max.apply(null,allVals), minV=Math.min.apply(null,allVals);
+  var range=maxV-minV;
+  if(range<=0) range=Math.max(1, maxV*0.1);
+  // Add 10% padding top + bottom.
+  var pad=range*0.1;
+  var lo=Math.max(0, minV-pad), hi=maxV+pad;
+  var ys=function(v){return PT+(H-PT-PB)*(1-(v-lo)/(hi-lo));};
+  // X-axis ticks (subset).
+  var step=Math.max(1, Math.ceil(dates.length/6));
+  var xAx=dates.map(function(d,i){
+    if(i%step!==0 && i!==dates.length-1) return '';
+    var label=d.slice(5).replace('-','/'); // MM/DD
+    return '<text x="'+xs(i)+'" y="'+(H-12)+'" text-anchor="middle" font-size="9" fill="var(--sub)" font-family="JetBrains Mono">'+label+'</text>';
+  }).join('');
+  // Y-axis ticks (3).
+  var yAx='';
+  for(var t=0;t<=3;t++){
+    var v=lo+(hi-lo)*(t/3);
+    yAx+='<text x="'+(PL-6)+'" y="'+(ys(v)+3)+'" text-anchor="end" font-size="9" fill="var(--sub)" font-family="JetBrains Mono">'+fmt(Math.round(v))+'</text>';
+    yAx+='<line x1="'+PL+'" y1="'+ys(v)+'" x2="'+(W-PR)+'" y2="'+ys(v)+'" stroke="var(--border)" stroke-dasharray="2 3"/>';
+  }
+  var palette=['#6366f1','#ec4899','#f59e0b','#06b6d4','#10b981','#a78bfa'];
+  var legend=[];
+  var lines=comps.map(function(c,idx){
+    var color=palette[idx%palette.length];
+    legend.push('<span class="leg"><span class="sw" style="background:'+color+'"></span>'+_esc(c.name)+'</span>');
+    var byDate={}; (c.snapshots||[]).forEach(function(s){ byDate[s.date]=s.followers; });
+    var pts=dates.map(function(d,i){ var v=byDate[d]; return v?(xs(i)+','+ys(v)):null; }).filter(Boolean);
+    if(!pts.length) return '';
+    return '<polyline points="'+pts.join(' ')+'" fill="none" stroke="'+color+'" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>'+
+           pts.map(function(p){ var c2=p.split(','); return '<circle cx="'+c2[0]+'" cy="'+c2[1]+'" r="3" fill="'+color+'"/>'; }).join('');
+  }).join('');
+  return '<svg class="cm-trend" viewBox="0 0 '+W+' '+H+'" preserveAspectRatio="xMidYMid meet">'+yAx+lines+xAx+'</svg>'+
+         '<div class="cm-trend-legend">'+legend.join('')+'</div>';
 }
 
 function renderAdsModule(){
