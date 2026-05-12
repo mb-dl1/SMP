@@ -1254,15 +1254,37 @@ function addCompetitorSnapshot(token, clientId, platform, payload) {
       sheet.setFrozenRows(1);
       sheet.getRange(1, 1, 1, 7).setFontWeight('bold');
     }
-    sheet.appendRow([
-      date,
-      name,
-      String(payload.handle  || '').trim(),
-      Number(payload.followers)  || 0,
-      Number(payload.posts)      || 0,
-      Number(payload.newFollows) || 0,
-      String(payload.notes   || '').trim()
-    ]);
+    // Read the existing header row so we can place each value in the
+    // operator's actual column. This survives older tabs that still
+    // carry the legacy "Avg Likes/Comments/Shares" columns alongside
+    // the current schema - new rows land in the right columns instead
+    // of bleeding into the wrong ones.
+    const lastCol = Math.max(sheet.getLastColumn(), 7);
+    const headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0]
+                      .map(h => String(h == null ? '' : h).trim().toLowerCase());
+    function findCol(logicalKey) {
+      const aliases = COMP_HEADER_ALIASES[logicalKey] || [logicalKey];
+      for (const a of aliases) {
+        const i = headers.indexOf(a);
+        if (i >= 0) return i;
+      }
+      return -1;
+    }
+    const payloadByKey = {
+      'date':        date,
+      'competitor':  name,
+      'handle':      String(payload.handle  || '').trim(),
+      'followers':   Number(payload.followers)  || 0,
+      'posts':       Number(payload.posts)      || 0,
+      'new follows': Number(payload.newFollows) || 0,
+      'notes':       String(payload.notes   || '').trim()
+    };
+    const row = new Array(headers.length).fill('');
+    Object.keys(payloadByKey).forEach(k => {
+      const i = findCol(k);
+      if (i >= 0) row[i] = payloadByKey[k];
+    });
+    sheet.appendRow(row);
     writeAuditLog({
       operator: 'Competitors',
       action:   'COMP_ADD',

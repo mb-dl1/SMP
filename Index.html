@@ -800,18 +800,27 @@ body.module-no-filters .filters{display:none;}
 }
 .cm-form-btn:hover{transform:translateY(-1px);box-shadow:0 5px 16px rgba(99,102,241,0.42);}
 .cm-form-btn:disabled{opacity:.55;cursor:not-allowed;transform:none;box-shadow:none;}
-.cm-form-meta{font-size:10.5px;color:var(--sub);line-height:1.5;}
-.cm-form-meta code{background:var(--light);padding:1px 5px;border-radius:4px;font-family:'JetBrains Mono',monospace;font-size:10px;color:#a5b4fc;}
 .cm-form-msg{min-height:18px;font-size:11px;line-height:1.5;}
 .cm-form-msg.ok{color:#34d399;}
-.cm-form-msg.err{color:#f87171;}
-.cm-help-guide{margin-top:6px;border-top:1px solid var(--border);padding-top:12px;}
-.cm-help-guide summary{cursor:pointer;font-size:11px;font-weight:700;color:var(--sub);letter-spacing:.4px;list-style:none;padding:4px 0;}
-.cm-help-guide summary::-webkit-details-marker{display:none;}
-.cm-help-guide summary::before{content:"▸ ";color:#a5b4fc;margin-right:4px;display:inline-block;transition:transform .2s;}
-.cm-help-guide[open] summary::before{content:"▾ ";}
-.cm-help-guide summary:hover{color:var(--text);}
-.cm-help-guide a{color:#a5b4fc;text-decoration:underline;}
+.cm-form-msg.err{color:#f87171;padding:8px 11px;border-radius:8px;background:rgba(239,68,68,0.10);border:1px solid rgba(239,68,68,0.25);}
+.cm-date-wrap{position:relative;}
+.cm-date-btn{
+  width:100%;padding:9px 11px;
+  background:var(--input-bg);border:1px solid var(--card-b);border-radius:9px;
+  color:var(--text);font-family:'JetBrains Mono',monospace;font-size:11.5px;font-weight:600;
+  cursor:pointer;text-align:left;transition:var(--transition-fast);
+  text-transform:none;letter-spacing:0;
+}
+.cm-date-btn:hover{border-color:rgba(99,102,241,0.45);}
+.cm-date-pop{
+  display:none;position:absolute;top:calc(100% + 6px);left:0;z-index:50;
+  background:var(--card);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+  border:1px solid var(--card-b);border-radius:12px;
+  padding:14px;width:260px;
+  box-shadow:0 14px 40px rgba(0,0,0,0.35),0 0 0 1px rgba(99,102,241,0.06);
+}
+.cm-date-pop.open{display:block;}
+[data-theme="light"] .cm-date-pop{background:#fff;}
 
 /* Reports module */
 .rep-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;}
@@ -3021,36 +3030,26 @@ function renderCompetitorsModule(data){
 
 // Inline form panel — the operator types competitor data here and the
 // dashboard appends it to the <slug>-<plat>-competitors tab via the
-// addCompetitorSnapshot endpoint. The platform-specific data-source
-// guide is collapsed underneath as a <details> block so it doesn't
-// dominate the panel when the operator already knows the routine.
+// addCompetitorSnapshot endpoint.
 function _competitorsHelp(plat, tabName){
-  var today=new Date(); var iso=today.toISOString().slice(0,10);
-  var platformGuide = plat==='fb'
-    ? '<strong>Facebook</strong> · Meta Business Suite → Insights → Benchmarking'+
-        '<ul>'+
-          '<li><code>Page name</code> → câmpul <strong>Competitor</strong></li>'+
-          '<li><code>@handle</code> → câmpul <strong>Handle</strong> (manual)</li>'+
-          '<li><code>Followers</code> → câmpul <strong>Followers</strong></li>'+
-          '<li><code>Published Content</code> → câmpul <strong>Posts</strong></li>'+
-          '<li><code>Follows</code> → câmpul <strong>New Follows</strong></li>'+
-        '</ul>'
-    : '<strong>Instagram</strong> · <a href="https://phlanx.com/engagement-calculator" target="_blank" rel="noopener">Phlanx</a> + profilul public'+
-        '<ul>'+
-          '<li>Profile name → câmpul <strong>Competitor</strong></li>'+
-          '<li>@username → câmpul <strong>Handle</strong></li>'+
-          '<li>Numărul de followers din profil → câmpul <strong>Followers</strong></li>'+
-          '<li>Numără manual postările din grid în ultimele 14 zile → câmpul <strong>Posts</strong></li>'+
-          '<li>New Follows nu este disponibil public pe IG; lasă câmpul gol.</li>'+
-        '</ul>';
+  var today=new Date();
+  var iso=_dateToIso(today);
+  var dmy=fmtDMY(today);
 
   return '<div class="cm-help">'+
     '<div class="cm-help-title">➕ Adaugă snapshot competitor</div>'+
     '<form class="cm-form" id="cmForm" autocomplete="off">'+
       '<div class="cm-form-grid">'+
-        '<label class="cm-field"><span>Date *</span><input type="date" name="date" value="'+iso+'" required></label>'+
-        '<label class="cm-field"><span>Competitor *</span><input type="text" name="competitor" placeholder="ex. Streamyard" required maxlength="80"></label>'+
-        '<label class="cm-field"><span>Handle</span><input type="text" name="handle" placeholder="@streamyard" maxlength="80"></label>'+
+        '<label class="cm-field cm-field-date">'+
+          '<span>Date *</span>'+
+          '<div class="cm-date-wrap">'+
+            '<button type="button" id="cmDateBtn" class="cm-date-btn">'+dmy+'</button>'+
+            '<input type="hidden" name="date" id="cmDateInput" value="'+iso+'">'+
+            '<div class="cm-date-pop" id="cmDatePop"></div>'+
+          '</div>'+
+        '</label>'+
+        '<label class="cm-field"><span>Competitor *</span><input type="text" name="competitor" placeholder="ex. NTT Data Systems" required maxlength="80"></label>'+
+        '<label class="cm-field"><span>Handle</span><input type="text" name="handle" placeholder="@nttdata" maxlength="80"></label>'+
         '<label class="cm-field"><span>Followers *</span><input type="number" name="followers" min="0" required></label>'+
         '<label class="cm-field"><span>Posts (14d) *</span><input type="number" name="posts" min="0" required></label>'+
         '<label class="cm-field"><span>New Follows (14d)</span><input type="number" name="newFollows" min="0" placeholder="opțional"></label>'+
@@ -3058,18 +3057,9 @@ function _competitorsHelp(plat, tabName){
       '</div>'+
       '<div class="cm-form-row">'+
         '<button type="submit" class="cm-form-btn" id="cmFormSubmit">Adaugă snapshot</button>'+
-        '<div class="cm-form-meta">Se va înregistra în tab-ul <code>'+_esc(tabName)+'</code> (se creează automat dacă nu există).</div>'+
       '</div>'+
       '<div class="cm-form-msg" id="cmFormMsg"></div>'+
     '</form>'+
-    '<details class="cm-help-guide">'+
-      '<summary>📖 De unde iei datele · platform guide</summary>'+
-      '<div class="cm-help-body">'+
-        platformGuide+
-        '<p class="cm-help-tip"><strong>Pro tip:</strong> dacă vrei ca brandul tău să apară și pe carduri și în ranking-uri cu date absolute (followers, new follows), introdu o linie cu <strong>Competitor</strong> = numele exact al clientului. Dashboard-ul o marchează automat ca "tu".</p>'+
-        '<p class="cm-help-tip"><strong>Cadență:</strong> folosește același Date pentru toți competitorii dintr-o sesiune (e.g. toți cu 12/05/2026). La următoarea sesiune (peste 14 zile), folosește data aceea pentru toate liniile noi.</p>'+
-      '</div>'+
-    '</details>'+
   '</div>';
 }
 
@@ -3079,36 +3069,123 @@ function _competitorsHelp(plat, tabName){
 function _wireCompetitorsForm(){
   var f=document.getElementById('cmForm');
   if(!f) return;
+  _wireCompetitorsDatePicker();
   f.addEventListener('submit', function(e){
     e.preventDefault();
-    if(!ACTIVE_CLIENT) return;
+    if(!ACTIVE_CLIENT){
+      var msg=document.getElementById('cmFormMsg');
+      msg.className='cm-form-msg err';
+      msg.textContent='Selectează mai întâi un client.';
+      return;
+    }
     var btn=document.getElementById('cmFormSubmit');
     var msg=document.getElementById('cmFormMsg');
     var fd=new FormData(f);
     var payload={
       date:       fd.get('date'),
-      competitor: fd.get('competitor'),
-      handle:     fd.get('handle'),
-      followers:  fd.get('followers'),
-      posts:      fd.get('posts'),
-      newFollows: fd.get('newFollows'),
-      notes:      fd.get('notes')
+      competitor: (fd.get('competitor')||'').toString().trim(),
+      handle:     (fd.get('handle')||'').toString().trim(),
+      followers:  Number(fd.get('followers')||0),
+      posts:      Number(fd.get('posts')||0),
+      newFollows: Number(fd.get('newFollows')||0),
+      notes:      (fd.get('notes')||'').toString().trim()
     };
+    console.log('[Competitors] submit', { client: ACTIVE_CLIENT, platform: ACTIVE_PLATFORM, payload: payload });
     btn.disabled=true; btn.textContent='Se înregistrează...'; msg.className='cm-form-msg'; msg.textContent='';
     google.script.run
       .withSuccessHandler(function(res){
+        console.log('[Competitors] write ok', res);
         msg.className='cm-form-msg ok';
-        msg.textContent='✓ Competitor adăugat. Reîncărcăm datele...';
-        // Refresh the module so the new card / ranking position shows up.
+        msg.textContent='✓ Competitor adăugat'+(res&&res.tab?(' în tab-ul '+res.tab):'')+'. Reîncărcăm datele...';
         setTimeout(function(){ if(typeof loadData==='function') loadData(); }, 350);
       })
       .withFailureHandler(function(err){
+        console.error('[Competitors] write failed', err);
         msg.className='cm-form-msg err';
-        msg.textContent='Eroare: '+(err&&err.message?err.message:err);
+        var detail = err && err.message ? err.message : (typeof err === 'string' ? err : JSON.stringify(err));
+        msg.textContent='Eroare la salvare: '+detail+'  ·  Dacă apare "Method not found" - redeploy Apps Script.';
         btn.disabled=false; btn.textContent='Adaugă snapshot';
       })
       .addCompetitorSnapshot(_token(), ACTIVE_CLIENT, ACTIVE_PLATFORM, payload);
   });
+}
+
+// Tiny single-date picker matching the dashboard's calendar look
+// (.cal-nav / .cal-grid / .cal-day classes are reused so it inherits
+// the dashboard's typography, hover and accent colours).
+function _wireCompetitorsDatePicker(){
+  var btn=document.getElementById('cmDateBtn');
+  var hidden=document.getElementById('cmDateInput');
+  var pop=document.getElementById('cmDatePop');
+  if(!btn||!hidden||!pop) return;
+  var seed=parseDMY(btn.textContent) || new Date();
+  var viewY=seed.getFullYear(), viewM=seed.getMonth();
+  function pad2(n){return n<10?'0'+n:''+n;}
+  function close(){pop.classList.remove('open');}
+  function open(){render(); pop.classList.add('open');}
+  function render(){
+    var first=new Date(viewY, viewM, 1);
+    var firstDay=(first.getDay()+6)%7;                       // Mon=0
+    var daysIn=new Date(viewY, viewM+1, 0).getDate();
+    var prevDays=new Date(viewY, viewM, 0).getDate();
+    var monthName=new Date(viewY, viewM, 1).toLocaleDateString('ro-RO', { month:'long', year:'numeric' });
+    var today=new Date(); today.setHours(0,0,0,0);
+    var selectedIso=hidden.value;
+    var html='<div class="cal-nav">'+
+      '<button type="button" class="cal-nav-btn" data-nav="-1" aria-label="Luna anterioară">‹</button>'+
+      '<div class="cal-month-label">'+monthName+'</div>'+
+      '<button type="button" class="cal-nav-btn" data-nav="1" aria-label="Luna următoare">›</button>'+
+    '</div>'+
+    '<div class="cal-grid">'+
+      ['Lu','Ma','Mi','Jo','Vi','Sâ','Du'].map(function(d){return '<div class="cal-wd">'+d+'</div>';}).join('');
+    for(var i=firstDay-1;i>=0;i--) html+='<div class="cal-day disabled">'+(prevDays-i)+'</div>';
+    for(var d=1; d<=daysIn; d++){
+      var dt=new Date(viewY, viewM, d);
+      var iso=_dateToIso(dt);
+      var cls='cal-day';
+      if(dt.getTime()===today.getTime()) cls+=' today';
+      if(iso===selectedIso) cls+=' range-start range-end';
+      html+='<div class="'+cls+'" data-date="'+iso+'">'+d+'</div>';
+    }
+    var totalSoFar=firstDay+daysIn;
+    for(var n=1; n<=42-totalSoFar; n++) html+='<div class="cal-day disabled">'+n+'</div>';
+    html+='</div>';
+    pop.innerHTML=html;
+  }
+  btn.addEventListener('click', function(e){
+    e.stopPropagation();
+    if(pop.classList.contains('open')) close(); else open();
+  });
+  pop.addEventListener('click', function(e){
+    e.stopPropagation();
+    var t=e.target.closest('.cal-nav-btn, .cal-day');
+    if(!t) return;
+    if(t.classList.contains('cal-nav-btn')){
+      var dir=parseInt(t.getAttribute('data-nav'),10);
+      viewM+=dir;
+      if(viewM<0){viewM=11; viewY--;}
+      if(viewM>11){viewM=0; viewY++;}
+      render();
+    } else if(t.classList.contains('cal-day') && !t.classList.contains('disabled')){
+      var iso=t.getAttribute('data-date');
+      hidden.value=iso;
+      btn.textContent=_isoToDmy(iso);
+      close();
+    }
+  });
+  document.addEventListener('click', function(e){
+    if(!pop.contains(e.target) && e.target!==btn) close();
+  });
+}
+
+function _dateToIso(d){
+  function p(n){return n<10?'0'+n:''+n;}
+  return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate());
+}
+function _isoToDmy(iso){
+  if(!iso) return '';
+  var p=iso.split('-');
+  return p[2]+'/'+p[1]+'/'+p[0];
 }
 
 function buildCompetitorTrend_(cd){
