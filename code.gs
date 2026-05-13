@@ -1341,6 +1341,11 @@ function getAudienceData_(client, platform, filters, cur, prev, prevStart, prevE
   try {
     const plat = normalizePlatform_(platform);
     const out  = emptyAudience_();
+    // Look for an explicit live followers number anywhere in the audience tab
+    // (operator types "Followers: 89800" or "Total followers | 89800" at the
+    // top, between sep= and the demographics blocks). Most authoritative for
+    // the absolute count - the demographics export itself only has %s.
+    let liveFollowersFromAudienceTab = null;
 
     // 1. Demographics: prefer the dedicated audience tab, fall back to the fl
     // tab demographics blocks the older parser already handles.
@@ -1350,6 +1355,24 @@ function getAudienceData_(client, platform, filters, cur, prev, prevStart, prevE
       const lastRow = audTab.getLastRow();
       if (lastCol >= 1 && lastRow >= 2) {
         const matrix = audTab.getRange(1, 1, lastRow, lastCol).getValues();
+        // Scan for an absolute follower count row.
+        for (let r = 0; r < Math.min(lastRow, 12); r++) {
+          const a = String(matrix[r][0] || '').trim().toLowerCase();
+          if (a === 'followers' || a === 'total followers' || a === 'urmaritori' || a === 'urmăritori') {
+            // Value may be in B (same row, "Followers | 89800") or in A as
+            // "Followers: 89800" / "Total followers 89800".
+            let v = matrix[r][1];
+            if (v == null || v === '') {
+              const parts = String(matrix[r][0]).split(/[:|]/);
+              if (parts.length > 1) v = parts[parts.length - 1];
+            }
+            const num = Number(String(v).replace(/[^\d.-]/g, ''));
+            if (num && !isNaN(num) && num > 0) {
+              liveFollowersFromAudienceTab = num;
+              break;
+            }
+          }
+        }
         const demo = parseDemographics_(matrix, lastRow, lastCol);
         if (demo) {
           out.demographics = demo;
@@ -1375,11 +1398,14 @@ function getAudienceData_(client, platform, filters, cur, prev, prevStart, prevE
       }
     }
 
-    // 2. Total followers: try competitors-tab "self" row (most authoritative),
-    // else fall back to cumulative net growth tracked so far (clearly labelled
-    // as "tracked since first snapshot" rather than absolute).
-    let totalFollowers = null, totalFollowersSource = null;
-    try {
+    // 2. Total followers: prefer the audience tab "Followers" cell (live),
+    // then the competitors-tab "self" row (authoritative biweekly snapshot),
+    // then the cumulative net growth (clearly labelled as "tracked", NOT
+    // used for engagement-per-follower ratios because it's not absolute).
+    let totalFollowers = liveFollowersFromAudienceTab;
+    let totalFollowersSource = totalFollowers ? 'audience-tab' : null;
+    if (totalFollowers == null) {
+      try {
       const compTab = clientTab_(client, TAB_SUFFIX[plat].competitors);
       if (compTab) {
         const lc = compTab.getLastColumn(), lr = compTab.getLastRow();
@@ -1405,7 +1431,8 @@ function getAudienceData_(client, platform, filters, cur, prev, prevStart, prevE
           }
         }
       }
-    } catch (e) { /* silent */ }
+      } catch (e) { /* silent */ }
+    }
 
     // 3. Net growth in the active period from the fl tab (reuse the
     // pre-fetched fdData so we don't read the fl sheet twice per request).
@@ -1415,10 +1442,9 @@ function getAudienceData_(client, platform, filters, cur, prev, prevStart, prevE
     const netGrowthPrev = fd && fd.all && fd.all.prevTotal != null ? fd.all.prevTotal : 0;
     const netGrowthDelta = netGrowthPrev > 0 ? Math.round((netGrowth - netGrowthPrev) / netGrowthPrev * 100) : null;
 
-    if (totalFollowers == null && netGrowth > 0) {
-      totalFollowers = netGrowth;
-      totalFollowersSource = 'fl-cumulative';
-    }
+    // Note: we deliberately don't fall back to fl-cumulative for
+    // totalFollowers — that's a period delta, not an absolute count, and
+    // using it for ER per follower produces wildly wrong percentages.
 
     // 4. Month-over-month growth: net growth in the last 30 days vs the prior
     // 30 days from the fl tab (independent of the dashboard's filter window).
@@ -1547,31 +1573,59 @@ function _quickAudienceSummary_(client, platform) {
   const fd = getFollowersData_({}, client, platform);
   const netGrowth = (fd && fd.all && fd.all.total) || 0;
   let totalFollowers = null;
+  let source = null;
+  // First try the audience tab's "Followers" cell.
   try {
-    const compTab = clientTab_(client, TAB_SUFFIX[platform].competitors);
-    if (compTab) {
-      const lc = compTab.getLastColumn(), lr = compTab.getLastRow();
-      if (lc >= 2 && lr >= 2) {
-        const m = compTab.getRange(1, 1, lr, lc).getValues();
-        const header = m[0].map(h => String(h || '').trim().toLowerCase());
-        const cName = header.indexOf('competitor'), cFoll = header.indexOf('followers');
-        if (cName >= 0 && cFoll >= 0) {
-          const clientNameLc = String(client.name || '').toLowerCase();
-          for (let r = lr - 1; r >= 1; r--) {
-            if (String(m[r][cName] || '').trim().toLowerCase() === clientNameLc) {
-              const f = Number(m[r][cFoll]) || 0;
-              if (f > 0) { totalFollowers = f; break; }
+    const audTab = clientTab_(client, TAB_SUFFIX[platform].audience);
+    if (audTab) {
+      const lc = audTab.getLastColumn(), lr = audTab.getLastRow();
+      if (lc >= 1 && lr >= 2) {
+        const m = audTab.getRange(1, 1, Math.min(lr, 12), Math.max(lc, 2)).getValues();
+        for (let r = 0; r < m.length; r++) {
+          const a = String(m[r][0] || '').trim().toLowerCase();
+          if (a === 'followers' || a === 'total followers' || a === 'urmaritori' || a === 'urmăritori') {
+            let v = m[r][1];
+            if (v == null || v === '') {
+              const parts = String(m[r][0]).split(/[:|]/);
+              if (parts.length > 1) v = parts[parts.length - 1];
             }
+            const num = Number(String(v).replace(/[^\d.-]/g, ''));
+            if (num && !isNaN(num) && num > 0) { totalFollowers = num; source = 'audience-tab'; break; }
           }
         }
       }
     }
   } catch (e) { /* silent */ }
-  if (totalFollowers == null && netGrowth > 0) totalFollowers = netGrowth;
+  // Then competitors self row.
+  if (totalFollowers == null) {
+    try {
+      const compTab = clientTab_(client, TAB_SUFFIX[platform].competitors);
+      if (compTab) {
+        const lc = compTab.getLastColumn(), lr = compTab.getLastRow();
+        if (lc >= 2 && lr >= 2) {
+          const m = compTab.getRange(1, 1, lr, lc).getValues();
+          const header = m[0].map(h => String(h || '').trim().toLowerCase());
+          const cName = header.indexOf('competitor'), cFoll = header.indexOf('followers');
+          if (cName >= 0 && cFoll >= 0) {
+            const clientNameLc = String(client.name || '').toLowerCase();
+            for (let r = lr - 1; r >= 1; r--) {
+              if (String(m[r][cName] || '').trim().toLowerCase() === clientNameLc) {
+                const f = Number(m[r][cFoll]) || 0;
+                if (f > 0) { totalFollowers = f; source = 'self-comp'; break; }
+              }
+            }
+          }
+        }
+      }
+    } catch (e) { /* silent */ }
+  }
+  const hasData = totalFollowers != null || netGrowth !== 0;
   return {
     totalFollowers,
+    totalFollowersSource: source,
     netGrowth,
-    growthDirection: netGrowth > 0 ? 'up' : (netGrowth < 0 ? 'down' : 'flat')
+    growthDirection: netGrowth > 0 ? 'up' : (netGrowth < 0 ? 'down' : 'flat'),
+    hasData
   };
 }
 
