@@ -21,8 +21,8 @@ const PROP = {
 // the qr (query) tab for content metrics and the fl tab for follower growth.
 const PLATFORMS = ['fb', 'ig'];
 const TAB_SUFFIX = {
-  fb: { qr: '-fb-qr', followers: '-fb-fl', competitors: '-fb-competitors' },
-  ig: { qr: '-ig-qr', followers: '-ig-fl', competitors: '-ig-competitors' }
+  fb: { qr: '-fb-qr', followers: '-fb-fl', competitors: '-fb-competitors', audience: '-fb-audience' },
+  ig: { qr: '-ig-qr', followers: '-ig-fl', competitors: '-ig-competitors', audience: '-ig-audience' }
 };
 const AUDIT_TAB  = '_audit-log';
 const BUGS_TAB   = '_bug-reports';
@@ -522,6 +522,10 @@ function getDashboardData(filters, token, clientId, platform) {
   if (worstPost) delete worstPost._reach;
   if (bestPost && worstPost && curPostCount < 2) worstPost = null;   // a single post can't be both
 
+  // Followers data is needed both for the response and to feed the audience
+  // health computation. Compute once to avoid two reads of the fl tab.
+  const fdData = getFollowersData_(filters, client, plat);
+
   return {
     kpis:       finalizeKpis_(cur),
     prevKpis:   finalizeKpis_(prev),
@@ -611,8 +615,9 @@ function getDashboardData(filters, token, clientId, platform) {
                            .sort((a, b) => b.avgReach - a.avgReach)
                            .slice(0, 12)
     },
-    followersData:   getFollowersData_(filters, client, plat),
+    followersData:   fdData,
     competitorsData: getCompetitorsData_(client, plat, filtered, COL, tz),
+    audienceData:    getAudienceData_(client, plat, filters, cur, prev, prevStart, prevEnd, tz, fdData),
     platform: plat,
     countries:  COL.country != null ? uniqueList_(rows.map(r => r[COL.country]), ['Unknown', 'Country']) : ['Toate'],
     postTypes:  COL.tip     != null ? uniqueList_(rows.map(r => normalizePostType_(r[COL.tip])), ['Tip']) : ['Toate'],
@@ -785,6 +790,7 @@ function emptyDashboardResponse_() {
     topics: { totalPosts: 0, postsWithHashtag: 0, uniqueHashtags: 0, topHashtags: [] },
     followersData:   emptyFollowers_(),
     competitorsData: emptyCompetitors_(),
+    audienceData:    emptyAudience_(),
     countries: ['Toate'], postTypes: ['Toate'],
     dbLastUpdate: ''
   };
@@ -1227,11 +1233,345 @@ const COMP_HEADER_ALIASES = {
   'notes':        ['notes', 'note', 'observatii', 'observații']
 };
 
+// Public, token-gated: append one competitor snapshot row to the
+// <slug>-<platform>-competitors tab. Creates the tab + header row if it
+// doesn't exist yet so the operator can start using the dashboard form
+// without any spreadsheet setup.
+function addCompetitorSnapshot(token, clientId, platform, payload) {
+  requireAuth_(token);
+  const plat = normalizePlatform_(platform);
+  const c    = findClient_(clientId);
+  if (!c) throw new Error('Client necunoscut: ' + clientId);
+  if (!payload || typeof payload !== 'object') throw new Error('Payload invalid.');
+  const name = String(payload.competitor || '').trim();
+  if (!name) throw new Error('Numele competitorului este obligatoriu.');
+
+  let date = payload.date ? new Date(payload.date) : new Date();
+  if (isNaN(date.getTime())) date = new Date();
+
+  const tabName = c.slug + TAB_SUFFIX[plat].competitors;
+  const ss      = getMainSs_();
+  Logger.log('addCompetitorSnapshot → client=' + clientId + ' plat=' + plat + ' tab=' + tabName + ' payload=' + JSON.stringify(payload));
+
+  return withLock_(function () {
+    let sheet = ss.getSheetByName(tabName);
+    if (!sheet) {
+      sheet = ss.insertSheet(tabName);
+      sheet.getRange(1, 1, 1, 7).setValues([['Date', 'Competitor', 'Handle', 'Followers', 'Posts', 'New Follows', 'Notes']]);
+      sheet.setFrozenRows(1);
+      sheet.getRange(1, 1, 1, 7).setFontWeight('bold');
+    }
+    // Read the existing header row so we can place each value in the
+    // operator's actual column. This survives older tabs that still
+    // carry the legacy "Avg Likes/Comments/Shares" columns alongside
+    // the current schema - new rows land in the right columns instead
+    // of bleeding into the wrong ones.
+    const lastCol = Math.max(sheet.getLastColumn(), 7);
+    const headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0]
+                      .map(h => String(h == null ? '' : h).trim().toLowerCase());
+    function findCol(logicalKey) {
+      const aliases = COMP_HEADER_ALIASES[logicalKey] || [logicalKey];
+      for (const a of aliases) {
+        const i = headers.indexOf(a);
+        if (i >= 0) return i;
+      }
+      return -1;
+    }
+    const payloadByKey = {
+      'date':        date,
+      'competitor':  name,
+      'handle':      String(payload.handle  || '').trim(),
+      'followers':   Number(payload.followers)  || 0,
+      'posts':       Number(payload.posts)      || 0,
+      'new follows': Number(payload.newFollows) || 0,
+      'notes':       String(payload.notes   || '').trim()
+    };
+    const row = new Array(headers.length).fill('');
+    Object.keys(payloadByKey).forEach(k => {
+      const i = findCol(k);
+      if (i >= 0) row[i] = payloadByKey[k];
+    });
+    sheet.appendRow(row);
+    Logger.log('addCompetitorSnapshot → appended to "' + tabName + '" row=' + JSON.stringify(row));
+    writeAuditLog({
+      operator: 'Competitors',
+      action:   'COMP_ADD',
+      details:  'Tab: ' + tabName + ' | Competitor: ' + name
+    });
+    return { ok: true, tab: tabName, rowCount: sheet.getLastRow() };
+  });
+}
+
 function emptyFollowers_() {
   return {
     countries: [],
     all: { dailyValues: [], total: 0, avgPerDay: 0, prevTotal: 0, prevDiff: 0, prevPct: null },
     demographics: null
+  };
+}
+
+// ── AUDIENCE (health KPIs + demographics) ──────────────
+// Reads the dedicated <slug>-<plat>-audience tab if it exists (Meta
+// "Audience demographics" export pasted as-is). Falls back to demographics
+// embedded in the fl tab so older setups keep working. Health KPIs are
+// derived from the same period the dashboard is filtered on, plus the
+// previous period for MoM growth.
+function emptyAudience_() {
+  return {
+    configured:    false,
+    demographics:  null,
+    demographicsSource: null,
+    health: {
+      totalFollowers:       null,
+      totalFollowersSource: null,
+      netGrowth:            0,
+      netGrowthPrev:        0,
+      netGrowthDelta:       null,
+      momGrowthPct:         null,
+      avgPerDay:            0,
+      erPerFollower:        null,
+      qualityScore:         null,
+      qualityTrend:         'flat',
+      qualityNote:          ''
+    }
+  };
+}
+
+function getAudienceData_(client, platform, filters, cur, prev, prevStart, prevEnd, tz, fdData) {
+  try {
+    const plat = normalizePlatform_(platform);
+    const out  = emptyAudience_();
+
+    // 1. Demographics: prefer the dedicated audience tab, fall back to the fl
+    // tab demographics blocks the older parser already handles.
+    const audTab = clientTab_(client, TAB_SUFFIX[plat].audience);
+    if (audTab) {
+      const lastCol = audTab.getLastColumn();
+      const lastRow = audTab.getLastRow();
+      if (lastCol >= 1 && lastRow >= 2) {
+        const matrix = audTab.getRange(1, 1, lastRow, lastCol).getValues();
+        const demo = parseDemographics_(matrix, lastRow, lastCol);
+        if (demo) {
+          out.demographics = demo;
+          out.demographicsSource = 'audience-tab';
+          out.configured = true;
+        }
+      }
+    }
+    if (!out.demographics) {
+      // Fall back to demographics embedded in the fl tab.
+      const flTab = clientTab_(client, TAB_SUFFIX[plat].followers);
+      if (flTab) {
+        const lc = flTab.getLastColumn(), lr = flTab.getLastRow();
+        if (lc >= 1 && lr >= 2) {
+          const m = flTab.getRange(1, 1, lr, lc).getValues();
+          const demo = parseDemographics_(m, lr, lc);
+          if (demo) {
+            out.demographics = demo;
+            out.demographicsSource = 'fl-tab';
+            out.configured = true;
+          }
+        }
+      }
+    }
+
+    // 2. Total followers: try competitors-tab "self" row (most authoritative),
+    // else fall back to cumulative net growth tracked so far (clearly labelled
+    // as "tracked since first snapshot" rather than absolute).
+    let totalFollowers = null, totalFollowersSource = null;
+    try {
+      const compTab = clientTab_(client, TAB_SUFFIX[plat].competitors);
+      if (compTab) {
+        const lc = compTab.getLastColumn(), lr = compTab.getLastRow();
+        if (lc >= 2 && lr >= 2) {
+          const m = compTab.getRange(1, 1, lr, lc).getValues();
+          const header = m[0].map(h => String(h || '').trim().toLowerCase());
+          const cName = header.indexOf('competitor');
+          const cFoll = header.indexOf('followers');
+          const cDate = header.indexOf('date');
+          if (cName >= 0 && cFoll >= 0) {
+            const clientNameLc = String(client.name || '').toLowerCase();
+            let latest = null, latestDate = 0;
+            for (let r = 1; r < lr; r++) {
+              if (String(m[r][cName] || '').trim().toLowerCase() !== clientNameLc) continue;
+              const d = cDate >= 0 ? new Date(m[r][cDate]) : null;
+              const t = d && !isNaN(d.getTime()) ? d.getTime() : r;
+              if (t > latestDate) { latestDate = t; latest = m[r]; }
+            }
+            if (latest) {
+              const f = Number(latest[cFoll]) || 0;
+              if (f > 0) { totalFollowers = f; totalFollowersSource = 'self-comp'; }
+            }
+          }
+        }
+      }
+    } catch (e) { /* silent */ }
+
+    // 3. Net growth in the active period from the fl tab (reuse the
+    // pre-fetched fdData so we don't read the fl sheet twice per request).
+    const fd = fdData || getFollowersData_(filters, client, plat);
+    const netGrowth = (fd && fd.all && fd.all.total) || 0;
+    const avgPerDay = (fd && fd.all && fd.all.avgPerDay) || 0;
+    const netGrowthPrev = fd && fd.all && fd.all.prevTotal != null ? fd.all.prevTotal : 0;
+    const netGrowthDelta = netGrowthPrev > 0 ? Math.round((netGrowth - netGrowthPrev) / netGrowthPrev * 100) : null;
+
+    if (totalFollowers == null && netGrowth > 0) {
+      totalFollowers = netGrowth;
+      totalFollowersSource = 'fl-cumulative';
+    }
+
+    // 4. Month-over-month growth: net growth in the last 30 days vs the prior
+    // 30 days from the fl tab (independent of the dashboard's filter window).
+    let momGrowthPct = null;
+    try {
+      const flTab = clientTab_(client, TAB_SUFFIX[plat].followers);
+      if (flTab && flTab.getLastRow() >= 4) {
+        const lc = flTab.getLastColumn(), lr = flTab.getLastRow();
+        const m = flTab.getRange(1, 1, lr, lc).getValues();
+        const dateCols = [];
+        for (let c = 0; c < lc - 1; c++) {
+          const h = String(m[2][c] || '').trim().toLowerCase();
+          const h2 = String(m[2][c+1] || '').trim().toLowerCase();
+          if ((h === 'date' || h === 'data') && h2 === 'primary') {
+            dateCols.push({ d: c, p: c+1 });
+          }
+        }
+        if (dateCols.length) {
+          const pair = dateCols[0];
+          const points = [];
+          for (let r = 3; r < lr; r++) {
+            const dRaw = m[r][pair.d];
+            const d = dRaw instanceof Date ? dRaw : (dRaw ? new Date(dRaw) : null);
+            if (!d || isNaN(d.getTime())) continue;
+            points.push({ d, v: parseInt(m[r][pair.p], 10) || 0 });
+          }
+          if (points.length >= 2) {
+            points.sort((a, b) => a.d - b.d);
+            const last = points[points.length - 1].d;
+            const cutA = new Date(last.getTime() - 30 * 86400000);
+            const cutB = new Date(last.getTime() - 60 * 86400000);
+            let cur30 = 0, prev30 = 0;
+            points.forEach(p => {
+              if (p.d > cutA && p.d <= last) cur30 += p.v;
+              else if (p.d > cutB && p.d <= cutA) prev30 += p.v;
+            });
+            momGrowthPct = prev30 > 0 ? Math.round((cur30 - prev30) / prev30 * 1000) / 10 : null;
+          }
+        }
+      }
+    } catch (e) { /* silent */ }
+
+    // 5. Engagement-per-follower: (reactions + comments + shares + saves) /
+    // total followers * 100. Only meaningful if we have a credible follower
+    // count; null otherwise.
+    let erPerFollower = null;
+    if (totalFollowers && totalFollowers > 0) {
+      const eng = (cur.reactions || 0) + (cur.comments || 0) + (cur.shares || 0) + (cur.saves || 0);
+      erPerFollower = (eng / totalFollowers) * 100;
+    }
+
+    // 6. Quality signal score (0-100). Combines three components:
+    //   - Net growth in period > 0  → +25, ≤ 0 → 0
+    //   - Reach delta vs prev period → up to +25 (proxy for content carrying
+    //     audience growth instead of pure follower-count vanity)
+    //   - ER ratio vs previous period → up to +50 if engagement grows
+    //     proportionally with followers; penalty if followers grow but
+    //     engagement drops (the "quality leak" signal you asked for).
+    let quality = 50, qNote = '';
+    if (netGrowth > 0) quality += 15;
+    else if (netGrowth < 0) quality -= 15;
+    const reachDelta = prev.reach > 0 ? (cur.reach - prev.reach) / prev.reach : 0;
+    if (reachDelta > 0) quality += Math.min(20, Math.round(reachDelta * 100));
+    if (reachDelta < 0) quality -= Math.min(20, Math.round(Math.abs(reachDelta) * 100));
+    // Quality leak detection.
+    const curEng  = (cur.reactions  || 0) + (cur.comments  || 0) + (cur.shares  || 0) + (cur.saves  || 0);
+    const prevEng = (prev.reactions || 0) + (prev.comments || 0) + (prev.shares || 0) + (prev.saves || 0);
+    let qualityTrend = 'flat';
+    if (netGrowth > 0 && prevEng > 0 && curEng < prevEng) {
+      quality -= 15;
+      qualityTrend = 'down';
+      qNote = 'Urmăritori în creștere, dar engagement-ul a scăzut: posibil semnal de scădere a calității conținutului sau de audiență mai puțin activă.';
+    } else if (curEng > prevEng && netGrowth > 0) {
+      qualityTrend = 'up';
+      qNote = 'Engagement-ul crește odată cu audiența: semn bun de scalare sănătoasă.';
+    } else if (netGrowth <= 0 && curEng < prevEng) {
+      qualityTrend = 'down';
+      qNote = 'Audiență și engagement în scădere simultan: revizuiește mixul de conținut și cadența.';
+    }
+    quality = Math.max(0, Math.min(100, Math.round(quality)));
+
+    out.health = {
+      totalFollowers,
+      totalFollowersSource,
+      netGrowth,
+      netGrowthPrev,
+      netGrowthDelta,
+      momGrowthPct,
+      avgPerDay,
+      erPerFollower,
+      qualityScore: quality,
+      qualityTrend,
+      qualityNote:  qNote
+    };
+    if (out.demographics || totalFollowers != null || netGrowth !== 0) out.configured = true;
+    return out;
+  } catch (e) {
+    Logger.log('getAudienceData_ error: ' + e.message + '\n' + e.stack);
+    return Object.assign(emptyAudience_(), { error: e.message });
+  }
+}
+
+// Cross-platform audience snapshot: returns a small per-platform summary
+// for every platform the client has connected. Lets the Audience module
+// render a "side-by-side platforms" card without re-running the full
+// dashboard pipeline twice.
+function getCrossPlatformAudience(token, clientId) {
+  requireAuth_(token);
+  const c = findClient_(clientId);
+  if (!c) throw new Error('Client necunoscut: ' + clientId);
+  const tabNames = new Set(getMainSs_().getSheets().map(s => s.getName()));
+  return PLATFORMS
+    .filter(p => tabNames.has((c.slug || c.id) + TAB_SUFFIX[p].qr))
+    .map(p => {
+      try {
+        const summary = _quickAudienceSummary_(c, p);
+        return Object.assign({ platform: p, available: true }, summary);
+      } catch (e) {
+        return { platform: p, available: true, error: e.message };
+      }
+    });
+}
+
+// Minimal per-platform audience summary used by the cross-platform view.
+function _quickAudienceSummary_(client, platform) {
+  const fd = getFollowersData_({}, client, platform);
+  const netGrowth = (fd && fd.all && fd.all.total) || 0;
+  let totalFollowers = null;
+  try {
+    const compTab = clientTab_(client, TAB_SUFFIX[platform].competitors);
+    if (compTab) {
+      const lc = compTab.getLastColumn(), lr = compTab.getLastRow();
+      if (lc >= 2 && lr >= 2) {
+        const m = compTab.getRange(1, 1, lr, lc).getValues();
+        const header = m[0].map(h => String(h || '').trim().toLowerCase());
+        const cName = header.indexOf('competitor'), cFoll = header.indexOf('followers');
+        if (cName >= 0 && cFoll >= 0) {
+          const clientNameLc = String(client.name || '').toLowerCase();
+          for (let r = lr - 1; r >= 1; r--) {
+            if (String(m[r][cName] || '').trim().toLowerCase() === clientNameLc) {
+              const f = Number(m[r][cFoll]) || 0;
+              if (f > 0) { totalFollowers = f; break; }
+            }
+          }
+        }
+      }
+    }
+  } catch (e) { /* silent */ }
+  if (totalFollowers == null && netGrowth > 0) totalFollowers = netGrowth;
+  return {
+    totalFollowers,
+    netGrowth,
+    growthDirection: netGrowth > 0 ? 'up' : (netGrowth < 0 ? 'down' : 'flat')
   };
 }
 

@@ -413,6 +413,44 @@ tbody td:not(:first-child){text-align:right;font-family:'JetBrains Mono',monospa
 .fw-no-data strong{color:var(--text);}
 
 /* ── DEMOGRAPHICS (audience snapshot) ── */
+/* ── Audience module additions ── */
+.aud-kpi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;}
+.aud-kpi{background:var(--card);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid var(--card-b);border-radius:var(--radius-lg);padding:14px 16px;display:flex;flex-direction:column;gap:5px;position:relative;overflow:hidden;}
+.aud-kpi::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,#6366f1,#8b5cf6);}
+.aud-kpi.pos::before{background:linear-gradient(90deg,#10b981,#34d399);}
+.aud-kpi.neg::before{background:linear-gradient(90deg,#ef4444,#f87171);}
+.aud-kpi.neu::before{background:linear-gradient(90deg,#64748b,#94a3b8);}
+.aud-kpi-label{font-size:9px;font-weight:700;color:var(--sub);text-transform:uppercase;letter-spacing:.7px;}
+.aud-kpi-val{font-family:'JetBrains Mono',monospace;font-size:22px;font-weight:700;color:var(--text);line-height:1.1;}
+.aud-kpi.pos .aud-kpi-val{color:#34d399;}
+.aud-kpi.neg .aud-kpi-val{color:#f87171;}
+.aud-kpi-sub{font-size:10px;color:var(--sub);line-height:1.45;}
+.aud-quality-note{margin-top:10px;padding:10px 12px;border-radius:9px;display:flex;align-items:flex-start;gap:8px;font-size:11.5px;line-height:1.55;}
+.aud-quality-note.quality-up{background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.22);color:#34d399;}
+.aud-quality-note.quality-down{background:rgba(239,68,68,0.08);border:1px solid rgba(239,68,68,0.22);color:#f87171;}
+.aud-quality-note.quality-flat{background:rgba(99,102,241,0.07);border:1px solid rgba(99,102,241,0.18);color:var(--text);}
+.aud-quality-ico{font-size:14px;flex-shrink:0;line-height:1;margin-top:1px;}
+.aud-src-pill{font-size:9px;font-weight:600;padding:2px 7px;border-radius:999px;background:rgba(99,102,241,0.12);color:#a5b4fc;letter-spacing:.3px;text-transform:none;margin-left:8px;vertical-align:middle;}
+.aud-loading{font-size:11px;color:var(--sub);font-weight:500;text-transform:none;letter-spacing:0;margin-left:8px;}
+.aud-soon-pill{font-size:9px;font-weight:700;padding:2px 7px;border-radius:5px;background:rgba(245,158,11,0.14);color:#fbbf24;border:1px solid rgba(245,158,11,0.25);letter-spacing:.3px;margin-left:8px;vertical-align:middle;}
+.aud-cross-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;}
+.aud-cross-card{padding:14px 16px;border-radius:12px;background:var(--light);border:1px solid var(--border);cursor:pointer;transition:var(--transition-fast);display:flex;flex-direction:column;gap:6px;}
+.aud-cross-card:hover{border-color:rgba(99,102,241,0.32);transform:translateY(-2px);}
+.aud-cross-card.active{border-color:rgba(99,102,241,0.55);background:linear-gradient(135deg,rgba(99,102,241,0.10),rgba(139,92,246,0.05));}
+.aud-cross-head{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text);}
+.aud-cross-dot{width:9px;height:9px;border-radius:50%;flex-shrink:0;}
+.aud-cross-tag{font-size:9px;font-weight:700;padding:2px 6px;border-radius:999px;background:rgba(165,180,252,0.18);color:#a5b4fc;}
+.aud-cross-row{display:flex;justify-content:space-between;align-items:baseline;font-size:11px;color:var(--sub);}
+.aud-cross-row strong{font-family:'JetBrains Mono',monospace;font-size:13px;font-weight:700;color:var(--text);}
+.aud-cross-row strong.pos{color:#34d399;}
+.aud-cross-row strong.neg{color:#f87171;}
+.aud-cross-track{height:5px;background:rgba(255,255,255,0.06);border-radius:3px;overflow:hidden;}
+.aud-cross-fill{height:100%;border-radius:3px;transition:width .7s cubic-bezier(0.4,0,0.2,1);}
+.aud-quality-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;}
+.aud-quality-card{padding:14px 16px;border-radius:12px;background:var(--light);border:1px dashed var(--border);}
+.aud-quality-card.disabled{opacity:.65;}
+.aud-quality-title{font-size:12px;font-weight:700;color:var(--text);margin-bottom:5px;}
+.aud-quality-body{font-size:11px;color:var(--sub);line-height:1.55;}
 .demo-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
 @media(max-width:900px){.demo-grid{grid-template-columns:1fr;}}
 .demo-card{background:var(--card);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid var(--card-b);border-radius:var(--radius-lg);padding:18px 20px;}
@@ -766,6 +804,16 @@ body.module-no-filters .filters{display:none;}
 .cm-trend-legend{display:flex;flex-wrap:wrap;gap:14px;font-size:11px;color:var(--sub);margin-top:8px;}
 .cm-trend-legend .leg{display:inline-flex;align-items:center;gap:6px;}
 .cm-trend-legend .leg .sw{width:14px;height:3px;border-radius:2px;}
+.cm-refresh{
+  margin-left:8px;width:24px;height:24px;border-radius:7px;
+  background:var(--light);border:1px solid var(--border);color:var(--sub);cursor:pointer;
+  display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;
+  transition:var(--transition-fast);vertical-align:middle;
+}
+.cm-refresh:hover{background:rgba(99,102,241,0.10);border-color:rgba(99,102,241,0.30);color:#a5b4fc;}
+.cm-refresh.spin svg{animation:cmSpin .6s linear infinite;}
+.cm-refresh svg{width:11px;height:11px;}
+@keyframes cmSpin{from{transform:rotate(0deg);}to{transform:rotate(360deg);}}
 .cm-insight{margin-top:12px;padding:10px 12px;border-radius:9px;background:rgba(99,102,241,0.07);border:1px solid rgba(99,102,241,0.18);font-size:11px;line-height:1.55;color:var(--text);display:flex;align-items:flex-start;gap:8px;}
 .cm-insight-ico{flex-shrink:0;font-size:13px;line-height:1;margin-top:1px;}
 .cm-rankings{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px;}
@@ -777,6 +825,50 @@ body.module-no-filters .filters{display:none;}
 .cm-help-body ul{margin:4px 0 4px 16px;color:var(--sub);}
 .cm-help-body li{padding:2px 0;}
 .cm-help-tip{padding:8px 10px;border-radius:7px;background:rgba(99,102,241,0.06);border:1px solid rgba(99,102,241,0.12);font-size:11px;color:var(--text);margin-top:2px;}
+.cm-form{display:flex;flex-direction:column;gap:14px;margin-top:6px;}
+.cm-form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;}
+.cm-field{display:flex;flex-direction:column;gap:5px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--sub);}
+.cm-field-full{grid-column:1/-1;}
+.cm-field input{
+  background:var(--input-bg);border:1px solid var(--card-b);border-radius:9px;
+  padding:9px 11px;font-family:'Inter',sans-serif;font-size:12.5px;font-weight:500;
+  color:var(--text);outline:none;transition:var(--transition-fast);
+  text-transform:none;letter-spacing:0;
+}
+.cm-field input::placeholder{color:var(--sub);font-weight:400;}
+.cm-field input:focus{border-color:rgba(99,102,241,0.45);box-shadow:0 0 0 3px rgba(99,102,241,0.10);}
+.cm-field input[type="date"]{font-family:'JetBrains Mono',monospace;font-size:11.5px;}
+.cm-form-row{display:flex;align-items:center;gap:14px;flex-wrap:wrap;}
+.cm-form-btn{
+  padding:9px 18px;border:none;border-radius:9px;cursor:pointer;
+  background:linear-gradient(135deg,#6366f1,#8b5cf6);color:#fff;
+  font-family:'Inter',sans-serif;font-size:12px;font-weight:700;letter-spacing:.3px;
+  box-shadow:0 3px 12px rgba(99,102,241,0.30);
+  transition:var(--transition-fast);
+}
+.cm-form-btn:hover{transform:translateY(-1px);box-shadow:0 5px 16px rgba(99,102,241,0.42);}
+.cm-form-btn:disabled{opacity:.55;cursor:not-allowed;transform:none;box-shadow:none;}
+.cm-form-msg{min-height:18px;font-size:11px;line-height:1.5;}
+.cm-form-msg.ok{color:#34d399;}
+.cm-form-msg.err{color:#f87171;padding:8px 11px;border-radius:8px;background:rgba(239,68,68,0.10);border:1px solid rgba(239,68,68,0.25);}
+.cm-date-wrap{position:relative;}
+.cm-date-btn{
+  width:100%;padding:9px 11px;
+  background:var(--input-bg);border:1px solid var(--card-b);border-radius:9px;
+  color:var(--text);font-family:'JetBrains Mono',monospace;font-size:11.5px;font-weight:600;
+  cursor:pointer;text-align:left;transition:var(--transition-fast);
+  text-transform:none;letter-spacing:0;
+}
+.cm-date-btn:hover{border-color:rgba(99,102,241,0.45);}
+.cm-date-pop{
+  display:none;position:absolute;top:calc(100% + 6px);left:0;z-index:50;
+  background:var(--card);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+  border:1px solid var(--card-b);border-radius:12px;
+  padding:14px;width:260px;
+  box-shadow:0 14px 40px rgba(0,0,0,0.35),0 0 0 1px rgba(99,102,241,0.06);
+}
+.cm-date-pop.open{display:block;}
+[data-theme="light"] .cm-date-pop{background:#fff;}
 
 /* Reports module */
 .rep-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;}
@@ -1831,6 +1923,11 @@ function selectModule(id){
   renderModuleTabs();
   document.body.classList.toggle('module-no-filters', !!STATIC_MODULES[id]);
   if(STATIC_MODULES[id]){renderActiveModule(null);}
+  else if(id==='competitors'){
+    // Competitors data lives in a sheet the operator may have just edited
+    // manually. Always refetch to stay in sync with the live tab.
+    loadData();
+  }
   else if(CURRENT_DATA){renderActiveModule(CURRENT_DATA);}
   else{loadData();}
 }
@@ -2748,33 +2845,184 @@ function renderHeatmap(byHour){
 
 function renderAudienceModule(data){
   var fd=data.followersData||{};
+  var ad=data.audienceData||{};
   var hasDaily=!!(fd.all && fd.all.dailyValues && fd.all.dailyValues.length);
-  var hasDemo=!!(fd.demographics && (
-    (fd.demographics.ageGender && fd.demographics.ageGender.length) ||
-    (fd.demographics.topCities && fd.demographics.topCities.length) ||
-    (fd.demographics.topCountries && fd.demographics.topCountries.length)
+  // Demographics: prefer the new audience tab; fall back to anything the fl
+  // tab carried (older setups).
+  var demo = (ad.demographics) || (fd.demographics) || null;
+  var hasDemo=!!(demo && (
+    (demo.ageGender    && demo.ageGender.length) ||
+    (demo.topCities    && demo.topCities.length) ||
+    (demo.topCountries && demo.topCountries.length)
   ));
-  var html='<div><div class="section-title">👥 Daily Growth - Urmăritori</div><div id="followersCard"></div></div>';
-  if(hasDemo){
-    html+='<div><div class="section-title">📊 Demografie Audiență</div><div class="demo-grid">'+
-            '<div class="demo-card"><div class="demo-card-title">Vârstă × Gen</div><div id="demoAgeGender"></div></div>'+
-            '<div class="demo-card"><div class="demo-card-title">Top Țări</div><div id="demoCountries"></div></div>'+
-          '</div></div>'+
-          '<div><div class="section-title">📍 Top Orașe</div><div class="demo-card"><div id="demoCities"></div></div></div>';
-  }
-  if(!hasDaily && !hasDemo){
-    html+='<div class="empty" style="padding:24px;line-height:1.7">Nu există date despre audiență. Adaugă în tab-ul <code style="background:var(--light);padding:1px 6px;border-radius:5px;font-family:JetBrains Mono;font-size:11px;color:#a5b4fc">'+_esc(ACTIVE_CLIENT||'<slug>')+'-fb-fl</code> fie exportul <strong>Results → Follows</strong> (creștere zilnică), fie exportul <strong>Audience demographics</strong> (vârstă, gen, orașe, țări), fie ambele.</div>';
-  } else if(!hasDaily){
-    html+='<div class="empty" style="padding:14px;line-height:1.65;font-size:11px">Pentru graficul <strong>Daily Growth</strong> adaugă și exportul <strong>Results → Follows</strong> în același tab.</div>';
-  }
+  var byHour = data.byHour || [];
+  var hasHour = byHour.some(function(h){return h.count>0;});
+  var slug = _esc(ACTIVE_CLIENT||'<slug>');
+  var plat = data.platform==='ig'?'ig':'fb';
+
+  var html =
+    '<div style="display:flex;flex-direction:column;gap:18px;padding:18px 0">'+
+      '<div><div class="section-title">🎯 Audience Health <span class="fw-info-btn" tabindex="0" aria-label="Info">ℹ<span class="fw-info-tooltip">KPI-uri derivate din tab-urile <code>'+slug+'-'+plat+'-fl</code> (creștere zilnică), <code>'+slug+'-'+plat+'-audience</code> (demografice) și <code>'+slug+'-'+plat+'-competitors</code> (linie self pentru numărul absolut de urmăritori). Actualizate automat. Quality score 0-100 combină creșterea, reach-ul și raportul engagement/audiență.</span></span></div>'+
+        '<div class="aud-kpi-grid">'+_audKpiCards(ad.health||{})+'</div>'+
+        (ad.health && ad.health.qualityNote ? '<div class="aud-quality-note quality-'+ad.health.qualityTrend+'"><span class="aud-quality-ico">'+_qualityIcon(ad.health.qualityTrend)+'</span><span>'+_esc(ad.health.qualityNote)+'</span></div>' : '')+
+      '</div>'+
+
+      '<div><div class="section-title">👥 Daily Growth - Urmăritori</div><div id="followersCard"></div></div>'+
+
+      (hasDemo
+        ? '<div><div class="section-title">📊 Demografie Audiență'+(ad.demographicsSource==='audience-tab'?' <span class="aud-src-pill">tab '+slug+'-'+plat+'-audience</span>':'')+'</div>'+
+            '<div class="demo-grid">'+
+              '<div class="demo-card"><div class="demo-card-title">Vârstă × Gen</div><div id="demoAgeGender"></div></div>'+
+              '<div class="demo-card"><div class="demo-card-title">Top Țări</div><div id="demoCountries"></div></div>'+
+            '</div></div>'+
+            '<div><div class="section-title">📍 Top Orașe</div><div class="demo-card"><div id="demoCities"></div></div></div>'
+        : '')+
+
+      (hasHour
+        ? '<div><div class="section-title">⏰ Ore Active - Când publicarea ta a fost cea mai puternică</div><div class="glass-card" id="audHeatmapWrap"></div></div>'
+        : '')+
+
+      '<div><div class="section-title">🌐 Compară platforme <span class="aud-loading" id="audXLoading">(se încarcă...)</span></div><div class="glass-card" id="audCrossWrap"><div class="empty" style="padding:18px;font-size:12px">Se încarcă datele celorlalte platforme...</div></div></div>'+
+
+      // Quality-signal placeholders (Tier 3 - require API).
+      '<div><div class="section-title">🩺 Calitate audiență <span class="aud-soon-pill">API needed</span></div>'+
+        '<div class="aud-quality-grid">'+
+          '<div class="aud-quality-card disabled"><div class="aud-quality-title">Sentiment Comentarii</div><div class="aud-quality-body">Pozitiv / Neutru / Negativ - analiza textului comentariilor. Disponibil când conectăm Meta Graph API.</div></div>'+
+          '<div class="aud-quality-card disabled"><div class="aud-quality-title">Fake / inactive followers</div><div class="aud-quality-body">Procentul estimat de conturi inactive sau false. Necesită un provider extern (Modash, HypeAuditor) sau API.</div></div>'+
+          '<div class="aud-quality-card disabled"><div class="aud-quality-title">Organic vs Paid</div><div class="aud-quality-body">Raportul creștere organică vs reach prin reclame. Se va activa împreună cu modulul Ads.</div></div>'+
+        '</div>'+
+      '</div>'+
+
+      (!hasDaily && !hasDemo
+        ? '<div class="empty" style="padding:24px;line-height:1.7">Nu există date despre audiență. Adaugă în tab-urile <code>'+slug+'-'+plat+'-fl</code> (creștere zilnică, demografice) sau <code>'+slug+'-'+plat+'-audience</code> (Meta Audience Demographics export) datele Meta exportate.</div>'
+        : (!hasDaily
+            ? '<div class="empty" style="padding:14px;line-height:1.65;font-size:11px">Pentru graficul <strong>Daily Growth</strong> adaugă și exportul <strong>Results → Follows</strong> în tab-ul <code>'+slug+'-'+plat+'-fl</code>.</div>'
+            : ''))+
+    '</div>';
+
   document.getElementById('mainContent').innerHTML=html;
 
   renderFollowers(data.followersData);
   if(hasDemo){
-    renderAgeGender(fd.demographics.ageGender||[]);
-    renderTopList(fd.demographics.topCountries||[],'demoCountries',true);
-    renderTopList(fd.demographics.topCities||[],'demoCities',false);
+    renderAgeGender(demo.ageGender||[]);
+    renderTopList(demo.topCountries||[],'demoCountries',true);
+    renderTopList(demo.topCities||[],'demoCities',false);
   }
+  if(hasHour){
+    var copyWrap=document.getElementById('audHeatmapWrap');
+    if(copyWrap){
+      // Borrow the existing heatmap renderer by spoofing the target id.
+      var orig=document.getElementById('heatmapWrap');
+      copyWrap.id='heatmapWrap';
+      renderHeatmap(byHour);
+      copyWrap.id='audHeatmapWrap';
+      // restore the content-module's original id if it existed elsewhere on the page
+      if(orig && orig!==copyWrap){ /* original already replaced; nothing to restore */ }
+    }
+  }
+  // Fire the cross-platform fetch.
+  _loadAudienceCrossPlatform();
+}
+
+function _qualityIcon(trend){
+  if(trend==='up')   return '▲';
+  if(trend==='down') return '▼';
+  return '◆';
+}
+
+function _audKpiCards(h){
+  function card(label, val, sub, cls){
+    return '<div class="aud-kpi '+(cls||'')+'">'+
+      '<div class="aud-kpi-label">'+label+'</div>'+
+      '<div class="aud-kpi-val">'+val+'</div>'+
+      (sub?'<div class="aud-kpi-sub">'+sub+'</div>':'')+
+    '</div>';
+  }
+  // Total followers
+  var tf, tfSub;
+  if(h.totalFollowers && h.totalFollowers>0){
+    tf=fmt(h.totalFollowers);
+    tfSub = h.totalFollowersSource==='self-comp'
+      ? 'sursă: tab competitors (self row)'
+      : (h.totalFollowersSource==='fl-cumulative'
+          ? 'tracked - urmăritori câștigați de la primul snapshot'
+          : '');
+  } else { tf='—'; tfSub='Adaugă rând "self" în tab-ul competitors cu numărul absolut'; }
+
+  // Net growth in period
+  var ng = h.netGrowth || 0;
+  var ngStr = (ng>0?'+':'')+fmt(ng);
+  var ngCls = ng>0?'pos':(ng<0?'neg':'neu');
+  var ngSub = h.netGrowthDelta!==null && h.netGrowthDelta!==undefined
+    ? (h.netGrowthDelta>=0?'+':'')+h.netGrowthDelta+'% vs perioada anterioară'
+    : '';
+
+  // MoM
+  var mom = h.momGrowthPct;
+  var momStr = (mom!=null) ? ((mom>=0?'+':'')+mom+'%') : '—';
+  var momCls = mom==null?'':(mom>=0?'pos':'neg');
+  var momSub = mom==null ? 'necesită >60 zile de date fl' : 'ultimele 30 zile vs cele dinainte';
+
+  // ER per follower
+  var er = h.erPerFollower;
+  var erStr = (er!=null) ? er.toFixed(2)+'%' : '—';
+  var erSub = (er!=null) ? 'engagement / total followers' : 'necesită un total followers (vezi prima KPI)';
+
+  // Quality score
+  var q = h.qualityScore;
+  var qStr = (q!=null) ? q+'/100' : '—';
+  var qCls = q==null?'':(q>=70?'pos':(q>=40?'neu':'neg'));
+  var qSub = h.qualityTrend==='up'?'engagement crește odată cu audiența':(h.qualityTrend==='down'?'engagement în scădere':'stabil');
+
+  return card('Total followers', tf, tfSub, '')+
+         card('Net Growth (perioadă)', ngStr, ngSub, ngCls)+
+         card('Month-over-Month', momStr, momSub, momCls)+
+         card('ER per follower', erStr, erSub, '')+
+         card('Quality score', qStr, qSub, qCls);
+}
+
+function _loadAudienceCrossPlatform(){
+  var wrap=document.getElementById('audCrossWrap');
+  var loadEl=document.getElementById('audXLoading');
+  if(!wrap || !ACTIVE_CLIENT) return;
+  google.script.run
+    .withSuccessHandler(function(rows){
+      if(loadEl) loadEl.style.display='none';
+      if(!rows || !rows.length){ wrap.innerHTML='<div class="empty" style="padding:18px;font-size:12px">Niciun alt platform conectat pentru client.</div>'; return; }
+      var palette={fb:'#1877f2', ig:'#e1306c'};
+      var labels={fb:'Facebook', ig:'Instagram'};
+      // Find max for proportional bars.
+      var maxF = Math.max.apply(null, rows.map(function(r){return r.totalFollowers||0;}))||1;
+      var maxN = Math.max.apply(null, rows.map(function(r){return Math.abs(r.netGrowth||0);}))||1;
+      var current = ACTIVE_PLATFORM;
+      wrap.innerHTML='<div class="aud-cross-grid">'+rows.map(function(r){
+        var isActive=r.platform===current;
+        var color=palette[r.platform]||'#a5b4fc';
+        var arrow=r.growthDirection==='up'?'▲':(r.growthDirection==='down'?'▼':'◆');
+        var arrowCls=r.growthDirection==='up'?'pos':(r.growthDirection==='down'?'neg':'neu');
+        var fPct=r.totalFollowers ? Math.max(2,Math.round(r.totalFollowers/maxF*100)) : 0;
+        var nPct=r.netGrowth ? Math.max(2,Math.round(Math.abs(r.netGrowth)/maxN*100)) : 0;
+        return '<div class="aud-cross-card '+(isActive?'active':'')+'" data-platform="'+r.platform+'">'+
+          '<div class="aud-cross-head"><span class="aud-cross-dot" style="background:'+color+'"></span><strong>'+labels[r.platform]+'</strong>'+(isActive?' <span class="aud-cross-tag">activ</span>':'')+'</div>'+
+          '<div class="aud-cross-row"><span>Followers</span><strong>'+(r.totalFollowers?fmt(r.totalFollowers):'—')+'</strong></div>'+
+          '<div class="aud-cross-track"><div class="aud-cross-fill" style="width:'+fPct+'%;background:'+color+'"></div></div>'+
+          '<div class="aud-cross-row"><span>Net growth (tot)</span><strong class="'+arrowCls+'">'+arrow+' '+fmt(Math.abs(r.netGrowth||0))+'</strong></div>'+
+          '<div class="aud-cross-track"><div class="aud-cross-fill" style="width:'+nPct+'%;background:'+color+';opacity:.6"></div></div>'+
+        '</div>';
+      }).join('')+'</div>';
+      // Make cards clickable to switch the active platform.
+      wrap.querySelectorAll('.aud-cross-card').forEach(function(card){
+        card.addEventListener('click', function(){
+          var p=card.getAttribute('data-platform');
+          if(p && p!==ACTIVE_PLATFORM && typeof switchPlatform==='function') switchPlatform(p);
+        });
+      });
+    })
+    .withFailureHandler(function(err){
+      if(loadEl) loadEl.style.display='none';
+      wrap.innerHTML='<div class="empty" style="padding:18px;font-size:12px">Eroare la încărcarea celorlalte platforme: '+(err&&err.message?err.message:err)+'</div>';
+    })
+    .getCrossPlatformAudience(_token(), ACTIVE_CLIENT);
 }
 
 /* ── Demographics renderers ── */
@@ -2836,16 +3084,16 @@ function renderCompetitorsModule(data){
     main.innerHTML=
       '<div class="cm-empty">'+
         '<h3>🏁 Modul Competitors - setup</h3>'+
-        '<p>Pentru a activa benchmarking-ul, creează un tab numit <code>'+tabName+'</code> în același spreadsheet și adaugă o linie pentru fiecare snapshot biweekly al fiecărui competitor (1-5 competitori). Folosește exact aceleași coloane:</p>'+
+        '<p>Pentru a activa benchmarking-ul, operatorul trebuie să actualizeze lista din baza de date al competitorilor sau poți genera un snapshot competitor pentru a putea face comparația. Acest snapshot ar trebui făcut biweekly al fiecărui competitor (1-5 competitori).</p>'+
         '<table>'+
           '<tr><th>Date</th><th>Competitor</th><th>Handle</th><th>Followers</th><th>Posts</th><th>New Follows</th><th>Notes</th></tr>'+
           '<tr><td>2026-05-12</td><td>Streamyard</td><td>@streamyard</td><td>18500</td><td>10</td><td>412</td><td>postează zilnic</td></tr>'+
           '<tr><td>2026-05-12</td><td>Restream</td><td>@restream</td><td>22100</td><td>8</td><td>210</td><td>focus pe ads</td></tr>'+
         '</table>'+
-        '<p style="margin-top:14px;font-size:11px"><strong>Date</strong> = data snapshot-ului · <strong>Posts</strong> = câte postări a făcut competitorul în ultimele 14 zile · <strong>New Follows</strong> = câți urmăritori noi a câștigat în acele 14 zile (din Meta Benchmarking pe FB; lasă gol pe IG). La fiecare 2 săptămâni adaugă o linie nouă pentru fiecare competitor - graficele se actualizează automat.</p>'+
         (cd.error?'<p style="color:#f87171;margin-top:10px">Eroare: '+_esc(cd.error)+'</p>':'')+
       '</div>'+
       helpPanel;
+    _wireCompetitorsForm();
     return;
   }
 
@@ -2964,7 +3212,12 @@ function renderCompetitorsModule(data){
 
   main.innerHTML=
     '<div style="display:flex;flex-direction:column;gap:18px;padding:18px 0">'+
-      '<div><div class="section-title">🏁 Snapshot - tu vs competitorii tăi</div>'+
+      '<div><div class="section-title">🏁 Snapshot - tu vs competitorii tăi'+
+        ' <span class="fw-info-btn" tabindex="0" aria-label="Info">ℹ'+
+          '<span class="fw-info-tooltip">Acest modul grafic urmărește datele de competitori adăugate în baza de date. Pentru ca rezultatele să fie cât mai apropiate de realitate, datele introduse trebuie să fie corecte. Graficele se actualizează automat, iar baza de date va fi verificată o dată la 7 zile de către un operator de date.</span>'+
+        '</span>'+
+        ' <button type="button" class="cm-refresh" id="cmRefreshBtn" title="Reîncarcă din sheet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15"/></svg></button>'+
+      '</div>'+
         '<div class="cm-cards">'+cards+'</div>'+
         (insight?'<div class="cm-insight"><span class="cm-insight-ico">💡</span><span>'+insight+'</span></div>':'')+
       '</div>'+
@@ -2980,41 +3233,174 @@ function renderCompetitorsModule(data){
       '</div>'+
       helpPanel+
     '</div>';
+  _wireCompetitorsForm();
 }
 
-// Always-visible help panel rendered under the data — explains the tab
-// schema and how the operator fills it for each platform.
+// Inline form panel — the operator types competitor data here and the
+// dashboard appends it to the <slug>-<plat>-competitors tab via the
+// addCompetitorSnapshot endpoint.
 function _competitorsHelp(plat, tabName){
-  var platformGuide = plat==='fb'
-    ? '<div><strong>Facebook</strong> · Meta Business Suite → Insights → Benchmarking'+
-        '<ul>'+
-          '<li><code>Page name</code> → coloana <strong>Competitor</strong></li>'+
-          '<li><code>@handle</code> → coloana <strong>Handle</strong> (manual)</li>'+
-          '<li><code>Followers</code> → coloana <strong>Followers</strong></li>'+
-          '<li><code>Published Content</code> → coloana <strong>Posts</strong></li>'+
-          '<li><code>Follows</code> → coloana <strong>New Follows</strong></li>'+
-        '</ul>'+
-      '</div>'
-    : '<div><strong>Instagram</strong> · Phlanx + profilul public'+
-        '<ul>'+
-          '<li>Profile name → coloana <strong>Competitor</strong></li>'+
-          '<li>@username → coloana <strong>Handle</strong></li>'+
-          '<li>Numărul de followers din profil → coloana <strong>Followers</strong></li>'+
-          '<li>Numără manual postările din grid în ultimele 14 zile → coloana <strong>Posts</strong></li>'+
-          '<li>New Follows nu este disponibil public pe IG; lasă coloana goală.</li>'+
-        '</ul>'+
-      '</div>';
+  var today=new Date();
+  var iso=_dateToIso(today);
+  var dmy=fmtDMY(today);
 
   return '<div class="cm-help">'+
-    '<div class="cm-help-title">📖 Cum adaug un competitor</div>'+
-    '<div class="cm-help-body">'+
-      '<p>Tab name: <code>'+_esc(tabName)+'</code>. La fiecare 2 săptămâni, deschide tab-ul și adaugă câte o linie pentru fiecare competitor (1-5).</p>'+
-      '<p><strong>Coloanele de completat:</strong> Date · Competitor · Handle · Followers · Posts · New Follows · Notes (opțional)</p>'+
-      platformGuide+
-      '<p class="cm-help-tip"><strong>Pro tip:</strong> dacă vrei să apară și brandul tău pe carduri și în ranking-uri cu același tip de date (Followers absolut, New Follows), adaugă o linie cu <strong>Competitor</strong> = numele exact al clientului. Dashboard-ul o marchează automat ca "tu".</p>'+
-      '<p class="cm-help-tip"><strong>Format date:</strong> folosește același date pentru toți competitorii dintr-o sesiune (e.g. toți cu 12/05/2026). La următoarea sesiune (peste 14 zile), folosește data aceea pentru toate liniile noi.</p>'+
-    '</div>'+
+    '<div class="cm-help-title">➕ Adaugă snapshot competitor</div>'+
+    '<form class="cm-form" id="cmForm" autocomplete="off">'+
+      '<div class="cm-form-grid">'+
+        '<label class="cm-field cm-field-date">'+
+          '<span>Date *</span>'+
+          '<div class="cm-date-wrap">'+
+            '<button type="button" id="cmDateBtn" class="cm-date-btn">'+dmy+'</button>'+
+            '<input type="hidden" name="date" id="cmDateInput" value="'+iso+'">'+
+            '<div class="cm-date-pop" id="cmDatePop"></div>'+
+          '</div>'+
+        '</label>'+
+        '<label class="cm-field"><span>Competitor *</span><input type="text" name="competitor" placeholder="ex. NTT Data Systems" required maxlength="80"></label>'+
+        '<label class="cm-field"><span>Handle</span><input type="text" name="handle" placeholder="@nttdata" maxlength="80"></label>'+
+        '<label class="cm-field"><span>Followers *</span><input type="number" name="followers" min="0" required></label>'+
+        '<label class="cm-field"><span>Posts (14d) *</span><input type="number" name="posts" min="0" required></label>'+
+        '<label class="cm-field"><span>New Follows (14d)</span><input type="number" name="newFollows" min="0" placeholder="opțional"></label>'+
+        '<label class="cm-field cm-field-full"><span>Notes</span><input type="text" name="notes" placeholder="observații (opțional)" maxlength="160"></label>'+
+      '</div>'+
+      '<div class="cm-form-row">'+
+        '<button type="submit" class="cm-form-btn" id="cmFormSubmit">Adaugă snapshot</button>'+
+      '</div>'+
+      '<div class="cm-form-msg" id="cmFormMsg"></div>'+
+    '</form>'+
   '</div>';
+}
+
+// Attached after the module renders. Reads the form, calls the
+// addCompetitorSnapshot endpoint, surfaces ok/err feedback and reloads
+// the module's data on success.
+function _wireCompetitorsForm(){
+  var refresh=document.getElementById('cmRefreshBtn');
+  if(refresh){
+    refresh.addEventListener('click', function(){
+      refresh.classList.add('spin');
+      if(typeof loadData==='function') loadData();
+    });
+  }
+  var f=document.getElementById('cmForm');
+  if(!f) return;
+  _wireCompetitorsDatePicker();
+  f.addEventListener('submit', function(e){
+    e.preventDefault();
+    if(!ACTIVE_CLIENT){
+      var msg=document.getElementById('cmFormMsg');
+      msg.className='cm-form-msg err';
+      msg.textContent='Selectează mai întâi un client.';
+      return;
+    }
+    var btn=document.getElementById('cmFormSubmit');
+    var msg=document.getElementById('cmFormMsg');
+    var fd=new FormData(f);
+    var payload={
+      date:       fd.get('date'),
+      competitor: (fd.get('competitor')||'').toString().trim(),
+      handle:     (fd.get('handle')||'').toString().trim(),
+      followers:  Number(fd.get('followers')||0),
+      posts:      Number(fd.get('posts')||0),
+      newFollows: Number(fd.get('newFollows')||0),
+      notes:      (fd.get('notes')||'').toString().trim()
+    };
+    console.log('[Competitors] submit', { client: ACTIVE_CLIENT, platform: ACTIVE_PLATFORM, payload: payload });
+    btn.disabled=true; btn.textContent='Se înregistrează...'; msg.className='cm-form-msg'; msg.textContent='';
+    google.script.run
+      .withSuccessHandler(function(res){
+        console.log('[Competitors] write ok', res);
+        msg.className='cm-form-msg ok';
+        msg.textContent='✓ Competitor adăugat'+(res&&res.tab?(' în tab-ul '+res.tab):'')+'. Reîncărcăm datele...';
+        setTimeout(function(){ if(typeof loadData==='function') loadData(); }, 350);
+      })
+      .withFailureHandler(function(err){
+        console.error('[Competitors] write failed', err);
+        msg.className='cm-form-msg err';
+        var detail = err && err.message ? err.message : (typeof err === 'string' ? err : JSON.stringify(err));
+        msg.textContent='Eroare la salvare: '+detail+'  ·  Dacă apare "Method not found" - redeploy Apps Script.';
+        btn.disabled=false; btn.textContent='Adaugă snapshot';
+      })
+      .addCompetitorSnapshot(_token(), ACTIVE_CLIENT, ACTIVE_PLATFORM, payload);
+  });
+}
+
+// Tiny single-date picker matching the dashboard's calendar look
+// (.cal-nav / .cal-grid / .cal-day classes are reused so it inherits
+// the dashboard's typography, hover and accent colours).
+function _wireCompetitorsDatePicker(){
+  var btn=document.getElementById('cmDateBtn');
+  var hidden=document.getElementById('cmDateInput');
+  var pop=document.getElementById('cmDatePop');
+  if(!btn||!hidden||!pop) return;
+  var seed=parseDMY(btn.textContent) || new Date();
+  var viewY=seed.getFullYear(), viewM=seed.getMonth();
+  function pad2(n){return n<10?'0'+n:''+n;}
+  function close(){pop.classList.remove('open');}
+  function open(){render(); pop.classList.add('open');}
+  function render(){
+    var first=new Date(viewY, viewM, 1);
+    var firstDay=(first.getDay()+6)%7;                       // Mon=0
+    var daysIn=new Date(viewY, viewM+1, 0).getDate();
+    var prevDays=new Date(viewY, viewM, 0).getDate();
+    var monthName=new Date(viewY, viewM, 1).toLocaleDateString('ro-RO', { month:'long', year:'numeric' });
+    var today=new Date(); today.setHours(0,0,0,0);
+    var selectedIso=hidden.value;
+    var html='<div class="cal-nav">'+
+      '<button type="button" class="cal-nav-btn" data-nav="-1" aria-label="Luna anterioară">‹</button>'+
+      '<div class="cal-month-label">'+monthName+'</div>'+
+      '<button type="button" class="cal-nav-btn" data-nav="1" aria-label="Luna următoare">›</button>'+
+    '</div>'+
+    '<div class="cal-grid">'+
+      ['Lu','Ma','Mi','Jo','Vi','Sâ','Du'].map(function(d){return '<div class="cal-wd">'+d+'</div>';}).join('');
+    for(var i=firstDay-1;i>=0;i--) html+='<div class="cal-day disabled">'+(prevDays-i)+'</div>';
+    for(var d=1; d<=daysIn; d++){
+      var dt=new Date(viewY, viewM, d);
+      var iso=_dateToIso(dt);
+      var cls='cal-day';
+      if(dt.getTime()===today.getTime()) cls+=' today';
+      if(iso===selectedIso) cls+=' range-start range-end';
+      html+='<div class="'+cls+'" data-date="'+iso+'">'+d+'</div>';
+    }
+    var totalSoFar=firstDay+daysIn;
+    for(var n=1; n<=42-totalSoFar; n++) html+='<div class="cal-day disabled">'+n+'</div>';
+    html+='</div>';
+    pop.innerHTML=html;
+  }
+  btn.addEventListener('click', function(e){
+    e.stopPropagation();
+    if(pop.classList.contains('open')) close(); else open();
+  });
+  pop.addEventListener('click', function(e){
+    e.stopPropagation();
+    var t=e.target.closest('.cal-nav-btn, .cal-day');
+    if(!t) return;
+    if(t.classList.contains('cal-nav-btn')){
+      var dir=parseInt(t.getAttribute('data-nav'),10);
+      viewM+=dir;
+      if(viewM<0){viewM=11; viewY--;}
+      if(viewM>11){viewM=0; viewY++;}
+      render();
+    } else if(t.classList.contains('cal-day') && !t.classList.contains('disabled')){
+      var iso=t.getAttribute('data-date');
+      hidden.value=iso;
+      btn.textContent=_isoToDmy(iso);
+      close();
+    }
+  });
+  document.addEventListener('click', function(e){
+    if(!pop.contains(e.target) && e.target!==btn) close();
+  });
+}
+
+function _dateToIso(d){
+  function p(n){return n<10?'0'+n:''+n;}
+  return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate());
+}
+function _isoToDmy(iso){
+  if(!iso) return '';
+  var p=iso.split('-');
+  return p[2]+'/'+p[1]+'/'+p[0];
 }
 
 function buildCompetitorTrend_(cd){
