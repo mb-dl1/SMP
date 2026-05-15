@@ -461,6 +461,13 @@ tbody td:not(:first-child){text-align:right;font-family:'JetBrains Mono',monospa
 .aud-quality-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;}
 .aud-quality-card{padding:14px 16px;border-radius:12px;background:var(--light);border:1px dashed var(--border);}
 .aud-quality-card.disabled{opacity:.65;}
+.aud-quality-card.live{border-style:solid;border-color:rgba(16,185,129,0.28);}
+.aud-op-row{display:flex;justify-content:space-between;align-items:center;font-size:11px;color:var(--sub);margin-top:8px;}
+.aud-op-label{display:inline-flex;align-items:center;gap:6px;font-weight:600;color:var(--text);}
+.aud-op-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;}
+.aud-op-val{font-family:'JetBrains Mono',monospace;font-weight:700;color:var(--text);}
+.aud-op-track{height:6px;background:rgba(255,255,255,0.06);border-radius:3px;overflow:hidden;margin-top:4px;}
+.aud-op-fill{height:100%;border-radius:3px;transition:width .7s cubic-bezier(0.4,0,0.2,1);}
 .aud-quality-title{font-size:12px;font-weight:700;color:var(--text);margin-bottom:5px;}
 .aud-quality-body{font-size:11px;color:var(--sub);line-height:1.55;}
 .demo-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
@@ -2896,13 +2903,10 @@ function renderAudienceModule(data){
 
       '<div><div class="section-title">🌐 Compară platforme <span class="aud-loading" id="audXLoading">(se încarcă...)</span></div><div class="glass-card" id="audCrossWrap"><div class="empty" style="padding:18px;font-size:12px">Se încarcă datele celorlalte platforme...</div></div></div>'+
 
-      // Quality-signal placeholders (Tier 3 - require API).
-      '<div><div class="section-title">🩺 Calitate audiență <span class="aud-soon-pill">API needed</span></div>'+
-        '<div class="aud-quality-grid">'+
-          '<div class="aud-quality-card disabled"><div class="aud-quality-title">Sentiment Comentarii</div><div class="aud-quality-body">Pozitiv / Neutru / Negativ - analiza textului comentariilor. Disponibil când conectăm Meta Graph API.</div></div>'+
-          '<div class="aud-quality-card disabled"><div class="aud-quality-title">Fake / inactive followers</div><div class="aud-quality-body">Procentul estimat de conturi inactive sau false. Necesită un provider extern (Modash, HypeAuditor) sau API.</div></div>'+
-          '<div class="aud-quality-card disabled"><div class="aud-quality-title">Organic vs Paid</div><div class="aud-quality-body">Raportul creștere organică vs reach prin reclame. Se va activa împreună cu modulul Ads.</div></div>'+
-        '</div>'+
+      // Quality signals: Organic vs Paid is live (Page Insights API);
+      // sentiment + fake-followers stay honest placeholders.
+      '<div><div class="section-title">🩺 Calitate audiență</div>'+
+        '<div class="aud-quality-grid">'+_audQualityCards(ad)+'</div>'+
       '</div>'+
 
       (!hasDaily && !hasDemo
@@ -3006,6 +3010,45 @@ function _audKpiCards(h){
          card('Month-over-Month', momStr, momSub, momCls)+
          card('ER per follower', erStr, erSub, '')+
          card('Quality score', qStr, qSub, qCls);
+}
+
+// Quality-signal cards. Organic vs Paid renders live data from the Page
+// Insights API; the other two are honest placeholders (sentiment needs an
+// LLM, fake-follower detection isn't exposed by Meta at all).
+function _audQualityCards(ad){
+  var op = ad && ad.organicPaid;
+  var organicCard;
+  if(op && op.total>0){
+    var oPct=op.organicPct||0, pPct=op.paidPct||0;
+    organicCard=
+      '<div class="aud-quality-card live">'+
+        '<div class="aud-quality-title">Organic vs Paid <span class="aud-live-pill">LIVE</span></div>'+
+        '<div class="aud-op-row"><span class="aud-op-label"><span class="aud-op-dot" style="background:#34d399"></span>Organic</span>'+
+          '<span class="aud-op-val">'+oPct+'% · '+fmt(op.organic)+'</span></div>'+
+        '<div class="aud-op-track"><div class="aud-op-fill" style="width:'+oPct+'%;background:#34d399"></div></div>'+
+        '<div class="aud-op-row"><span class="aud-op-label"><span class="aud-op-dot" style="background:#fbbf24"></span>Paid</span>'+
+          '<span class="aud-op-val">'+pPct+'% · '+fmt(op.paid)+'</span></div>'+
+        '<div class="aud-op-track"><div class="aud-op-fill" style="width:'+pPct+'%;background:#fbbf24"></div></div>'+
+        '<div class="aud-quality-body" style="margin-top:8px">Reach pe ultimele 28 zile · sursă: Meta Page Insights.</div>'+
+      '</div>';
+  } else {
+    organicCard=
+      '<div class="aud-quality-card disabled">'+
+        '<div class="aud-quality-title">Organic vs Paid</div>'+
+        '<div class="aud-quality-body">Raportul reach organic vs reach plătit. Necesită un client cu <code>fbPageId</code> conectat la Graph API (momentan doar Facebook).</div>'+
+      '</div>';
+  }
+  var sentimentCard=
+    '<div class="aud-quality-card disabled">'+
+      '<div class="aud-quality-title">Sentiment Comentarii <span class="aud-soon-pill">LLM</span></div>'+
+      '<div class="aud-quality-body">Pozitiv / Neutru / Negativ pe baza textului comentariilor. Graph API poate livra textul, dar clasificarea corectă necesită stratul de inteligență (LLM) - se activează cu acesta.</div>'+
+    '</div>';
+  var fakeCard=
+    '<div class="aud-quality-card disabled">'+
+      '<div class="aud-quality-title">Fake / inactive followers <span class="aud-soon-pill">provider extern</span></div>'+
+      '<div class="aud-quality-body">Meta nu expune date la nivel de follower individual prin Graph API. Necesită un provider extern de tip Modash / HypeAuditor.</div>'+
+    '</div>';
+  return organicCard + sentimentCard + fakeCard;
 }
 
 function _loadAudienceCrossPlatform(){
