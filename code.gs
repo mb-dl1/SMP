@@ -349,7 +349,6 @@ function getClients(token) {
       return {
         id:        c.id,
         name:      c.name,
-        avatar:    c.avatar || '',
         platforms,
         connected: Object.values(platforms).some(Boolean)
       };
