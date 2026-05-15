@@ -2,8 +2,6 @@
 
 A multi-client, multi-platform social media analytics platform built on **Google Apps Script**. It turns raw Meta (Facebook and Instagram) exports, together with live Graph API data, into an operator-facing analytics console for content performance, audience health, and competitor benchmarking.
 
-**Created, developed and maintained by Batagui Mihai Flavian**, also known as `mb-dl1`.
-
 ---
 
 ## Table of contents
