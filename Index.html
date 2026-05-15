@@ -425,6 +425,18 @@ tbody td:not(:first-child){text-align:right;font-family:'JetBrains Mono',monospa
 .aud-kpi.pos .aud-kpi-val{color:#34d399;}
 .aud-kpi.neg .aud-kpi-val{color:#f87171;}
 .aud-kpi-sub{font-size:10px;color:var(--sub);line-height:1.45;}
+.aud-live-pill{display:inline-block;font-size:8px;font-weight:800;letter-spacing:.6px;padding:1px 6px;border-radius:4px;background:rgba(16,185,129,0.18);color:#34d399;border:1px solid rgba(16,185,129,0.35);vertical-align:middle;margin-left:5px;animation:audLivePulse 2.4s ease-in-out infinite;}
+.aud-live-pill.aud-live-manual{background:rgba(148,163,184,0.16);color:#94a3b8;border-color:rgba(148,163,184,0.32);animation:none;}
+@keyframes audLivePulse{0%,100%{opacity:1;}50%{opacity:.55;}}
+.aud-q-pill{display:inline-block;font-size:9px;font-weight:800;letter-spacing:.6px;padding:2px 8px;border-radius:999px;margin-left:8px;vertical-align:middle;text-transform:uppercase;}
+.aud-q-pill.q-pos{background:rgba(16,185,129,0.16);color:#34d399;border:1px solid rgba(16,185,129,0.35);}
+.aud-q-pill.q-neu{background:rgba(245,158,11,0.16);color:#fbbf24;border:1px solid rgba(245,158,11,0.35);}
+.aud-q-pill.q-neg{background:rgba(239,68,68,0.16);color:#f87171;border:1px solid rgba(239,68,68,0.35);}
+.aud-kpi.neu::before{background:linear-gradient(90deg,#f59e0b,#fbbf24);}
+.aud-cross-card.empty{opacity:.85;cursor:default;}
+.aud-cross-card.empty:hover{transform:none;}
+.aud-cross-empty{font-size:10.5px;line-height:1.55;color:var(--sub);margin-top:4px;}
+.aud-cross-empty code{background:rgba(99,102,241,0.10);color:#a5b4fc;padding:0 5px;border-radius:4px;font-family:'JetBrains Mono',monospace;font-size:10px;}
 .aud-quality-note{margin-top:10px;padding:10px 12px;border-radius:9px;display:flex;align-items:flex-start;gap:8px;font-size:11.5px;line-height:1.55;}
 .aud-quality-note.quality-up{background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.22);color:#34d399;}
 .aud-quality-note.quality-down{background:rgba(239,68,68,0.08);border:1px solid rgba(239,68,68,0.22);color:#f87171;}
@@ -2862,7 +2874,7 @@ function renderAudienceModule(data){
 
   var html =
     '<div style="display:flex;flex-direction:column;gap:18px;padding:18px 0">'+
-      '<div><div class="section-title">🎯 Audience Health <span class="fw-info-btn" tabindex="0" aria-label="Info">ℹ<span class="fw-info-tooltip">KPI-uri derivate din tab-urile <code>'+slug+'-'+plat+'-fl</code> (creștere zilnică), <code>'+slug+'-'+plat+'-audience</code> (demografice) și <code>'+slug+'-'+plat+'-competitors</code> (linie self pentru numărul absolut de urmăritori). Actualizate automat. Quality score 0-100 combină creșterea, reach-ul și raportul engagement/audiență.</span></span></div>'+
+      '<div><div class="section-title">🎯 Audience Health</div>'+
         '<div class="aud-kpi-grid">'+_audKpiCards(ad.health||{})+'</div>'+
         (ad.health && ad.health.qualityNote ? '<div class="aud-quality-note quality-'+ad.health.qualityTrend+'"><span class="aud-quality-ico">'+_qualityIcon(ad.health.qualityTrend)+'</span><span>'+_esc(ad.health.qualityNote)+'</span></div>' : '')+
       '</div>'+
@@ -2931,23 +2943,30 @@ function _qualityIcon(trend){
 }
 
 function _audKpiCards(h){
-  function card(label, val, sub, cls){
+  function card(label, val, sub, cls, extra){
     return '<div class="aud-kpi '+(cls||'')+'">'+
-      '<div class="aud-kpi-label">'+label+'</div>'+
+      '<div class="aud-kpi-label">'+label+(extra||'')+'</div>'+
       '<div class="aud-kpi-val">'+val+'</div>'+
       (sub?'<div class="aud-kpi-sub">'+sub+'</div>':'')+
     '</div>';
   }
-  // Total followers
-  var tf, tfSub;
+  // Total followers (live)
+  var tf, tfSub, tfBadge='';
   if(h.totalFollowers && h.totalFollowers>0){
     tf=fmt(h.totalFollowers);
-    tfSub = h.totalFollowersSource==='self-comp'
-      ? 'sursă: tab competitors (self row)'
-      : (h.totalFollowersSource==='fl-cumulative'
-          ? 'tracked - urmăritori câștigați de la primul snapshot'
-          : '');
-  } else { tf='—'; tfSub='Adaugă rând "self" în tab-ul competitors cu numărul absolut'; }
+    if(h.totalFollowersSource==='live-api'){
+      tfBadge=' <span class="aud-live-pill">LIVE</span>';
+      tfSub='sursă: Meta Graph API (actualizat la max. 5 min)';
+    } else if(h.totalFollowersSource==='audience-tab'){
+      tfBadge=' <span class="aud-live-pill aud-live-manual">MANUAL</span>';
+      tfSub='sursă: tab audience (cell "Followers") - manual';
+    } else if(h.totalFollowersSource==='self-comp'){
+      tfSub='sursă: tab competitors (self row)';
+    } else { tfSub=''; }
+  } else {
+    tf='—';
+    tfSub='Conectează Meta Graph API (fbPageId în CLIENTS) pentru numărul live, sau adaugă "Followers | 89800" în tab-ul audience.';
+  }
 
   // Net growth in period
   var ng = h.netGrowth || 0;
@@ -2963,18 +2982,26 @@ function _audKpiCards(h){
   var momCls = mom==null?'':(mom>=0?'pos':'neg');
   var momSub = mom==null ? 'necesită >60 zile de date fl' : 'ultimele 30 zile vs cele dinainte';
 
-  // ER per follower
-  var er = h.erPerFollower;
+  // ER per follower — only honest when totalFollowers is absolute (audience
+  // tab or competitors self row). If source is fl-cumulative we don't show
+  // a number (it would be wildly wrong, e.g. 800%).
+  var hasAbsoluteFollowers = (h.totalFollowersSource==='audience-tab' || h.totalFollowersSource==='self-comp');
+  var er = hasAbsoluteFollowers ? h.erPerFollower : null;
   var erStr = (er!=null) ? er.toFixed(2)+'%' : '—';
-  var erSub = (er!=null) ? 'engagement / total followers' : 'necesită un total followers (vezi prima KPI)';
+  var erSub = (er!=null)
+    ? 'engagement / total followers (period)'
+    : 'necesită un număr absolut de followers (Total followers KPI)';
 
-  // Quality score
+  // Quality score with explicit status pill (green / yellow / red).
   var q = h.qualityScore;
-  var qStr = (q!=null) ? q+'/100' : '—';
   var qCls = q==null?'':(q>=70?'pos':(q>=40?'neu':'neg'));
+  var qLabel = q==null?'':(q>=70?'BUN':(q>=40?'MEDIU':'SLAB'));
+  var qStr = (q!=null)
+    ? q+'/100 <span class="aud-q-pill q-'+qCls+'">'+qLabel+'</span>'
+    : '—';
   var qSub = h.qualityTrend==='up'?'engagement crește odată cu audiența':(h.qualityTrend==='down'?'engagement în scădere':'stabil');
 
-  return card('Total followers', tf, tfSub, '')+
+  return card('Total followers', tf, tfSub, '', tfBadge)+
          card('Net Growth (perioadă)', ngStr, ngSub, ngCls)+
          card('Month-over-Month', momStr, momSub, momCls)+
          card('ER per follower', erStr, erSub, '')+
@@ -2998,13 +3025,24 @@ function _loadAudienceCrossPlatform(){
       wrap.innerHTML='<div class="aud-cross-grid">'+rows.map(function(r){
         var isActive=r.platform===current;
         var color=palette[r.platform]||'#a5b4fc';
+        var label=labels[r.platform]||r.platform;
+        // No-data state — keep the card visible but make it clear no
+        // audience metrics are tracked yet for that platform.
+        if(!r.hasData){
+          return '<div class="aud-cross-card empty '+(isActive?'active':'')+'" data-platform="'+r.platform+'">'+
+            '<div class="aud-cross-head"><span class="aud-cross-dot" style="background:'+color+'"></span><strong>'+label+'</strong>'+(isActive?' <span class="aud-cross-tag">activ</span>':'')+'</div>'+
+            '<div class="aud-cross-empty">Niciun date de audiență încă. Adaugă <code>Followers</code> în tab-ul <code>'+(ACTIVE_CLIENT||'')+'-'+r.platform+'-audience</code> sau date în <code>'+(ACTIVE_CLIENT||'')+'-'+r.platform+'-fl</code> pentru a urmări creșterea.</div>'+
+          '</div>';
+        }
         var arrow=r.growthDirection==='up'?'▲':(r.growthDirection==='down'?'▼':'◆');
         var arrowCls=r.growthDirection==='up'?'pos':(r.growthDirection==='down'?'neg':'neu');
         var fPct=r.totalFollowers ? Math.max(2,Math.round(r.totalFollowers/maxF*100)) : 0;
         var nPct=r.netGrowth ? Math.max(2,Math.round(Math.abs(r.netGrowth)/maxN*100)) : 0;
+        var liveBadge = r.totalFollowersSource==='live-api' ? ' <span class="aud-live-pill">LIVE</span>'
+                      : (r.totalFollowersSource==='audience-tab' ? ' <span class="aud-live-pill aud-live-manual">MANUAL</span>' : '');
         return '<div class="aud-cross-card '+(isActive?'active':'')+'" data-platform="'+r.platform+'">'+
-          '<div class="aud-cross-head"><span class="aud-cross-dot" style="background:'+color+'"></span><strong>'+labels[r.platform]+'</strong>'+(isActive?' <span class="aud-cross-tag">activ</span>':'')+'</div>'+
-          '<div class="aud-cross-row"><span>Followers</span><strong>'+(r.totalFollowers?fmt(r.totalFollowers):'—')+'</strong></div>'+
+          '<div class="aud-cross-head"><span class="aud-cross-dot" style="background:'+color+'"></span><strong>'+label+'</strong>'+(isActive?' <span class="aud-cross-tag">activ</span>':'')+'</div>'+
+          '<div class="aud-cross-row"><span>Followers'+liveBadge+'</span><strong>'+(r.totalFollowers?fmt(r.totalFollowers):'—')+'</strong></div>'+
           '<div class="aud-cross-track"><div class="aud-cross-fill" style="width:'+fPct+'%;background:'+color+'"></div></div>'+
           '<div class="aud-cross-row"><span>Net growth (tot)</span><strong class="'+arrowCls+'">'+arrow+' '+fmt(Math.abs(r.netGrowth||0))+'</strong></div>'+
           '<div class="aud-cross-track"><div class="aud-cross-fill" style="width:'+nPct+'%;background:'+color+';opacity:.6"></div></div>'+
