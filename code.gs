@@ -162,6 +162,54 @@ function getLiveFollowers_(client, platform) {
   }
 }
 
+// Organic vs paid reach from the Facebook Page Insights API. FB only — IG
+// doesn't expose an equivalent organic/paid split at the account level.
+// Returns { organic, paid, total, organicPct, paidPct } or null. Cached 30m.
+function getOrganicPaidReach_(client, platform) {
+  try {
+    if (normalizePlatform_(platform) !== 'fb') return null;
+    const token = props_().getProperty(PROP.metaSystemToken);
+    if (!token || !client.fbPageId) return null;
+
+    const cache = CacheService.getScriptCache();
+    const ck = 'orgpaid_' + client.fbPageId;
+    const cached = cache.get(ck);
+    if (cached != null) return cached === 'null' ? null : JSON.parse(cached);
+
+    const metrics = 'page_impressions_organic_unique,page_impressions_paid_unique';
+    const url = 'https://graph.facebook.com/' + META_API_VERSION + '/' +
+                encodeURIComponent(client.fbPageId) + '/insights?metric=' + metrics +
+                '&period=days_28&access_token=' + encodeURIComponent(token);
+    const resp = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
+    if (resp.getResponseCode() !== 200) {
+      Logger.log('getOrganicPaidReach_ HTTP ' + resp.getResponseCode() + ': ' + resp.getContentText());
+      cache.put(ck, 'null', 120);
+      return null;
+    }
+    const series = JSON.parse(resp.getContentText()).data || [];
+    let organic = 0, paid = 0;
+    series.forEach(function (m) {
+      const vals = m.values || [];
+      const last = vals.length ? (vals[vals.length - 1].value || 0) : 0;
+      if (m.name.indexOf('organic') >= 0) organic = last;
+      if (m.name.indexOf('paid')    >= 0) paid    = last;
+    });
+    const total = organic + paid;
+    const result = {
+      organic: organic,
+      paid: paid,
+      total: total,
+      organicPct: total > 0 ? Math.round(organic / total * 100) : null,
+      paidPct:    total > 0 ? Math.round(paid    / total * 100) : null
+    };
+    cache.put(ck, JSON.stringify(result), 1800);
+    return result;
+  } catch (e) {
+    Logger.log('getOrganicPaidReach_ error: ' + e.message);
+    return null;
+  }
+}
+
 // Editor helper: verify the Meta integration for a client without touching
 // the dashboard. Run from the Apps Script editor: testMetaConnection('avaten').
 function testMetaConnection(clientId) {
@@ -172,6 +220,23 @@ function testMetaConnection(clientId) {
   Logger.log('META_SYSTEM_TOKEN set: ' + (props_().getProperty(PROP.metaSystemToken) ? 'yes' : 'NO'));
   Logger.log('FB live followers: ' + getLiveFollowers_(c, 'fb'));
   Logger.log('IG live followers: ' + getLiveFollowers_(c, 'ig'));
+}
+
+// Editor helper with NO arguments — the Apps Script Run button can't pass
+// parameters, so edit PAGE_ID below, click Run, and read the raw Graph API
+// response in the execution log. Confirms the token + page work before any
+// CLIENTS config is touched.
+function testMetaPage() {
+  const PAGE_ID = '483994054806445';   // ← edit this to the page you want to test
+  const token = props_().getProperty(PROP.metaSystemToken);
+  Logger.log('META_SYSTEM_TOKEN set: ' + (token ? 'yes' : 'NO'));
+  if (!token) { Logger.log('Add META_SYSTEM_TOKEN in Script Properties first.'); return; }
+  const url = 'https://graph.facebook.com/' + META_API_VERSION + '/' + PAGE_ID +
+              '?fields=name,followers_count,fan_count,instagram_business_account' +
+              '&access_token=' + encodeURIComponent(token);
+  const resp = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
+  Logger.log('HTTP ' + resp.getResponseCode());
+  Logger.log(resp.getContentText());
 }
 
 function clientTab_(client, suffix) {
@@ -284,7 +349,6 @@ function getClients(token) {
       return {
         id:        c.id,
         name:      c.name,
-        avatar:    c.avatar || '',
         platforms,
         connected: Object.values(platforms).some(Boolean)
       };
@@ -1387,6 +1451,7 @@ function emptyAudience_() {
     configured:    false,
     demographics:  null,
     demographicsSource: null,
+    organicPaid:   null,
     health: {
       totalFollowers:       null,
       totalFollowersSource: null,
@@ -1615,6 +1680,7 @@ function getAudienceData_(client, platform, filters, cur, prev, prevStart, prevE
       qualityTrend,
       qualityNote:  qNote
     };
+    out.organicPaid = getOrganicPaidReach_(client, plat);
     if (out.demographics || totalFollowers != null || netGrowth !== 0) out.configured = true;
     return out;
   } catch (e) {
