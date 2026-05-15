@@ -174,6 +174,23 @@ function testMetaConnection(clientId) {
   Logger.log('IG live followers: ' + getLiveFollowers_(c, 'ig'));
 }
 
+// Editor helper with NO arguments — the Apps Script Run button can't pass
+// parameters, so edit PAGE_ID below, click Run, and read the raw Graph API
+// response in the execution log. Confirms the token + page work before any
+// CLIENTS config is touched.
+function testMetaPage() {
+  const PAGE_ID = '483994054806445';   // ← edit this to the page you want to test
+  const token = props_().getProperty(PROP.metaSystemToken);
+  Logger.log('META_SYSTEM_TOKEN set: ' + (token ? 'yes' : 'NO'));
+  if (!token) { Logger.log('Add META_SYSTEM_TOKEN in Script Properties first.'); return; }
+  const url = 'https://graph.facebook.com/' + META_API_VERSION + '/' + PAGE_ID +
+              '?fields=name,followers_count,fan_count,instagram_business_account' +
+              '&access_token=' + encodeURIComponent(token);
+  const resp = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
+  Logger.log('HTTP ' + resp.getResponseCode());
+  Logger.log(resp.getContentText());
+}
+
 function clientTab_(client, suffix) {
   return getMainSs_().getSheetByName(client.slug + suffix);
 }
