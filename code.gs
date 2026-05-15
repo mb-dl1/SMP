@@ -3,7 +3,7 @@
 // ── PROPERTY KEYS ──────────────────────────────────────
 const PROP = {
   mainSheetId   : 'MAIN_SHEET_ID',    // single Drive spreadsheet holding ALL clients
-  clients       : 'CLIENTS',          // JSON: [{id, name, slug}, ...]
+  clients       : 'CLIENTS',          // JSON: [{id, name, slug, fbPageId, igBusinessId}, ...]
   rootPwHash    : 'ROOT_PW_HASH',
   guestPwHash   : 'GUEST_PW_HASH',
   adminEmail    : 'ADMIN_EMAIL',
@@ -12,9 +12,12 @@ const PROP = {
   brandSubtitle : 'BRAND_SUBTITLE',
   contactWA     : 'CONTACT_WHATSAPP',
   contactLI     : 'CONTACT_LINKEDIN',
+  metaSystemToken: 'META_SYSTEM_TOKEN', // Meta Business system-user token (non-expiring)
   sessions      : 'sessions',
   loginFails    : 'loginFails'
 };
+
+const META_API_VERSION = 'v19.0';
 
 // ── SHEET / COLUMN LAYOUT ──────────────────────────────
 // Per-client tab names are <slug>-<platform>-{qr,fl,db}. The dashboard reads
@@ -105,7 +108,70 @@ function getClientsConfig_() {
 function findClient_(clientId) {
   const c = getClientsConfig_().find(c => c && c.id === clientId);
   if (!c) return null;
-  return { id: c.id, name: c.name, slug: c.slug || c.id };
+  return {
+    id: c.id,
+    name: c.name,
+    slug: c.slug || c.id,
+    fbPageId:     c.fbPageId     || '',
+    igBusinessId: c.igBusinessId || ''
+  };
+}
+
+// ── META GRAPH API — LIVE FOLLOWER COUNTS ──────────────
+// Calls the Meta Graph API with the Business system-user token stored in
+// Script Properties (PROP.metaSystemToken). Returns the live follower count
+// for a client's page (fb) or IG business account (ig), or null when the
+// integration isn't configured / the call fails. Cached 5 minutes so
+// clicking around the dashboard doesn't hammer the API.
+function getLiveFollowers_(client, platform) {
+  try {
+    const token = props_().getProperty(PROP.metaSystemToken);
+    if (!token) return null;
+    const plat = normalizePlatform_(platform);
+    const id = plat === 'ig' ? client.igBusinessId : client.fbPageId;
+    if (!id) return null;
+
+    const cache    = CacheService.getScriptCache();
+    const cacheKey = 'livefoll_' + plat + '_' + id;
+    const cached   = cache.get(cacheKey);
+    if (cached != null) return cached === 'null' ? null : Number(cached);
+
+    // IG business accounts only expose followers_count; FB pages expose both
+    // followers_count and the legacy fan_count.
+    const fields = plat === 'ig' ? 'followers_count' : 'followers_count,fan_count';
+    const url = 'https://graph.facebook.com/' + META_API_VERSION + '/' +
+                encodeURIComponent(id) + '?fields=' + fields +
+                '&access_token=' + encodeURIComponent(token);
+    const resp = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
+    const code = resp.getResponseCode();
+    const body = resp.getContentText();
+    if (code !== 200) {
+      Logger.log('getLiveFollowers_ HTTP ' + code + ' for ' + plat + '/' + id + ': ' + body);
+      cache.put(cacheKey, 'null', 120); // brief negative cache so we don't retry every click
+      return null;
+    }
+    const data  = JSON.parse(body);
+    const count = (typeof data.followers_count === 'number') ? data.followers_count
+                : (typeof data.fan_count === 'number')       ? data.fan_count
+                : null;
+    cache.put(cacheKey, count == null ? 'null' : String(count), 300);
+    return count;
+  } catch (e) {
+    Logger.log('getLiveFollowers_ error: ' + e.message);
+    return null;
+  }
+}
+
+// Editor helper: verify the Meta integration for a client without touching
+// the dashboard. Run from the Apps Script editor: testMetaConnection('avaten').
+function testMetaConnection(clientId) {
+  const c = findClient_(clientId);
+  if (!c) { Logger.log('No such client: ' + clientId); return; }
+  Logger.log('Client: ' + c.name + ' | fbPageId=' + (c.fbPageId || '(none)') +
+             ' | igBusinessId=' + (c.igBusinessId || '(none)'));
+  Logger.log('META_SYSTEM_TOKEN set: ' + (props_().getProperty(PROP.metaSystemToken) ? 'yes' : 'NO'));
+  Logger.log('FB live followers: ' + getLiveFollowers_(c, 'fb'));
+  Logger.log('IG live followers: ' + getLiveFollowers_(c, 'ig'));
 }
 
 function clientTab_(client, suffix) {
@@ -1398,12 +1464,22 @@ function getAudienceData_(client, platform, filters, cur, prev, prevStart, prevE
       }
     }
 
-    // 2. Total followers: prefer the audience tab "Followers" cell (live),
-    // then the competitors-tab "self" row (authoritative biweekly snapshot),
-    // then the cumulative net growth (clearly labelled as "tracked", NOT
-    // used for engagement-per-follower ratios because it's not absolute).
-    let totalFollowers = liveFollowersFromAudienceTab;
-    let totalFollowersSource = totalFollowers ? 'audience-tab' : null;
+    // 2. Total followers, in priority order:
+    //    a) Meta Graph API live count (genuinely live)
+    //    b) audience tab "Followers" cell (operator-maintained)
+    //    c) competitors-tab "self" row (biweekly snapshot)
+    // The cumulative net growth is NEVER used here — it's a period delta,
+    // not an absolute count, and would break engagement-per-follower.
+    let totalFollowers = null, totalFollowersSource = null;
+    const liveCount = getLiveFollowers_(client, plat);
+    if (liveCount != null && liveCount > 0) {
+      totalFollowers = liveCount;
+      totalFollowersSource = 'live-api';
+    }
+    if (totalFollowers == null && liveFollowersFromAudienceTab) {
+      totalFollowers = liveFollowersFromAudienceTab;
+      totalFollowersSource = 'audience-tab';
+    }
     if (totalFollowers == null) {
       try {
       const compTab = clientTab_(client, TAB_SUFFIX[plat].competitors);
@@ -1574,8 +1650,11 @@ function _quickAudienceSummary_(client, platform) {
   const netGrowth = (fd && fd.all && fd.all.total) || 0;
   let totalFollowers = null;
   let source = null;
-  // First try the audience tab's "Followers" cell.
-  try {
+  // Live API count takes priority.
+  const liveCount = getLiveFollowers_(client, platform);
+  if (liveCount != null && liveCount > 0) { totalFollowers = liveCount; source = 'live-api'; }
+  // Then the audience tab's "Followers" cell.
+  if (totalFollowers == null) try {
     const audTab = clientTab_(client, TAB_SUFFIX[platform].audience);
     if (audTab) {
       const lc = audTab.getLastColumn(), lr = audTab.getLastRow();

@@ -426,6 +426,7 @@ tbody td:not(:first-child){text-align:right;font-family:'JetBrains Mono',monospa
 .aud-kpi.neg .aud-kpi-val{color:#f87171;}
 .aud-kpi-sub{font-size:10px;color:var(--sub);line-height:1.45;}
 .aud-live-pill{display:inline-block;font-size:8px;font-weight:800;letter-spacing:.6px;padding:1px 6px;border-radius:4px;background:rgba(16,185,129,0.18);color:#34d399;border:1px solid rgba(16,185,129,0.35);vertical-align:middle;margin-left:5px;animation:audLivePulse 2.4s ease-in-out infinite;}
+.aud-live-pill.aud-live-manual{background:rgba(148,163,184,0.16);color:#94a3b8;border-color:rgba(148,163,184,0.32);animation:none;}
 @keyframes audLivePulse{0%,100%{opacity:1;}50%{opacity:.55;}}
 .aud-q-pill{display:inline-block;font-size:9px;font-weight:800;letter-spacing:.6px;padding:2px 8px;border-radius:999px;margin-left:8px;vertical-align:middle;text-transform:uppercase;}
 .aud-q-pill.q-pos{background:rgba(16,185,129,0.16);color:#34d399;border:1px solid rgba(16,185,129,0.35);}
@@ -2953,15 +2954,18 @@ function _audKpiCards(h){
   var tf, tfSub, tfBadge='';
   if(h.totalFollowers && h.totalFollowers>0){
     tf=fmt(h.totalFollowers);
-    if(h.totalFollowersSource==='audience-tab'){
+    if(h.totalFollowersSource==='live-api'){
       tfBadge=' <span class="aud-live-pill">LIVE</span>';
-      tfSub='sursă: tab audience (cell "Followers")';
+      tfSub='sursă: Meta Graph API (actualizat la max. 5 min)';
+    } else if(h.totalFollowersSource==='audience-tab'){
+      tfBadge=' <span class="aud-live-pill aud-live-manual">MANUAL</span>';
+      tfSub='sursă: tab audience (cell "Followers") - manual';
     } else if(h.totalFollowersSource==='self-comp'){
       tfSub='sursă: tab competitors (self row)';
     } else { tfSub=''; }
   } else {
     tf='—';
-    tfSub='Adaugă "Followers | 89800" în top-ul tab-ului audience pentru a urmări numărul live, sau o linie "self" în tab-ul competitors.';
+    tfSub='Conectează Meta Graph API (fbPageId în CLIENTS) pentru numărul live, sau adaugă "Followers | 89800" în tab-ul audience.';
   }
 
   // Net growth in period
@@ -3034,7 +3038,8 @@ function _loadAudienceCrossPlatform(){
         var arrowCls=r.growthDirection==='up'?'pos':(r.growthDirection==='down'?'neg':'neu');
         var fPct=r.totalFollowers ? Math.max(2,Math.round(r.totalFollowers/maxF*100)) : 0;
         var nPct=r.netGrowth ? Math.max(2,Math.round(Math.abs(r.netGrowth)/maxN*100)) : 0;
-        var liveBadge = r.totalFollowersSource==='audience-tab' ? ' <span class="aud-live-pill">LIVE</span>' : '';
+        var liveBadge = r.totalFollowersSource==='live-api' ? ' <span class="aud-live-pill">LIVE</span>'
+                      : (r.totalFollowersSource==='audience-tab' ? ' <span class="aud-live-pill aud-live-manual">MANUAL</span>' : '');
         return '<div class="aud-cross-card '+(isActive?'active':'')+'" data-platform="'+r.platform+'">'+
           '<div class="aud-cross-head"><span class="aud-cross-dot" style="background:'+color+'"></span><strong>'+label+'</strong>'+(isActive?' <span class="aud-cross-tag">activ</span>':'')+'</div>'+
           '<div class="aud-cross-row"><span>Followers'+liveBadge+'</span><strong>'+(r.totalFollowers?fmt(r.totalFollowers):'—')+'</strong></div>'+
