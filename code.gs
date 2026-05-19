@@ -1773,9 +1773,19 @@ function getAudienceData_(client, platform, filters, cur, prev, prevStart, prevE
     // the absolute count - the demographics export itself only has %s.
     let liveFollowersFromAudienceTab = null;
 
-    // 1. Demographics: prefer the dedicated audience tab, fall back to the fl
-    // tab demographics blocks the older parser already handles.
-    const audTab = clientTab_(client, TAB_SUFFIX[plat].audience);
+    // 1. Demographics source priority:
+    //    a) shared portfolio audience tab (<portfolio>-db-<platform>-audience)
+    //    b) per-client <slug>-<platform>-audience tab (legacy)
+    //    c) demographics embedded in the fl tab (oldest setups)
+    const sharedDemo = getSharedAudienceDemo_(client, plat);
+    if (sharedDemo && sharedDemo.demographics) {
+      out.demographics = sharedDemo.demographics;
+      out.demographicsSource = 'shared-audience-tab';
+      out.configured = true;
+      if (sharedDemo.followers) liveFollowersFromAudienceTab = sharedDemo.followers;
+    }
+
+    const audTab = out.demographics ? null : clientTab_(client, TAB_SUFFIX[plat].audience);
     if (audTab) {
       const lastCol = audTab.getLastColumn();
       const lastRow = audTab.getLastRow();
@@ -2069,6 +2079,78 @@ function _quickAudienceSummary_(client, platform) {
     growthDirection: netGrowth > 0 ? 'up' : (netGrowth < 0 ? 'down' : 'flat'),
     hasData
   };
+}
+
+// Shared portfolio audience tab name, e.g. ttm-db-fb-audience.
+function audienceDbTab_(platform) {
+  return contentDbTab_(platform) + '-audience';
+}
+
+// Reads a client's demographics block out of the shared portfolio audience
+// tab (<portfolio>-db-<platform>-audience). The operator stacks each
+// client's Meta "Audience demographics" export and marks the start of each
+// block with a `sep=` row: either `sep=<clientId>` in column A, or a plain
+// `sep=` in column A with the identifier in column B. The identifier can be
+// the client id, slug, page id or export id - any of them resolves.
+// Returns { demographics, followers } or null.
+function getSharedAudienceDemo_(client, platform) {
+  try {
+    const plat  = normalizePlatform_(platform);
+    const sheet = getMainSs_().getSheetByName(audienceDbTab_(plat));
+    if (!sheet) return null;
+    const lr = sheet.getLastRow(), lc = sheet.getLastColumn();
+    if (lr < 2 || lc < 1) return null;
+    const all = sheet.getRange(1, 1, lr, lc).getValues();
+
+    // Collect every separator row and the identifier attached to it.
+    const seps = [];
+    for (let r = 0; r < lr; r++) {
+      const a  = String(all[r][0] == null ? '' : all[r][0]).trim();
+      const al = a.toLowerCase();
+      if (al.indexOf('sep=') === 0) {
+        let id = a.substring(4).replace(/^[,;\s]+/, '').trim();           // sep=<id> in col A
+        if (!id && lc >= 2) id = String(all[r][1] == null ? '' : all[r][1]).trim();  // or col B
+        seps.push({ row: r, id: id });
+      }
+    }
+    if (!seps.length) return null;
+
+    // Match the active client against a separator id (id / slug / any
+    // page-id field, case-insensitive).
+    const candidates = [client.id, client.slug, client.fbExportId, client.fbPageId,
+                        client.igExportId, client.igBusinessId]
+                        .map(x => String(x == null ? '' : x).trim().toLowerCase())
+                        .filter(Boolean);
+    let idx = -1;
+    for (let i = 0; i < seps.length; i++) {
+      if (candidates.indexOf(String(seps[i].id).trim().toLowerCase()) >= 0) { idx = i; break; }
+    }
+    if (idx < 0) return null;
+
+    // Slice this client's block (separator row up to the next separator).
+    const startRow = seps[idx].row;
+    const endRow   = (idx + 1 < seps.length) ? seps[idx + 1].row : lr;
+    const block    = all.slice(startRow, endRow);
+
+    // Optional absolute follower count inside the block.
+    let followers = null;
+    for (let r = 0; r < block.length; r++) {
+      const a = String(block[r][0] || '').trim().toLowerCase();
+      if (a === 'followers' || a === 'total followers' || a === 'urmaritori' || a === 'urmăritori') {
+        let v = block[r][1];
+        if (v == null || v === '') {
+          const parts = String(block[r][0]).split(/[:|]/);
+          if (parts.length > 1) v = parts[parts.length - 1];
+        }
+        const num = Number(String(v).replace(/[^\d.-]/g, ''));
+        if (num && !isNaN(num) && num > 0) { followers = num; break; }
+      }
+    }
+    return { demographics: parseDemographics_(block, block.length, lc), followers: followers };
+  } catch (e) {
+    Logger.log('getSharedAudienceDemo_ error: ' + e.message);
+    return null;
+  }
 }
 
 // Parse the Meta "Audience demographics" snapshot export (sections: Age & gender,
