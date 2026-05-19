@@ -125,17 +125,21 @@ function findClient_(clientId) {
     id: c.id,
     name: c.name,
     slug: c.slug || c.id,
+    // Graph API identifiers (used for live-follower / insights API calls).
     fbPageId:     c.fbPageId     || '',
     igBusinessId: c.igBusinessId || '',
-    // Optional: the IG "Account ID" as it appears in the export, if it
-    // differs from the Graph API igBusinessId. Falls back to igBusinessId.
+    // Identifiers as they appear in the content export tabs (used to filter
+    // ttm-db-fb / ttm-db-ig). The FB content export uses a different page-id
+    // namespace than the Graph API, so fbExportId is usually set explicitly;
+    // the IG export id matches igBusinessId once the column is stored as text.
+    fbExportId:   c.fbExportId   || c.fbPageId     || '',
     igExportId:   c.igExportId   || c.igBusinessId || ''
   };
 }
 
 // The page identifier used to filter the shared content tab for a client.
 function contentFilterId_(client, platform) {
-  return normalizePlatform_(platform) === 'ig' ? client.igExportId : client.fbPageId;
+  return normalizePlatform_(platform) === 'ig' ? client.igExportId : client.fbExportId;
 }
 
 // ── META GRAPH API — LIVE FOLLOWER COUNTS ──────────────
@@ -440,6 +444,35 @@ function testContent() {
       Logger.log('  >>> rows matching this client: ' + (counts[fid] || 0));
     } else {
       Logger.log('  NO page-id column found — header row not detected correctly.');
+    }
+  });
+}
+
+// Dumps every distinct "<Page ID> = <Page name>" pair from both shared
+// content tabs. Run from the editor, paste the log — it's the mapping
+// needed to fill fbExportId / igExportId in the CLIENTS config.
+function dumpPortfolioPages() {
+  PLATFORMS.forEach(plat => {
+    const tabName = contentDbTab_(plat);
+    Logger.log('=== ' + tabName + ' ===');
+    const sheet = getMainSs_().getSheetByName(tabName);
+    if (!sheet) { Logger.log('  TAB MISSING'); return; }
+    const lr = sheet.getLastRow(), lc = sheet.getLastColumn();
+    if (lr < 2) { Logger.log('  EMPTY'); return; }
+    const all = sheet.getRange(1, 1, lr, lc).getValues();
+    const hdr = _findContentHeader_(all);
+    if (hdr.pidCol < 0) { Logger.log('  no Page ID / Account ID column found'); return; }
+    const low = all[hdr.headerIdx].map(h => String(h == null ? '' : h).trim().toLowerCase());
+    let nameCol = low.indexOf('page name');
+    if (nameCol < 0) nameCol = low.indexOf('account username');
+    if (nameCol < 0) nameCol = low.indexOf('account name');
+    const seen = {};
+    for (let r = hdr.headerIdx + 1; r < lr; r++) {
+      const id = String(all[r][hdr.pidCol] == null ? '' : all[r][hdr.pidCol]).trim();
+      if (!id || seen[id]) continue;
+      seen[id] = true;
+      const nm = nameCol >= 0 ? String(all[r][nameCol] == null ? '' : all[r][nameCol]).trim() : '';
+      Logger.log('  ' + id + '  =  ' + nm);
     }
   });
 }
