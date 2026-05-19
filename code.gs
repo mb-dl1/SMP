@@ -421,7 +421,7 @@ function getContentRows_(clientId, platform) {
   const plat    = normalizePlatform_(platform);
   const tabName = contentDbTab_(plat);
   const sheet   = getMainSs_().getSheetByName(tabName);
-  if (!sheet) throw new Error('Tab-ul "' + tabName + '" lipsește din spreadsheet.');
+  if (!sheet) throw new Error('Tab-ul de conținut "' + tabName + '" lipsește. Creează-l în spreadsheet și lipește exportul de conținut Meta pentru toate paginile din portofoliu.');
 
   const lastRow = sheet.getLastRow();
   const lastCol = sheet.getLastColumn();
