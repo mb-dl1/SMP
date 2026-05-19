@@ -1873,7 +1873,7 @@ var CLIENTS=[];
 var ACTIVE_MODULE='content';
 
 /* Reflect a client's per-platform connection state in the sidebar nav-items.
- * Connected (e.g. -ig-qr tab exists)  → enabled, green dot.
+ * Connected (client's Page ID present in the shared content tab) → enabled, green dot.
  * Disconnected for the active client  → disabled, no dot (pending).
  * No client selected                  → reset to default (FB enabled, IG disabled). */
 function applyPlatformPills(client){
@@ -2817,7 +2817,7 @@ function renderHeatmap(byHour){
   var hour0=0;
   byHour.forEach(function(c){ if(c.hour===0) hour0+=c.count; });
   if(hour0/totalPosts > 0.9){
-    wrap.innerHTML='<div class="hm-empty"><strong>Heatmap-ul are nevoie de timestamp-uri cu oră.</strong><br>Coloana de dată din qr-tab pare să conțină doar data, nu și ora. Schimbă <code>Q</code> cu <code>G</code> (Publish time) în formula QUERY și reîncarcă.</div>';
+    wrap.innerHTML='<div class="hm-empty"><strong>Heatmap-ul are nevoie de timestamp-uri cu oră.</strong><br>Coloana <code>Publish time</code> din exportul de conținut pare să conțină doar data, nu și ora. Verifică exportul Meta și reîncarcă.</div>';
     return;
   }
   var maxAvg=Math.max.apply(null,byHour.map(function(c){return c.avgReach;}));

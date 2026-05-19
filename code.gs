@@ -20,24 +20,37 @@ const PROP = {
 const META_API_VERSION = 'v19.0';
 
 // ── SHEET / COLUMN LAYOUT ──────────────────────────────
-// Per-client tab names are <slug>-<platform>-{qr,fl,db}. The dashboard reads
-// the qr (query) tab for content metrics and the fl tab for follower growth.
+// Content lives in two shared portfolio-wide raw-export tabs:
+//   <portfolio>-db-fb  and  <portfolio>-db-ig   (default portfolio: "ttm")
+// The dashboard reads the shared tab and filters rows by the client's
+// Page ID. Per-client tabs remain for followers (fl), audience and
+// competitors.
 const PLATFORMS = ['fb', 'ig'];
 const TAB_SUFFIX = {
-  fb: { qr: '-fb-qr', followers: '-fb-fl', competitors: '-fb-competitors', audience: '-fb-audience' },
-  ig: { qr: '-ig-qr', followers: '-ig-fl', competitors: '-ig-competitors', audience: '-ig-audience' }
+  fb: { followers: '-fb-fl', competitors: '-fb-competitors', audience: '-fb-audience' },
+  ig: { followers: '-ig-fl', competitors: '-ig-competitors', audience: '-ig-audience' }
 };
 const AUDIT_TAB  = '_audit-log';
 const BUGS_TAB   = '_bug-reports';
 
-// Header aliases for the qr tab. First match wins, case-insensitive, trimmed.
-// FB and IG share the same internal keys where the metric is semantically the
-// same. "Likes" (IG) → reactions slot so the engagement-mix donut works for
-// both platforms; IG-only metrics (saves / follows / duration) get their own
-// keys and are surfaced only on the IG side.
+// Name of the shared content tab for a platform. The portfolio prefix is
+// configurable via the PORTFOLIO script property (default "ttm").
+function contentDbTab_(platform) {
+  const portfolio = props_().getProperty('PORTFOLIO') || 'ttm';
+  return portfolio + '-db-' + normalizePlatform_(platform);
+}
+
+// Header aliases for the raw portfolio export tabs. First match wins,
+// case-insensitive, exact-cell match. FB and IG share internal keys where
+// the metric is semantically the same.
+//  - `data` prefers "Publish time" (has the hour, needed for the heatmap)
+//    over the date-only "Date" column.
+//  - `pagina` resolves to "Page name" on FB, "Account username" on IG.
+//  - `pageId` is the per-row page identifier used to filter the shared tab.
 const COL_ALIASES = {
-  pagina:     ['page', 'page name', 'pagina'],
-  data:       ['date', 'data', 'publish time'],
+  pagina:     ['page name', 'account username', 'account name', 'page', 'pagina'],
+  pageId:     ['page id', 'account id'],
+  data:       ['publish time', 'date', 'data'],
   tip:        ['post type', 'type', 'tip'],
   descriere:  ['description', 'descriere', 'title'],
   reach:      ['reach'],
@@ -113,8 +126,16 @@ function findClient_(clientId) {
     name: c.name,
     slug: c.slug || c.id,
     fbPageId:     c.fbPageId     || '',
-    igBusinessId: c.igBusinessId || ''
+    igBusinessId: c.igBusinessId || '',
+    // Optional: the IG "Account ID" as it appears in the export, if it
+    // differs from the Graph API igBusinessId. Falls back to igBusinessId.
+    igExportId:   c.igExportId   || c.igBusinessId || ''
   };
+}
+
+// The page identifier used to filter the shared content tab for a client.
+function contentFilterId_(client, platform) {
+  return normalizePlatform_(platform) === 'ig' ? client.igExportId : client.fbPageId;
 }
 
 // ── META GRAPH API — LIVE FOLLOWER COUNTS ──────────────
@@ -391,14 +412,38 @@ function normalizePlatform_(p) {
   return PLATFORMS.indexOf(s) >= 0 ? s : 'fb';
 }
 
-function getQrSheet_(clientId, platform) {
-  const c = findClient_(clientId);
-  if (!c) throw new Error('Client necunoscut: ' + clientId);
-  const plat   = normalizePlatform_(platform);
-  const suffix = TAB_SUFFIX[plat].qr;
-  const tab    = clientTab_(c, suffix);
-  if (!tab) throw new Error('Tab-ul "' + c.slug + suffix + '" lipsește din spreadsheet pentru "' + c.name + '".');
-  return { client: c, sheet: tab, platform: plat };
+// Reads the shared portfolio content tab for a platform and returns the
+// raw header row plus the data rows belonging to one client (filtered by
+// Page ID). Replaces the old per-client qr-tab model.
+function getContentRows_(clientId, platform) {
+  const client = findClient_(clientId);
+  if (!client) throw new Error('Client necunoscut: ' + clientId);
+  const plat    = normalizePlatform_(platform);
+  const tabName = contentDbTab_(plat);
+  const sheet   = getMainSs_().getSheetByName(tabName);
+  if (!sheet) throw new Error('Tab-ul "' + tabName + '" lipsește din spreadsheet.');
+
+  const lastRow = sheet.getLastRow();
+  const lastCol = sheet.getLastColumn();
+  if (lastRow < 2 || lastCol < 1) return { client: client, header: [], rows: [], platform: plat };
+
+  const all    = sheet.getRange(1, 1, lastRow, lastCol).getValues();
+  const header = all[0];
+  const lower  = header.map(h => String(h == null ? '' : h).trim().toLowerCase());
+
+  // Locate the page-id column (FB: "Page ID", IG: "Account ID").
+  let pidCol = lower.indexOf('page id');
+  if (pidCol < 0) pidCol = lower.indexOf('account id');
+
+  const filterId = String(contentFilterId_(client, plat) || '').trim();
+  let rows = all.slice(1);
+  if (pidCol >= 0 && filterId) {
+    rows = rows.filter(r => String(r[pidCol] == null ? '' : r[pidCol]).trim() === filterId);
+  } else if (pidCol >= 0 && !filterId) {
+    // Client has no configured page id for this platform → no rows.
+    rows = [];
+  }
+  return { client: client, header: header, rows: rows, platform: plat };
 }
 
 // Build a column-index map from a header row, using COL_ALIASES.
@@ -418,7 +463,7 @@ function buildColMap_(headerRow) {
   // duration for IG) are checked at use-site via `COL.<key> != null`.
   const required = ['data', 'reach', 'views', 'reactions', 'comments', 'shares'];
   const missing = required.filter(k => map[k] == null);
-  if (missing.length) throw new Error('Coloane lipsă în qr tab: ' + missing.join(', '));
+  if (missing.length) throw new Error('Coloane lipsă în tab-ul content: ' + missing.join(', '));
   return map;
 }
 
@@ -476,24 +521,48 @@ function getBrandConfig() {
 }
 
 // Public, token-gated: list of clients for the picker.
-// platforms.fb / platforms.ig are true when the matching <slug>-<platform>-qr
-// tab exists in the main spreadsheet. `connected` is kept for backwards
-// compatibility (true iff at least one platform is connected).
+// platforms.fb / platforms.ig are true when the client's Page ID actually
+// appears in the shared content tab for that platform. `connected` stays
+// for backwards compatibility (true iff at least one platform is connected).
 function getClients(token) {
   requireAuth_(token);
-  let tabNames = new Set();
-  try { tabNames = new Set(getMainSs_().getSheets().map(s => s.getName())); } catch (e) {}
+  // Collect the set of page IDs present in each shared content tab.
+  const idsByPlatform = {};
+  PLATFORMS.forEach(p => {
+    const ids = new Set();
+    try {
+      const sheet = getMainSs_().getSheetByName(contentDbTab_(p));
+      if (sheet) {
+        const lr = sheet.getLastRow(), lc = sheet.getLastColumn();
+        if (lr >= 2 && lc >= 1) {
+          const header = sheet.getRange(1, 1, 1, lc).getValues()[0]
+                          .map(h => String(h == null ? '' : h).trim().toLowerCase());
+          let pidCol = header.indexOf('page id');
+          if (pidCol < 0) pidCol = header.indexOf('account id');
+          if (pidCol >= 0) {
+            sheet.getRange(2, pidCol + 1, lr - 1, 1).getValues()
+              .forEach(row => { const v = String(row[0] == null ? '' : row[0]).trim(); if (v) ids.add(v); });
+          }
+        }
+      }
+    } catch (e) { /* silent */ }
+    idsByPlatform[p] = ids;
+  });
+
   return getClientsConfig_()
     .filter(c => c && c.id && c.name)
     .map(c => {
-      const slug = c.slug || c.id;
-      const platforms = {};
-      PLATFORMS.forEach(p => { platforms[p] = tabNames.has(slug + TAB_SUFFIX[p].qr); });
+      const fbId = String(c.fbPageId || '').trim();
+      const igId = String(c.igExportId || c.igBusinessId || '').trim();
+      const platforms = {
+        fb: !!fbId && idsByPlatform.fb.has(fbId),
+        ig: !!igId && idsByPlatform.ig.has(igId)
+      };
       return {
         id:        c.id,
         name:      c.name,
-        platforms,
-        connected: Object.values(platforms).some(Boolean)
+        platforms: platforms,
+        connected: platforms.fb || platforms.ig
       };
     });
 }
@@ -651,14 +720,13 @@ function getDashboardData(filters, token, clientId, platform) {
   requireAuth_(token);
 
   const plat = normalizePlatform_(platform);
-  const { client, sheet } = getQrSheet_(clientId, plat);
-  const lastRow = sheet.getLastRow();
-  const lastCol = sheet.getLastColumn();
-  if (lastRow < 2) return Object.assign(emptyDashboardResponse_(), { platform: plat });
+  // Content now comes from the shared portfolio tab, filtered by Page ID.
+  const { client, header, rows } = getContentRows_(clientId, plat);
+  // No header → the shared tab is empty; no rows → this client has no
+  // content yet. Both render as a clean empty dashboard.
+  if (!header.length || !rows.length) return Object.assign(emptyDashboardResponse_(), { platform: plat });
 
-  const all = sheet.getRange(1, 1, lastRow, lastCol).getValues();
-  const COL = buildColMap_(all[0]);
-  const rows = all.slice(1);
+  const COL = buildColMap_(header);
 
   const dateStart = filters.dateStart ? atStartOfDay_(new Date(filters.dateStart)) : null;
   const dateEnd   = filters.dateEnd   ? atEndOfDay_(new Date(filters.dateEnd))     : null;
@@ -1841,8 +1909,10 @@ function getCrossPlatformAudience(token, clientId) {
   const c = findClient_(clientId);
   if (!c) throw new Error('Client necunoscut: ' + clientId);
   const tabNames = new Set(getMainSs_().getSheets().map(s => s.getName()));
+  // A platform is relevant if the client has a configured page id for it,
+  // or has a follower (fl) tab for it.
   return PLATFORMS
-    .filter(p => tabNames.has((c.slug || c.id) + TAB_SUFFIX[p].qr))
+    .filter(p => !!contentFilterId_(c, p) || tabNames.has(c.slug + TAB_SUFFIX[p].followers))
     .map(p => {
       try {
         const summary = _quickAudienceSummary_(c, p);
