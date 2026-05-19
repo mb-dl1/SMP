@@ -125,17 +125,21 @@ function findClient_(clientId) {
     id: c.id,
     name: c.name,
     slug: c.slug || c.id,
+    // Graph API identifiers (used for live-follower / insights API calls).
     fbPageId:     c.fbPageId     || '',
     igBusinessId: c.igBusinessId || '',
-    // Optional: the IG "Account ID" as it appears in the export, if it
-    // differs from the Graph API igBusinessId. Falls back to igBusinessId.
+    // Identifiers as they appear in the content export tabs (used to filter
+    // ttm-db-fb / ttm-db-ig). The FB content export uses a different page-id
+    // namespace than the Graph API, so fbExportId is usually set explicitly;
+    // the IG export id matches igBusinessId once the column is stored as text.
+    fbExportId:   c.fbExportId   || c.fbPageId     || '',
     igExportId:   c.igExportId   || c.igBusinessId || ''
   };
 }
 
 // The page identifier used to filter the shared content tab for a client.
 function contentFilterId_(client, platform) {
-  return normalizePlatform_(platform) === 'ig' ? client.igExportId : client.fbPageId;
+  return normalizePlatform_(platform) === 'ig' ? client.igExportId : client.fbExportId;
 }
 
 // ── META GRAPH API — LIVE FOLLOWER COUNTS ──────────────
@@ -407,9 +411,89 @@ function testFollowerSyncProbe() {
   Logger.log(JSON.stringify(metaInsights_(IG, 'follower_count', 'day', 30, token)));
 }
 
+// Diagnostic for the shared-content model. Run from the editor (edit
+// CLIENT_ID if needed). Logs, per platform: the tab name, whether it
+// exists, row/col counts, the detected header row + page-id column, the
+// client's filter id, the distinct page IDs found, and how many rows
+// match the client. This pinpoints why a client shows 0 data.
+function testContent() {
+  const CLIENT_ID = 'riverside';   // ← edit to test another client
+  const client = findClient_(CLIENT_ID);
+  if (!client) { Logger.log('Client "' + CLIENT_ID + '" NOT found in CLIENTS config.'); return; }
+  Logger.log('Client: ' + client.name + ' | fbPageId=' + (client.fbPageId || '(none)') +
+             ' | igBusinessId=' + (client.igBusinessId || '(none)'));
+  PLATFORMS.forEach(plat => {
+    const tabName = contentDbTab_(plat);
+    Logger.log('=== ' + plat.toUpperCase() + ' === tab: ' + tabName);
+    const sheet = getMainSs_().getSheetByName(tabName);
+    if (!sheet) { Logger.log('  TAB MISSING — create it and paste the portfolio export.'); return; }
+    const lr = sheet.getLastRow(), lc = sheet.getLastColumn();
+    Logger.log('  rows=' + lr + ' cols=' + lc);
+    if (lr < 1) { Logger.log('  TAB EMPTY.'); return; }
+    const probe = sheet.getRange(1, 1, Math.min(lr, 10), lc).getValues();
+    const hdr = _findContentHeader_(probe);
+    Logger.log('  header row index=' + hdr.headerIdx + ' | page-id col=' + hdr.pidCol);
+    if (hdr.headerIdx >= 0) Logger.log('  header: ' + JSON.stringify(probe[hdr.headerIdx]));
+    const fid = String(contentFilterId_(client, plat) || '').trim();
+    Logger.log('  client filter id (' + plat + ')=' + (fid || '(EMPTY — add it to CLIENTS)'));
+    if (hdr.pidCol >= 0 && lr > hdr.headerIdx + 1) {
+      const vals = sheet.getRange(hdr.headerIdx + 2, hdr.pidCol + 1, lr - hdr.headerIdx - 1, 1).getValues();
+      const counts = {};
+      vals.forEach(r => { const v = String(r[0] == null ? '' : r[0]).trim(); counts[v] = (counts[v] || 0) + 1; });
+      Logger.log('  distinct page IDs in tab: ' + JSON.stringify(counts));
+      Logger.log('  >>> rows matching this client: ' + (counts[fid] || 0));
+    } else {
+      Logger.log('  NO page-id column found — header row not detected correctly.');
+    }
+  });
+}
+
+// Dumps every distinct "<Page ID> = <Page name>" pair from both shared
+// content tabs. Run from the editor, paste the log — it's the mapping
+// needed to fill fbExportId / igExportId in the CLIENTS config.
+function dumpPortfolioPages() {
+  PLATFORMS.forEach(plat => {
+    const tabName = contentDbTab_(plat);
+    Logger.log('=== ' + tabName + ' ===');
+    const sheet = getMainSs_().getSheetByName(tabName);
+    if (!sheet) { Logger.log('  TAB MISSING'); return; }
+    const lr = sheet.getLastRow(), lc = sheet.getLastColumn();
+    if (lr < 2) { Logger.log('  EMPTY'); return; }
+    const all = sheet.getRange(1, 1, lr, lc).getValues();
+    const hdr = _findContentHeader_(all);
+    if (hdr.pidCol < 0) { Logger.log('  no Page ID / Account ID column found'); return; }
+    const low = all[hdr.headerIdx].map(h => String(h == null ? '' : h).trim().toLowerCase());
+    let nameCol = low.indexOf('page name');
+    if (nameCol < 0) nameCol = low.indexOf('account username');
+    if (nameCol < 0) nameCol = low.indexOf('account name');
+    const seen = {};
+    for (let r = hdr.headerIdx + 1; r < lr; r++) {
+      const id = String(all[r][hdr.pidCol] == null ? '' : all[r][hdr.pidCol]).trim();
+      if (!id || seen[id]) continue;
+      seen[id] = true;
+      const nm = nameCol >= 0 ? String(all[r][nameCol] == null ? '' : all[r][nameCol]).trim() : '';
+      Logger.log('  ' + id + '  =  ' + nm);
+    }
+  });
+}
+
 function normalizePlatform_(p) {
   const s = String(p || 'fb').toLowerCase();
   return PLATFORMS.indexOf(s) >= 0 ? s : 'fb';
+}
+
+// Finds the header row of a content tab: the first row (within the first
+// 10) that contains a "Page ID" or "Account ID" cell. Handles exports that
+// carry a `sep=` or blank preamble above the real header. Returns
+// { headerIdx, pidCol }, both -1 if not found.
+function _findContentHeader_(matrix) {
+  for (let i = 0; i < Math.min(matrix.length, 10); i++) {
+    const low = matrix[i].map(h => String(h == null ? '' : h).trim().toLowerCase());
+    let p = low.indexOf('page id');
+    if (p < 0) p = low.indexOf('account id');
+    if (p >= 0) return { headerIdx: i, pidCol: p };
+  }
+  return { headerIdx: -1, pidCol: -1 };
 }
 
 // Reads the shared portfolio content tab for a platform and returns the
@@ -421,22 +505,21 @@ function getContentRows_(clientId, platform) {
   const plat    = normalizePlatform_(platform);
   const tabName = contentDbTab_(plat);
   const sheet   = getMainSs_().getSheetByName(tabName);
-  if (!sheet) throw new Error('Tab-ul "' + tabName + '" lipsește din spreadsheet.');
+  if (!sheet) throw new Error('Tab-ul de conținut "' + tabName + '" lipsește. Creează-l în spreadsheet și lipește exportul de conținut Meta pentru toate paginile din portofoliu.');
 
   const lastRow = sheet.getLastRow();
   const lastCol = sheet.getLastColumn();
   if (lastRow < 2 || lastCol < 1) return { client: client, header: [], rows: [], platform: plat };
 
-  const all    = sheet.getRange(1, 1, lastRow, lastCol).getValues();
-  const header = all[0];
-  const lower  = header.map(h => String(h == null ? '' : h).trim().toLowerCase());
-
-  // Locate the page-id column (FB: "Page ID", IG: "Account ID").
-  let pidCol = lower.indexOf('page id');
-  if (pidCol < 0) pidCol = lower.indexOf('account id');
+  const all = sheet.getRange(1, 1, lastRow, lastCol).getValues();
+  // Locate the header row (tolerates a sep= / blank preamble).
+  const hdr = _findContentHeader_(all);
+  const headerIdx = hdr.headerIdx >= 0 ? hdr.headerIdx : 0;
+  const pidCol    = hdr.pidCol;
+  const header    = all[headerIdx];
 
   const filterId = String(contentFilterId_(client, plat) || '').trim();
-  let rows = all.slice(1);
+  let rows = all.slice(headerIdx + 1);
   if (pidCol >= 0 && filterId) {
     rows = rows.filter(r => String(r[pidCol] == null ? '' : r[pidCol]).trim() === filterId);
   } else if (pidCol >= 0 && !filterId) {
@@ -535,12 +618,11 @@ function getClients(token) {
       if (sheet) {
         const lr = sheet.getLastRow(), lc = sheet.getLastColumn();
         if (lr >= 2 && lc >= 1) {
-          const header = sheet.getRange(1, 1, 1, lc).getValues()[0]
-                          .map(h => String(h == null ? '' : h).trim().toLowerCase());
-          let pidCol = header.indexOf('page id');
-          if (pidCol < 0) pidCol = header.indexOf('account id');
-          if (pidCol >= 0) {
-            sheet.getRange(2, pidCol + 1, lr - 1, 1).getValues()
+          // Probe the first rows to locate the header (tolerates a preamble).
+          const probe = sheet.getRange(1, 1, Math.min(lr, 10), lc).getValues();
+          const hdr = _findContentHeader_(probe);
+          if (hdr.pidCol >= 0 && lr > hdr.headerIdx + 1) {
+            sheet.getRange(hdr.headerIdx + 2, hdr.pidCol + 1, lr - hdr.headerIdx - 1, 1).getValues()
               .forEach(row => { const v = String(row[0] == null ? '' : row[0]).trim(); if (v) ids.add(v); });
           }
         }
@@ -552,7 +634,9 @@ function getClients(token) {
   return getClientsConfig_()
     .filter(c => c && c.id && c.name)
     .map(c => {
-      const fbId = String(c.fbPageId || '').trim();
+      // Match against the export-id namespace (what's actually in the
+      // content tabs), not the Graph API ids.
+      const fbId = String(c.fbExportId || c.fbPageId     || '').trim();
       const igId = String(c.igExportId || c.igBusinessId || '').trim();
       const platforms = {
         fb: !!fbId && idsByPlatform.fb.has(fbId),
@@ -1689,9 +1773,19 @@ function getAudienceData_(client, platform, filters, cur, prev, prevStart, prevE
     // the absolute count - the demographics export itself only has %s.
     let liveFollowersFromAudienceTab = null;
 
-    // 1. Demographics: prefer the dedicated audience tab, fall back to the fl
-    // tab demographics blocks the older parser already handles.
-    const audTab = clientTab_(client, TAB_SUFFIX[plat].audience);
+    // 1. Demographics source priority:
+    //    a) shared portfolio audience tab (<portfolio>-db-<platform>-audience)
+    //    b) per-client <slug>-<platform>-audience tab (legacy)
+    //    c) demographics embedded in the fl tab (oldest setups)
+    const sharedDemo = getSharedAudienceDemo_(client, plat);
+    if (sharedDemo && sharedDemo.demographics) {
+      out.demographics = sharedDemo.demographics;
+      out.demographicsSource = 'shared-audience-tab';
+      out.configured = true;
+      if (sharedDemo.followers) liveFollowersFromAudienceTab = sharedDemo.followers;
+    }
+
+    const audTab = out.demographics ? null : clientTab_(client, TAB_SUFFIX[plat].audience);
     if (audTab) {
       const lastCol = audTab.getLastColumn();
       const lastRow = audTab.getLastRow();
@@ -1985,6 +2079,78 @@ function _quickAudienceSummary_(client, platform) {
     growthDirection: netGrowth > 0 ? 'up' : (netGrowth < 0 ? 'down' : 'flat'),
     hasData
   };
+}
+
+// Shared portfolio audience tab name, e.g. ttm-db-fb-audience.
+function audienceDbTab_(platform) {
+  return contentDbTab_(platform) + '-audience';
+}
+
+// Reads a client's demographics block out of the shared portfolio audience
+// tab (<portfolio>-db-<platform>-audience). The operator stacks each
+// client's Meta "Audience demographics" export and marks the start of each
+// block with a `sep=` row: either `sep=<clientId>` in column A, or a plain
+// `sep=` in column A with the identifier in column B. The identifier can be
+// the client id, slug, page id or export id - any of them resolves.
+// Returns { demographics, followers } or null.
+function getSharedAudienceDemo_(client, platform) {
+  try {
+    const plat  = normalizePlatform_(platform);
+    const sheet = getMainSs_().getSheetByName(audienceDbTab_(plat));
+    if (!sheet) return null;
+    const lr = sheet.getLastRow(), lc = sheet.getLastColumn();
+    if (lr < 2 || lc < 1) return null;
+    const all = sheet.getRange(1, 1, lr, lc).getValues();
+
+    // Collect every separator row and the identifier attached to it.
+    const seps = [];
+    for (let r = 0; r < lr; r++) {
+      const a  = String(all[r][0] == null ? '' : all[r][0]).trim();
+      const al = a.toLowerCase();
+      if (al.indexOf('sep=') === 0) {
+        let id = a.substring(4).replace(/^[,;\s]+/, '').trim();           // sep=<id> in col A
+        if (!id && lc >= 2) id = String(all[r][1] == null ? '' : all[r][1]).trim();  // or col B
+        seps.push({ row: r, id: id });
+      }
+    }
+    if (!seps.length) return null;
+
+    // Match the active client against a separator id (id / slug / any
+    // page-id field, case-insensitive).
+    const candidates = [client.id, client.slug, client.fbExportId, client.fbPageId,
+                        client.igExportId, client.igBusinessId]
+                        .map(x => String(x == null ? '' : x).trim().toLowerCase())
+                        .filter(Boolean);
+    let idx = -1;
+    for (let i = 0; i < seps.length; i++) {
+      if (candidates.indexOf(String(seps[i].id).trim().toLowerCase()) >= 0) { idx = i; break; }
+    }
+    if (idx < 0) return null;
+
+    // Slice this client's block (separator row up to the next separator).
+    const startRow = seps[idx].row;
+    const endRow   = (idx + 1 < seps.length) ? seps[idx + 1].row : lr;
+    const block    = all.slice(startRow, endRow);
+
+    // Optional absolute follower count inside the block.
+    let followers = null;
+    for (let r = 0; r < block.length; r++) {
+      const a = String(block[r][0] || '').trim().toLowerCase();
+      if (a === 'followers' || a === 'total followers' || a === 'urmaritori' || a === 'urmăritori') {
+        let v = block[r][1];
+        if (v == null || v === '') {
+          const parts = String(block[r][0]).split(/[:|]/);
+          if (parts.length > 1) v = parts[parts.length - 1];
+        }
+        const num = Number(String(v).replace(/[^\d.-]/g, ''));
+        if (num && !isNaN(num) && num > 0) { followers = num; break; }
+      }
+    }
+    return { demographics: parseDemographics_(block, block.length, lc), followers: followers };
+  } catch (e) {
+    Logger.log('getSharedAudienceDemo_ error: ' + e.message);
+    return null;
+  }
 }
 
 // Parse the Meta "Audience demographics" snapshot export (sections: Age & gender,
