@@ -634,7 +634,9 @@ function getClients(token) {
   return getClientsConfig_()
     .filter(c => c && c.id && c.name)
     .map(c => {
-      const fbId = String(c.fbPageId || '').trim();
+      // Match against the export-id namespace (what's actually in the
+      // content tabs), not the Graph API ids.
+      const fbId = String(c.fbExportId || c.fbPageId     || '').trim();
       const igId = String(c.igExportId || c.igBusinessId || '').trim();
       const platforms = {
         fb: !!fbId && idsByPlatform.fb.has(fbId),
