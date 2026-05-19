@@ -1323,14 +1323,24 @@ function uniqueList_(values, exclude) {
 function getFollowersData_(filters, client, platform) {
   try {
     const plat   = normalizePlatform_(platform);
-    const sheet  = clientTab_(client, TAB_SUFFIX[plat].followers);
-    if (!sheet) return emptyFollowers_();
-
-    const lastCol = sheet.getLastColumn();
-    const lastRow = sheet.getLastRow();
-    if (lastCol < 1 || lastRow < 2) return emptyFollowers_();
-
-    const matrix = sheet.getRange(1, 1, lastRow, lastCol).getValues();
+    // Data source: the per-client <slug>-<platform>-fl tab if present,
+    // otherwise the client's follower block in the shared audience tab.
+    let matrix, lastRow, lastCol;
+    const sheet = clientTab_(client, TAB_SUFFIX[plat].followers);
+    if (sheet && sheet.getLastRow() >= 2 && sheet.getLastColumn() >= 1) {
+      lastRow = sheet.getLastRow();
+      lastCol = sheet.getLastColumn();
+      matrix  = sheet.getRange(1, 1, lastRow, lastCol).getValues();
+    } else {
+      const shared = getSharedClientBlocks_(client, plat);
+      if (shared.followerMatrix && shared.followerMatrix.length >= 2) {
+        matrix  = shared.followerMatrix;
+        lastRow = matrix.length;
+        lastCol = matrix.reduce((m, r) => Math.max(m, r.length), 0);
+      } else {
+        return emptyFollowers_();
+      }
+    }
 
     // Demographics live alongside (or instead of) the daily-growth blocks.
     const demographics = parseDemographics_(matrix, lastRow, lastCol);
@@ -1777,7 +1787,7 @@ function getAudienceData_(client, platform, filters, cur, prev, prevStart, prevE
     //    a) shared portfolio audience tab (<portfolio>-db-<platform>-audience)
     //    b) per-client <slug>-<platform>-audience tab (legacy)
     //    c) demographics embedded in the fl tab (oldest setups)
-    const sharedDemo = getSharedAudienceDemo_(client, plat);
+    const sharedDemo = getSharedClientBlocks_(client, plat);
     if (sharedDemo && sharedDemo.demographics) {
       out.demographics = sharedDemo.demographics;
       out.demographicsSource = 'shared-audience-tab';
@@ -2086,70 +2096,84 @@ function audienceDbTab_(platform) {
   return contentDbTab_(platform) + '-audience';
 }
 
-// Reads a client's demographics block out of the shared portfolio audience
-// tab (<portfolio>-db-<platform>-audience). The operator stacks each
-// client's Meta "Audience demographics" export and marks the start of each
-// block with a `sep=` row: either `sep=<clientId>` in column A, or a plain
-// `sep=` in column A with the identifier in column B. The identifier can be
-// the client id, slug, page id or export id - any of them resolves.
-// Returns { demographics, followers } or null.
-function getSharedAudienceDemo_(client, platform) {
+// Reads a client's blocks from the shared portfolio audience tab
+// (<portfolio>-db-<platform>-audience). The operator stacks each client's
+// data VERTICALLY, marking the start of every block with a `sep=` row in
+// COLUMN A and the client identifier in column A (`sep=<id>`) or column B.
+// A client may have two blocks: one demographics export, one Results→Follows
+// export. They are classified by content. The identifier matches the
+// client's id / slug / page id / export id.
+// Returns { demographics, followerMatrix, followers }.
+function getSharedClientBlocks_(client, platform) {
+  const empty = { demographics: null, followerMatrix: null, followers: null };
   try {
     const plat  = normalizePlatform_(platform);
     const sheet = getMainSs_().getSheetByName(audienceDbTab_(plat));
-    if (!sheet) return null;
+    if (!sheet) return empty;
     const lr = sheet.getLastRow(), lc = sheet.getLastColumn();
-    if (lr < 2 || lc < 1) return null;
+    if (lr < 2 || lc < 1) return empty;
     const all = sheet.getRange(1, 1, lr, lc).getValues();
 
-    // Collect every separator row and the identifier attached to it.
+    // Every separator row sits in column A.
     const seps = [];
     for (let r = 0; r < lr; r++) {
-      const a  = String(all[r][0] == null ? '' : all[r][0]).trim();
-      const al = a.toLowerCase();
-      if (al.indexOf('sep=') === 0) {
-        let id = a.substring(4).replace(/^[,;\s]+/, '').trim();           // sep=<id> in col A
-        if (!id && lc >= 2) id = String(all[r][1] == null ? '' : all[r][1]).trim();  // or col B
+      const a = String(all[r][0] == null ? '' : all[r][0]).trim();
+      if (a.toLowerCase().indexOf('sep=') === 0) {
+        let id = a.substring(4).replace(/^[,;\s]+/, '').trim();
+        if (!id && lc >= 2) id = String(all[r][1] == null ? '' : all[r][1]).trim();
         seps.push({ row: r, id: id });
       }
     }
-    if (!seps.length) return null;
+    if (!seps.length) return empty;
 
-    // Match the active client against a separator id (id / slug / any
-    // page-id field, case-insensitive).
-    const candidates = [client.id, client.slug, client.fbExportId, client.fbPageId,
-                        client.igExportId, client.igBusinessId]
-                        .map(x => String(x == null ? '' : x).trim().toLowerCase())
-                        .filter(Boolean);
-    let idx = -1;
+    const cands = [client.id, client.slug, client.fbExportId, client.fbPageId,
+                   client.igExportId, client.igBusinessId]
+                   .map(x => String(x == null ? '' : x).trim().toLowerCase()).filter(Boolean);
+
+    let demographics = null, followerMatrix = null, followers = null;
     for (let i = 0; i < seps.length; i++) {
-      if (candidates.indexOf(String(seps[i].id).trim().toLowerCase()) >= 0) { idx = i; break; }
-    }
-    if (idx < 0) return null;
+      if (cands.indexOf(String(seps[i].id).trim().toLowerCase()) < 0) continue;
+      const start = seps[i].row, end = (i + 1 < seps.length) ? seps[i + 1].row : lr;
+      const block = all.slice(start, end);
 
-    // Slice this client's block (separator row up to the next separator).
-    const startRow = seps[idx].row;
-    const endRow   = (idx + 1 < seps.length) ? seps[idx + 1].row : lr;
-    const block    = all.slice(startRow, endRow);
-
-    // Optional absolute follower count inside the block.
-    let followers = null;
-    for (let r = 0; r < block.length; r++) {
-      const a = String(block[r][0] || '').trim().toLowerCase();
-      if (a === 'followers' || a === 'total followers' || a === 'urmaritori' || a === 'urmăritori') {
-        let v = block[r][1];
-        if (v == null || v === '') {
-          const parts = String(block[r][0]).split(/[:|]/);
-          if (parts.length > 1) v = parts[parts.length - 1];
+      // Follower-growth block? It has a Date|Primary header row.
+      let isFollows = false;
+      for (let r = 0; r < block.length - 1; r++) {
+        const h  = String(block[r][0] || '').trim().toLowerCase();
+        const h2 = block[r].length > 1 ? String(block[r][1] || '').trim().toLowerCase() : '';
+        if ((h === 'date' || h === 'data') && h2 === 'primary') { isFollows = true; break; }
+      }
+      if (isFollows) {
+        if (!followerMatrix) {
+          // Blank the id cell so the follower parser reads it as single-block.
+          const fm = block.map(row => row.slice());
+          if (fm[0]) fm[0] = ['sep='];
+          followerMatrix = fm;
         }
-        const num = Number(String(v).replace(/[^\d.-]/g, ''));
-        if (num && !isNaN(num) && num > 0) { followers = num; break; }
+        continue;
+      }
+      // Otherwise it's a demographics block.
+      if (!demographics) {
+        const demo = parseDemographics_(block, block.length, lc);
+        if (demo) demographics = demo;
+      }
+      for (let r = 0; r < block.length; r++) {
+        const a = String(block[r][0] || '').trim().toLowerCase();
+        if (a === 'followers' || a === 'total followers' || a === 'urmaritori' || a === 'urmăritori') {
+          let v = block[r].length > 1 ? block[r][1] : '';
+          if (v == null || v === '') {
+            const parts = String(block[r][0]).split(/[:|]/);
+            if (parts.length > 1) v = parts[parts.length - 1];
+          }
+          const num = Number(String(v).replace(/[^\d.-]/g, ''));
+          if (num && !isNaN(num) && num > 0 && followers == null) followers = num;
+        }
       }
     }
-    return { demographics: parseDemographics_(block, block.length, lc), followers: followers };
+    return { demographics: demographics, followerMatrix: followerMatrix, followers: followers };
   } catch (e) {
-    Logger.log('getSharedAudienceDemo_ error: ' + e.message);
-    return null;
+    Logger.log('getSharedClientBlocks_ error: ' + e.message);
+    return empty;
   }
 }
 
