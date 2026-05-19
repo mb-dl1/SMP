@@ -243,6 +243,149 @@ function clientTab_(client, suffix) {
   return getMainSs_().getSheetByName(client.slug + suffix);
 }
 
+// ── SCHEDULED SYNC: follower growth from the Graph API ──
+// syncFollowerGrowth() is the daily-trigger entry point. For every client
+// that has fbPageId / igBusinessId configured it pulls follower data from
+// the Meta Insights API and writes it into the <slug>-<platform>-fl tab,
+// replacing the manual export/paste workflow. Run installFollowerSyncTrigger()
+// once to wire the daily trigger; run testFollowerSyncProbe() first to
+// confirm which insight metrics return data against the live token.
+const SYNC_WINDOW_DAYS = 180;
+
+// Generic Insights fetcher. Returns the `data` array or null on failure.
+function metaInsights_(objectId, metricCsv, period, sinceDays, token) {
+  const until = Math.floor(Date.now() / 1000);
+  const since = until - sinceDays * 86400;
+  const url = 'https://graph.facebook.com/' + META_API_VERSION + '/' +
+              encodeURIComponent(objectId) + '/insights?metric=' + metricCsv +
+              '&period=' + period + '&since=' + since + '&until=' + until +
+              '&access_token=' + encodeURIComponent(token);
+  const resp = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
+  if (resp.getResponseCode() !== 200) {
+    Logger.log('metaInsights_ HTTP ' + resp.getResponseCode() + ' (' + objectId + ' / ' + metricCsv + '): ' + resp.getContentText());
+    return null;
+  }
+  return JSON.parse(resp.getContentText()).data || [];
+}
+
+// Returns [{date:'yyyy-MM-dd', value:<net daily follows>}, ...] for a page
+// (fb) or IG business account (ig), or null.
+function _fetchFollowerSeries_(objId, platform, token) {
+  const tz = Session.getScriptTimeZone();
+  if (platform === 'ig') {
+    // IG: follower_count is a daily new-followers metric (max ~30 days back).
+    const data = metaInsights_(objId, 'follower_count', 'day', 30, token);
+    if (!data || !data.length) return null;
+    return (data[0].values || []).map(v => ({
+      date:  Utilities.formatDate(new Date(v.end_time), tz, 'yyyy-MM-dd'),
+      value: Number(v.value) || 0
+    }));
+  }
+  // FB: net daily follows = page_fan_adds - page_fan_removes.
+  const data = metaInsights_(objId, 'page_fan_adds,page_fan_removes', 'day', SYNC_WINDOW_DAYS, token);
+  if (!data || !data.length) return null;
+  const adds = {}, removes = {};
+  data.forEach(m => {
+    (m.values || []).forEach(v => {
+      const d = Utilities.formatDate(new Date(v.end_time), tz, 'yyyy-MM-dd');
+      if (m.name.indexOf('adds')    >= 0) adds[d]    = Number(v.value) || 0;
+      if (m.name.indexOf('removes') >= 0) removes[d] = Number(v.value) || 0;
+    });
+  });
+  return Object.keys(adds).sort().map(d => ({ date: d, value: (adds[d] || 0) - (removes[d] || 0) }));
+}
+
+// Writes the follower series into the <slug>-<platform>-fl tab in the
+// single-block format the dashboard parser expects. Merges with any
+// existing single-block rows (API data wins per-date) so manual history is
+// preserved; refuses to touch a multi-country-format tab.
+function _writeFollowerTab_(client, platform, series) {
+  const ss = getMainSs_();
+  const tabName = client.slug + TAB_SUFFIX[platform].followers;
+  const tz = Session.getScriptTimeZone();
+  let sheet = ss.getSheetByName(tabName);
+  const merged = {};
+
+  if (sheet) {
+    const lr = sheet.getLastRow(), lc = sheet.getLastColumn();
+    if (lr >= 3 && lc >= 2) {
+      const m = sheet.getRange(1, 1, lr, Math.max(lc, 2)).getValues();
+      const h = String(m[2][0] || '').trim().toLowerCase();
+      if (h !== 'date' && h !== 'data') {
+        Logger.log('_writeFollowerTab_: ' + tabName + ' is not single-block format; skipping to avoid data loss.');
+        return false;
+      }
+      for (let r = 3; r < lr; r++) {
+        const dRaw = m[r][0];
+        const d = dRaw instanceof Date ? dRaw : (dRaw ? new Date(dRaw) : null);
+        if (d && !isNaN(d.getTime())) {
+          merged[Utilities.formatDate(d, tz, 'yyyy-MM-dd')] = Number(m[r][1]) || 0;
+        }
+      }
+    }
+  }
+  series.forEach(s => { merged[s.date] = s.value; });
+
+  const label = (platform === 'ig' ? 'Instagram' : 'Facebook') + ' follows (auto-sync)';
+  const rows = [['sep=', ''], [label, ''], ['Date', 'Primary']];
+  Object.keys(merged).sort().forEach(d => rows.push([d, merged[d]]));
+
+  if (!sheet) sheet = ss.insertSheet(tabName);
+  sheet.clearContents();
+  sheet.getRange(1, 1, rows.length, 2).setValues(rows);
+  return true;
+}
+
+// Daily-trigger entry point.
+function syncFollowerGrowth() {
+  const token = props_().getProperty(PROP.metaSystemToken);
+  if (!token) { Logger.log('syncFollowerGrowth: META_SYSTEM_TOKEN not set.'); return; }
+  let synced = 0, skipped = 0, failed = 0;
+  getClientsConfig_().forEach(cfg => {
+    const client = findClient_(cfg.id);
+    if (!client) return;
+    PLATFORMS.forEach(plat => {
+      const objId = plat === 'ig' ? client.igBusinessId : client.fbPageId;
+      if (!objId) { skipped++; return; }
+      try {
+        const series = _fetchFollowerSeries_(objId, plat, token);
+        if (series && series.length && _writeFollowerTab_(client, plat, series)) {
+          synced++;
+        } else {
+          skipped++;
+        }
+      } catch (e) {
+        Logger.log('syncFollowerGrowth ' + cfg.id + '/' + plat + ': ' + e.message);
+        failed++;
+      }
+    });
+  });
+  Logger.log('syncFollowerGrowth done — synced=' + synced + ' skipped=' + skipped + ' failed=' + failed);
+}
+
+// Run once from the editor to install the daily sync trigger (~04:00).
+function installFollowerSyncTrigger() {
+  ScriptApp.getProjectTriggers().forEach(t => {
+    if (t.getHandlerFunction() === 'syncFollowerGrowth') ScriptApp.deleteTrigger(t);
+  });
+  ScriptApp.newTrigger('syncFollowerGrowth').timeBased().everyDays(1).atHour(4).create();
+  Logger.log('Daily follower-growth sync trigger installed (runs ~04:00).');
+}
+
+// Probe: confirm which follower metrics return data against the live token
+// before enabling the trigger. Edit the two IDs if testing another client.
+function testFollowerSyncProbe() {
+  const token = props_().getProperty(PROP.metaSystemToken);
+  if (!token) { Logger.log('META_SYSTEM_TOKEN not set.'); return; }
+  const FB = '483994054806445', IG = '17841472163657278';
+  Logger.log('--- FB page_fan_adds,page_fan_removes (30d) ---');
+  Logger.log(JSON.stringify(metaInsights_(FB, 'page_fan_adds,page_fan_removes', 'day', 30, token)));
+  Logger.log('--- FB page_follows (30d) ---');
+  Logger.log(JSON.stringify(metaInsights_(FB, 'page_follows', 'day', 30, token)));
+  Logger.log('--- IG follower_count (30d) ---');
+  Logger.log(JSON.stringify(metaInsights_(IG, 'follower_count', 'day', 30, token)));
+}
+
 function normalizePlatform_(p) {
   const s = String(p || 'fb').toLowerCase();
   return PLATFORMS.indexOf(s) >= 0 ? s : 'fb';

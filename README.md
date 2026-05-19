@@ -248,7 +248,10 @@ Run these from the Apps Script editor (the Run button passes no arguments, so us
 
 ## Roadmap
 
-- **Scheduled Graph API sync**: auto-populate the `-fl`, `-audience` and content tabs from the API so manual exports become a fallback. Phased: follower growth, then demographics, then content.
+- **Scheduled Graph API sync**: follower growth is done (see Changelog). Next phases: demographics (`-audience` tab), then content (`-qr` tab).
+- **Automated client reports**: scheduled per-client PDF/HTML report emailed monthly.
+- **Agency portfolio overview**: multi-client rollup ranking all clients by growth, engagement and health.
+- **Alerts and anomaly detection**: scheduled watcher for follower drops, viral posts, ER thresholds.
 - **Ads module**: needs the Meta Marketing API (`ads_read` scope plus a per-client Ad Account ID).
 - **Goals module**: target-setting and pacing.
 - **Integrations module**: connector hub.
@@ -262,8 +265,14 @@ Run these from the Apps Script editor (the Run button passes no arguments, so us
 
 Most recent first. This section is maintained alongside feature changes.
 
+### Scheduled sync (Phase 1: follower growth)
+- `syncFollowerGrowth()` pulls follower data from the Meta Insights API and writes it into each client's `-fl` tab, replacing manual exports.
+- Facebook uses `page_fan_adds` minus `page_fan_removes` for net daily follows; Instagram uses the `follower_count` daily metric.
+- The writer merges with existing single-block rows (API data wins per date) so manual history is preserved, and refuses to overwrite a multi-country-format tab.
+- `installFollowerSyncTrigger()` wires a daily trigger; `testFollowerSyncProbe()` verifies the metrics before enabling it.
+
 ### Documentation
-- Added this README.
+- Added this README, with author credit, copyright, terms of use and security policy.
 
 ### Meta Graph API integration
 - Live follower counts via the Graph API (`getLiveFollowers_`), 5-minute cache, with `fbPageId` and `igBusinessId` per client.
