@@ -407,9 +407,60 @@ function testFollowerSyncProbe() {
   Logger.log(JSON.stringify(metaInsights_(IG, 'follower_count', 'day', 30, token)));
 }
 
+// Diagnostic for the shared-content model. Run from the editor (edit
+// CLIENT_ID if needed). Logs, per platform: the tab name, whether it
+// exists, row/col counts, the detected header row + page-id column, the
+// client's filter id, the distinct page IDs found, and how many rows
+// match the client. This pinpoints why a client shows 0 data.
+function testContent() {
+  const CLIENT_ID = 'riverside';   // ← edit to test another client
+  const client = findClient_(CLIENT_ID);
+  if (!client) { Logger.log('Client "' + CLIENT_ID + '" NOT found in CLIENTS config.'); return; }
+  Logger.log('Client: ' + client.name + ' | fbPageId=' + (client.fbPageId || '(none)') +
+             ' | igBusinessId=' + (client.igBusinessId || '(none)'));
+  PLATFORMS.forEach(plat => {
+    const tabName = contentDbTab_(plat);
+    Logger.log('=== ' + plat.toUpperCase() + ' === tab: ' + tabName);
+    const sheet = getMainSs_().getSheetByName(tabName);
+    if (!sheet) { Logger.log('  TAB MISSING — create it and paste the portfolio export.'); return; }
+    const lr = sheet.getLastRow(), lc = sheet.getLastColumn();
+    Logger.log('  rows=' + lr + ' cols=' + lc);
+    if (lr < 1) { Logger.log('  TAB EMPTY.'); return; }
+    const probe = sheet.getRange(1, 1, Math.min(lr, 10), lc).getValues();
+    const hdr = _findContentHeader_(probe);
+    Logger.log('  header row index=' + hdr.headerIdx + ' | page-id col=' + hdr.pidCol);
+    if (hdr.headerIdx >= 0) Logger.log('  header: ' + JSON.stringify(probe[hdr.headerIdx]));
+    const fid = String(contentFilterId_(client, plat) || '').trim();
+    Logger.log('  client filter id (' + plat + ')=' + (fid || '(EMPTY — add it to CLIENTS)'));
+    if (hdr.pidCol >= 0 && lr > hdr.headerIdx + 1) {
+      const vals = sheet.getRange(hdr.headerIdx + 2, hdr.pidCol + 1, lr - hdr.headerIdx - 1, 1).getValues();
+      const counts = {};
+      vals.forEach(r => { const v = String(r[0] == null ? '' : r[0]).trim(); counts[v] = (counts[v] || 0) + 1; });
+      Logger.log('  distinct page IDs in tab: ' + JSON.stringify(counts));
+      Logger.log('  >>> rows matching this client: ' + (counts[fid] || 0));
+    } else {
+      Logger.log('  NO page-id column found — header row not detected correctly.');
+    }
+  });
+}
+
 function normalizePlatform_(p) {
   const s = String(p || 'fb').toLowerCase();
   return PLATFORMS.indexOf(s) >= 0 ? s : 'fb';
+}
+
+// Finds the header row of a content tab: the first row (within the first
+// 10) that contains a "Page ID" or "Account ID" cell. Handles exports that
+// carry a `sep=` or blank preamble above the real header. Returns
+// { headerIdx, pidCol }, both -1 if not found.
+function _findContentHeader_(matrix) {
+  for (let i = 0; i < Math.min(matrix.length, 10); i++) {
+    const low = matrix[i].map(h => String(h == null ? '' : h).trim().toLowerCase());
+    let p = low.indexOf('page id');
+    if (p < 0) p = low.indexOf('account id');
+    if (p >= 0) return { headerIdx: i, pidCol: p };
+  }
+  return { headerIdx: -1, pidCol: -1 };
 }
 
 // Reads the shared portfolio content tab for a platform and returns the
@@ -427,16 +478,15 @@ function getContentRows_(clientId, platform) {
   const lastCol = sheet.getLastColumn();
   if (lastRow < 2 || lastCol < 1) return { client: client, header: [], rows: [], platform: plat };
 
-  const all    = sheet.getRange(1, 1, lastRow, lastCol).getValues();
-  const header = all[0];
-  const lower  = header.map(h => String(h == null ? '' : h).trim().toLowerCase());
-
-  // Locate the page-id column (FB: "Page ID", IG: "Account ID").
-  let pidCol = lower.indexOf('page id');
-  if (pidCol < 0) pidCol = lower.indexOf('account id');
+  const all = sheet.getRange(1, 1, lastRow, lastCol).getValues();
+  // Locate the header row (tolerates a sep= / blank preamble).
+  const hdr = _findContentHeader_(all);
+  const headerIdx = hdr.headerIdx >= 0 ? hdr.headerIdx : 0;
+  const pidCol    = hdr.pidCol;
+  const header    = all[headerIdx];
 
   const filterId = String(contentFilterId_(client, plat) || '').trim();
-  let rows = all.slice(1);
+  let rows = all.slice(headerIdx + 1);
   if (pidCol >= 0 && filterId) {
     rows = rows.filter(r => String(r[pidCol] == null ? '' : r[pidCol]).trim() === filterId);
   } else if (pidCol >= 0 && !filterId) {
@@ -535,12 +585,11 @@ function getClients(token) {
       if (sheet) {
         const lr = sheet.getLastRow(), lc = sheet.getLastColumn();
         if (lr >= 2 && lc >= 1) {
-          const header = sheet.getRange(1, 1, 1, lc).getValues()[0]
-                          .map(h => String(h == null ? '' : h).trim().toLowerCase());
-          let pidCol = header.indexOf('page id');
-          if (pidCol < 0) pidCol = header.indexOf('account id');
-          if (pidCol >= 0) {
-            sheet.getRange(2, pidCol + 1, lr - 1, 1).getValues()
+          // Probe the first rows to locate the header (tolerates a preamble).
+          const probe = sheet.getRange(1, 1, Math.min(lr, 10), lc).getValues();
+          const hdr = _findContentHeader_(probe);
+          if (hdr.pidCol >= 0 && lr > hdr.headerIdx + 1) {
+            sheet.getRange(hdr.headerIdx + 2, hdr.pidCol + 1, lr - hdr.headerIdx - 1, 1).getValues()
               .forEach(row => { const v = String(row[0] == null ? '' : row[0]).trim(); if (v) ids.add(v); });
           }
         }
