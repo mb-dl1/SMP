@@ -121,16 +121,29 @@ Placeholder modules. See [Roadmap](#roadmap).
 |---|---|---|
 | Total followers (absolute) | Meta Graph API | Live (5-minute cache) |
 | Organic vs paid reach | Meta Page Insights API | Live (30-minute cache) |
-| Content and post metrics | `...-qr` sheet tab | As exported |
-| Follower daily growth | `...-fl` sheet tab | As exported |
-| Audience demographics | `...-audience` (or `...-fl`) tab | As exported |
-| Competitor snapshots | `...-competitors` tab | Manual, biweekly |
+| Content and post metrics | shared `<portfolio>-db-<platform>` tab | As exported |
+| Follower daily growth | `<slug>-<platform>-fl` tab | Auto-synced or as exported |
+| Audience demographics | `<slug>-<platform>-audience` (or `-fl`) tab | As exported |
+| Competitor snapshots | `<slug>-<platform>-competitors` tab | Manual, biweekly |
 
 The long-term plan is a scheduled Apps Script trigger that auto-populates the sheet tabs from the Graph API, so the sheets become an auto-synced cache and historical archive rather than a manual paste target. See [Roadmap](#roadmap).
 
 ### Spreadsheet layout and tab naming
 
-One spreadsheet (its ID in the `MAIN_SHEET_ID` script property) holds every client's data. Tabs follow:
+One spreadsheet (its ID in the `MAIN_SHEET_ID` script property) holds every client's data.
+
+**Content** is exported once at the Business-portfolio level into two shared tabs:
+
+```
+<portfolio>-db-fb
+<portfolio>-db-ig
+```
+
+- `<portfolio>`: the `PORTFOLIO` script property (default `ttm`).
+- Each tab is the raw Meta content export for every page in the portfolio. Rows are told apart by a **Page ID** column (Facebook) or **Account ID** column (Instagram).
+- The dashboard reads the shared tab and filters rows by the active client's `fbPageId` / `igBusinessId`. There are no per-client content tabs.
+
+**Per-client** data still uses one tab per client, platform and type:
 
 ```
 <slug>-<platform>-<type>
@@ -139,31 +152,17 @@ One spreadsheet (its ID in the `MAIN_SHEET_ID` script property) holds every clie
 - `<slug>`: the client's `slug` from the `CLIENTS` config.
 - `<platform>`: `fb` or `ig`.
 - `<type>`:
-  - `db`: raw Meta export (pasted by the operator).
-  - `qr`: a `QUERY()` view of `db` that the dashboard reads for content.
-  - `fl`: follower daily growth (and optionally demographics blocks).
+  - `fl`: follower daily growth (auto-synced from the API, or pasted).
   - `audience`: Meta "Audience demographics" export.
   - `competitors`: biweekly competitor snapshots.
 
-Example for client `riverside`: `riverside-fb-db`, `riverside-fb-qr`, `riverside-fb-fl`, `riverside-fb-audience`, `riverside-fb-competitors`, and the `ig` equivalents.
-
 Shared tabs: `_audit-log`, `_bug-reports`.
 
-### QUERY formulas
+### Content columns
 
-The `qr` tab is a live `QUERY()` over the raw `db` tab.
+The dashboard reads the raw portfolio export directly and maps columns by case-insensitive header name (`COL_ALIASES`), so column order is flexible. Key columns it looks for: `Page ID` / `Account ID`, `Page name` / `Account username`, `Publish time`, `Post type`, `Description`, `Reach`, `Views`, `Reactions` / `Likes`, `Comments`, `Shares`, `Link Clicks`, `Saves`, `Follows`, `Duration (sec)`, `Permalink`.
 
-**Facebook** (`<slug>-fb-qr`):
-```
-=QUERY('<slug>-fb-db'!A:AF, "SELECT G, C, L, D, S, R, U, V, W, Y, I WHERE G IS NOT NULL AND S > 0 ORDER BY G DESC LABEL G 'Date', C 'Page', L 'Post type', D 'Description', S 'Reach', R 'Views', U 'Reactions', V 'Comments', W 'Shares', Y 'Link clicks', I 'Permalink'", 1)
-```
-
-**Instagram** (`<slug>-ig-qr`):
-```
-=QUERY('<slug>-ig-db'!A:R, "SELECT G, C, I, E, M, L, N, Q, O, R, P, F, H WHERE G IS NOT NULL AND M > 0 ORDER BY G DESC LABEL G 'Date', C 'Page', I 'Post type', E 'Description', M 'Reach', L 'Views', N 'Likes', Q 'Comments', O 'Shares', R 'Saves', P 'Follows', F 'Duration', H 'Permalink'", 1)
-```
-
-The backend reads the `qr` headers by case-insensitive aliases, so column order is flexible. Post-type values are normalised (`video`, `videos`, `IG reel` map to `Reels`; `photo`, `IG image` map to `Feed posts`; `IG carousel` maps to `Carousel`).
+Post-type values are normalised (`video`, `videos`, `IG reel` map to `Reels`; `photo`, `IG image` map to `Feed posts`; `IG carousel` maps to `Carousel`).
 
 ---
 
@@ -199,6 +198,7 @@ Run `checkSetup()` once from the editor to verify required properties are presen
 | Key | Purpose |
 |---|---|
 | `MAIN_SHEET_ID` | ID of the spreadsheet holding all client tabs. |
+| `PORTFOLIO` | Prefix for the shared content tabs (default `ttm`, giving `ttm-db-fb` / `ttm-db-ig`). |
 | `CLIENTS` | JSON array of client configs (see below). |
 | `META_SYSTEM_TOKEN` | Meta Business system-user token (non-expiring). |
 | `ADMIN_EMAIL` | Recipient for bug-report emails. |
@@ -264,6 +264,12 @@ Run these from the Apps Script editor (the Run button passes no arguments, so us
 ## Changelog
 
 Most recent first. This section is maintained alongside feature changes.
+
+### Shared portfolio content model
+- Content moved from 27 per-client `qr` tabs to two shared portfolio-wide raw-export tabs (`<portfolio>-db-fb`, `<portfolio>-db-ig`).
+- The dashboard reads the shared tab and filters rows by the client's Page ID (`getContentRows_`), reading the raw export columns directly via `COL_ALIASES`.
+- Per-client `db` and `qr` tabs are no longer used; `fl`, `audience` and `competitors` stay per-client.
+- New `PORTFOLIO` script property; `findClient_` exposes an optional `igExportId` for when the IG export's Account ID differs from the Graph API id.
 
 ### Scheduled sync (Phase 1: follower growth)
 - `syncFollowerGrowth()` pulls follower data from the Meta Insights API and writes it into each client's `-fl` tab, replacing manual exports.
