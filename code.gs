@@ -116,9 +116,45 @@ function findUser_(username) {
 function setUserPassword_(username, plaintext) {
   const salt = Utilities.getUuid().replace(/-/g, '');
   const hash = hashPw_(plaintext, salt);
-  Logger.log('Add/update this entry in the USERS Script Property (JSON array):\n' +
-    JSON.stringify({ username: username, salt: salt, hash: hash, role: 'root', clientIds: ['*'] }, null, 2));
-  return { salt, hash };
+  const entry = { username: username, salt: salt, hash: hash, role: 'root', clientIds: ['*'] };
+  Logger.log(
+    'Paste the BLOCK BELOW (it is wrapped in [ ... ] — the USERS Script\n' +
+    'Property MUST be a JSON array, even for one user) into Project\n' +
+    'Settings → Script Properties → USERS, then redeploy as a new version.\n\n' +
+    JSON.stringify([entry], null, 2)
+  );
+  return entry;
+}
+
+// Editor helper: verify the USERS Script Property is well-formed AND that
+// a given username + password actually authenticates. Run from the editor
+// like:  checkUserSetup('admin', 'mypassword')
+function checkUserSetup(username, plaintext) {
+  const raw = props_().getProperty('USERS');
+  if (!raw) { Logger.log('❌ USERS Script Property is NOT set. Create it under Project Settings → Script Properties.'); return; }
+  Logger.log('USERS raw (first 200 chars): ' + raw.substring(0, 200));
+  let parsed;
+  try { parsed = JSON.parse(raw); }
+  catch (e) { Logger.log('❌ USERS is not valid JSON: ' + e.message + '\nMake sure it starts with [ and ends with ].'); return; }
+  if (!Array.isArray(parsed)) {
+    Logger.log('❌ USERS is a ' + typeof parsed + ', not an array. Wrap your entry in [ ... ] like: [ { "username": "...", "salt": "...", "hash": "...", "role": "root", "clientIds": ["*"] } ]');
+    return;
+  }
+  Logger.log('✅ USERS parses as an array with ' + parsed.length + ' entry/entries.');
+  parsed.forEach(function (u, i) {
+    Logger.log('  [' + i + '] username=' + JSON.stringify(u.username) +
+               ' salt=' + (u.salt ? '(' + u.salt.length + ' chars)' : '∅') +
+               ' hash=' + (u.hash ? '(' + u.hash.length + ' chars)' : '∅') +
+               ' role=' + JSON.stringify(u.role) +
+               ' clientIds=' + JSON.stringify(u.clientIds));
+  });
+  if (!username) { Logger.log('(Pass a username + password to also test the credentials.)'); return; }
+  const u = findUser_(username);
+  if (!u) { Logger.log('❌ No USERS entry matches username "' + username + '" (case-insensitive). Check the spelling.'); return; }
+  Logger.log('✅ Matched USERS entry for "' + username + '".');
+  if (plaintext == null) return;
+  const ok = verifyUserPassword_(u, plaintext);
+  Logger.log(ok ? '✅ Password matches — login should work.' : '❌ Password does NOT match. Re-run setUserPassword_(' + JSON.stringify(username) + ', "...") and replace the USERS entry.');
 }
 
 // ── MAIN SHEET / CLIENTS ───────────────────────────────
