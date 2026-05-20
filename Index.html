@@ -96,7 +96,11 @@ body.sb-expanded .nav-item.active{color:#a5b4fc;}
 body.sb-expanded .nav-item svg{flex-shrink:0;}
 body.sb-expanded .nav-item .sb-tooltip{display:none;}
 body.sb-expanded .nav-label{display:inline;}
-body.sb-expanded .sb-badge{position:static;width:auto;height:auto;border-radius:5px;background:none;}
+/* In expanded mode the absolute-positioned dot is repositioned to the right
+   edge as a status pill. The colour still comes from .sb-badge / .sb-badge-new
+   so the "connected (green)" vs "soon (orange)" semantics are preserved. */
+body.sb-expanded .sb-badge{position:static;margin-left:auto;width:8px;height:8px;border-radius:50%;flex-shrink:0;box-shadow:0 0 0 2px rgba(255,255,255,0.04);}
+body.sb-expanded .nav-item{justify-content:flex-start;}
 body.sb-expanded .sb-footer{align-items:flex-start;padding:10px 14px;}
 body.sb-expanded .sb-footer-info{display:block;}
 .nav-label{display:none;}
@@ -1880,19 +1884,30 @@ function applyPlatformPills(client){
   var fbNav=document.getElementById('tab-facebook');
   var igNav=document.getElementById('tab-instagram');
   var plat=(client&&client.platforms)||{fb:!!(client&&client.connected),ig:false};
+  // Status dots are ALWAYS rendered (green = connected / has data,
+  // orange = pending / no data yet) and stay visible in both collapsed
+  // and expanded sidebar states. The tooltip mirrors the same semantics.
   if(fbNav){
     fbNav.classList.toggle('disabled', !plat.fb);
     fbNav.classList.toggle('active', plat.fb && ACTIVE_PLATFORM==='fb');
+    fbNav.setAttribute('title', plat.fb?'Facebook · conectat':'Facebook · în așteptare');
     var fbBadge=fbNav.querySelector('.sb-badge');
-    if(fbBadge) fbBadge.classList.toggle('sb-badge-new', !!plat.fb);
-    if(fbBadge) fbBadge.style.display=plat.fb?'':'none';
+    if(fbBadge){
+      fbBadge.classList.toggle('sb-badge-new', !!plat.fb);
+      fbBadge.style.display='';
+      fbBadge.setAttribute('aria-label', plat.fb?'conectat':'în așteptare');
+    }
   }
   if(igNav){
     igNav.classList.toggle('disabled', !plat.ig);
     igNav.classList.toggle('active', plat.ig && ACTIVE_PLATFORM==='ig');
+    igNav.setAttribute('title', plat.ig?'Instagram · conectat':'Instagram · în așteptare');
     var igBadge=igNav.querySelector('.sb-badge');
-    if(igBadge) igBadge.classList.toggle('sb-badge-new', !!plat.ig);
-    if(igBadge) igBadge.style.display=plat.ig?'':'none';
+    if(igBadge){
+      igBadge.classList.toggle('sb-badge-new', !!plat.ig);
+      igBadge.style.display='';
+      igBadge.setAttribute('aria-label', plat.ig?'conectat':'în așteptare');
+    }
   }
 }
 
@@ -1953,7 +1968,12 @@ function initClients(){
   google.script.run
     .withSuccessHandler(onClientsLoaded)
     .withFailureHandler(function(err){
-      document.getElementById('cpGrid').innerHTML='<div class="cp-empty">Eroare: '+(err&&err.message?err.message:err)+'</div>';
+      var grid=document.getElementById('cpGrid');
+      grid.innerHTML='';
+      var d=document.createElement('div');
+      d.className='cp-empty';
+      d.textContent='Eroare: '+(err&&err.message?err.message:String(err||''));
+      grid.appendChild(d);
     })
     .getClients(_token());
 }
@@ -1996,6 +2016,15 @@ function renderClientPicker(){
   });
 }
 function _esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+// Validate an href against the allowed http/https schemes, then HTML-escape
+// it. Returns '' for anything else (javascript:, data:, vbscript:, etc.) so
+// the call site can render '-' instead of a clickable link.
+function _safeHref(u){
+  if(!u) return '';
+  var s=String(u).trim();
+  if(!/^https?:\/\//i.test(s)) return '';
+  return _esc(s);
+}
 
 function selectClient(id){
   var client=CLIENTS.find(function(c){return c.id===id;});
@@ -2207,8 +2236,16 @@ function _repositionDbPopover(){
   pop.style.top = (r.bottom + 8) + 'px';
   pop.style.left = left + 'px';
 }
-window.addEventListener('resize', _repositionDbPopover);
-window.addEventListener('scroll', _repositionDbPopover, true);
+// Throttle reposition via requestAnimationFrame — scroll-capture fires
+// for every nested scroller, and the popover only cares about the final
+// position per frame.
+var _reposRaf = 0;
+function _scheduleRepositionDb(){
+  if(_reposRaf) return;
+  _reposRaf = requestAnimationFrame(function(){ _reposRaf = 0; _repositionDbPopover(); });
+}
+window.addEventListener('resize', _scheduleRepositionDb);
+window.addEventListener('scroll', _scheduleRepositionDb, true);
 function closeDbPopover(){
   var pop=document.getElementById('dbPopover');
   var pill=document.getElementById('dbPill');
@@ -2318,7 +2355,8 @@ function _bwCardHtml(p, kind){
   var icon=kind==='best'?'🏆':'📉';
   var title=kind==='best'?'Cea mai bună postare':'Postare cu underperformance';
   var typePill=p.type?'<span class="bw-pill">'+_esc(p.type)+'</span>':'';
-  var linkBtn=p.link?'<a class="bw-link" href="'+_esc(p.link)+'" target="_blank" rel="noopener" title="Deschide postarea" aria-label="Deschide postarea"><svg viewBox="0 0 24 24"><path d="M14 4h6v6"/><path d="M20 4L10 14"/><path d="M19 13v6a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h6"/></svg></a>':'';
+  var bwHref=_safeHref(p.link);
+  var linkBtn=bwHref?'<a class="bw-link" href="'+bwHref+'" target="_blank" rel="noopener" title="Deschide postarea" aria-label="Deschide postarea"><svg viewBox="0 0 24 24"><path d="M14 4h6v6"/><path d="M20 4L10 14"/><path d="M19 13v6a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h6"/></svg></a>':'';
   return '<div class="bw-card '+(kind==='best'?'bw-best':'bw-worst')+'">'+linkBtn+
     '<div class="bw-hdr"><div class="bw-title">'+icon+' '+title+'</div>'+typePill+'</div>'+
     '<div class="bw-meta">'+_esc(p.data||'')+'<span class="dot-sep">·</span>'+_esc(p.pagina||'')+'</div>'+
@@ -2366,7 +2404,17 @@ function renderContentModule(data){
     var midMetric = isIg
       ? (p.saves?fmt(p.saves):'-')
       : (p.linkClicks?fmt(p.linkClicks):'-');
-    return'<div class="post-row"><div class="p-rank">'+(i+1)+'</div><div class="p-main"><div class="p-page">'+p.pagina+'</div><div class="p-desc">'+p.descriere+'</div></div><div class="p-country">'+(p.data||'-')+'</div><div class="p-num big">'+fmt(p.reach)+'</div><div class="p-num">'+fmt(p.views)+'</div><div class="p-num">'+midMetric+'</div><div class="p-num">'+p.engagementRate.toFixed(2)+'%</div><div class="p-link">'+(p.link?'<a href="'+p.link+'" target="_blank">↗</a>':'-')+'</div></div>';
+    var safeLink=_safeHref(p.link);
+    return'<div class="post-row">'+
+      '<div class="p-rank">'+(i+1)+'</div>'+
+      '<div class="p-main"><div class="p-page">'+_esc(p.pagina||'')+'</div><div class="p-desc">'+_esc(p.descriere||'')+'</div></div>'+
+      '<div class="p-country">'+_esc(p.data||'-')+'</div>'+
+      '<div class="p-num big">'+fmt(p.reach)+'</div>'+
+      '<div class="p-num">'+fmt(p.views)+'</div>'+
+      '<div class="p-num">'+midMetric+'</div>'+
+      '<div class="p-num">'+(Number(p.engagementRate)||0).toFixed(2)+'%</div>'+
+      '<div class="p-link">'+(safeLink?'<a href="'+safeLink+'" target="_blank" rel="noopener">↗</a>':'-')+'</div>'+
+    '</div>';
   }).join('');
   var top10MidLabel = isIg ? 'Saves' : 'Clicks';
   var igDurationBlock = isIg
@@ -2436,8 +2484,13 @@ function renderMiniFollowers(fd){
   }
   var W=720,H=80,PL=4,PR=4,PT=6,PB=6;
   var gW=W-PL-PR,gH=H-PT-PB,n=dv.length;
-  var maxV=Math.max(1,Math.max.apply(null,dv.map(function(d){return d.value;})));
-  var minV=Math.min(0,Math.min.apply(null,dv.map(function(d){return d.value;})));
+  // Use the REAL min so mass-unfollow days aren't flattened to the
+  // baseline. If everything is non-negative we still clamp the floor at 0
+  // so the chart sits on the axis instead of starting mid-canvas.
+  var rawMin=Math.min.apply(null,dv.map(function(d){return d.value;}));
+  var rawMax=Math.max.apply(null,dv.map(function(d){return d.value;}));
+  var maxV=Math.max(1,rawMax);
+  var minV=rawMin<0?rawMin:0;
   var span=Math.max(1,maxV-minV);
   var xStep=n>1?gW/(n-1):0;
   function rx(i){return PL+(n>1?i*xStep:gW/2);}
@@ -2724,7 +2777,7 @@ function renderTopSaves(list){
       '<div class="p-num">'+fmt(p.reach)+'</div>'+
       '<div class="p-num">'+p.savesRate.toFixed(2)+'%</div>'+
       '<div class="p-num">'+(p.type||'-')+'</div>'+
-      '<div class="p-link">'+(p.link?'<a href="'+_esc(p.link)+'" target="_blank" rel="noopener">↗</a>':'-')+'</div>'+
+      '<div class="p-link">'+(function(){var h=_safeHref(p.link);return h?'<a href="'+h+'" target="_blank" rel="noopener">↗</a>':'-';})()+'</div>'+
     '</div>';
   }).join('');
   wrap.innerHTML=
@@ -2764,8 +2817,9 @@ function renderReachHistogram(buckets, ctx){
     var medianTick='';
     if(idx===medianBucket && stats.median>0){
       var rng=ranges[idx];
-      var span=isFinite(rng.max)?rng.max-rng.min:Math.max(1, stats.max-rng.min);
+      var span=Math.max(1, isFinite(rng.max)?rng.max-rng.min:stats.max-rng.min);
       var tickLeft=Math.min(98, Math.max(0, ((stats.median-rng.min)/span)*100));
+      if(!Number.isFinite(tickLeft)) tickLeft=0;
       medianTick='<div class="rh-bar-median" style="left:'+tickLeft.toFixed(1)+'%" title="Median: '+fmt(stats.median)+'"></div>';
     }
     return '<div class="rh-row'+emptyCls+'">'+
@@ -2807,8 +2861,8 @@ function renderReachHistogram(buckets, ctx){
 }
 
 /* ── Best time to post heatmap ── */
-function renderHeatmap(byHour){
-  var wrap=document.getElementById('heatmapWrap');
+function renderHeatmap(byHour, targetId){
+  var wrap=document.getElementById(targetId||'heatmapWrap');
   if(!wrap)return;
   if(!byHour||!byHour.length){wrap.innerHTML='<div class="hm-empty">Nu există date</div>';return;}
   var totalPosts=byHour.reduce(function(s,c){return s+c.count;},0);
@@ -2826,11 +2880,14 @@ function renderHeatmap(byHour){
   var cells='';
   for(var dow=0;dow<7;dow++){
     for(var h=0;h<24;h++){
-      var c=byHour[dow*24+h];
-      var op=(c.count>0 && maxAvg>0)?Math.max(0.18,c.avgReach/maxAvg):0;
-      var cls=c.count>0?'hm-cell has-data':'hm-cell';
-      var bg=c.count>0?'background:rgba(99,102,241,'+op.toFixed(2)+');':'';
-      cells+='<div class="'+cls+'" style="'+bg+'" data-dow="'+dow+'" data-h="'+h+'" data-count="'+c.count+'" data-avg="'+c.avgReach+'"></div>';
+      // Defensive: sparse backend payload (length != 168) shouldn't crash
+      // the renderer. Treat missing cells as zero.
+      var c=byHour[dow*24+h] || {count:0, avgReach:0};
+      var cnt=Number(c.count)||0, avg=Number(c.avgReach)||0;
+      var op=(cnt>0 && maxAvg>0)?Math.max(0.18,avg/maxAvg):0;
+      var cls=cnt>0?'hm-cell has-data':'hm-cell';
+      var bg=cnt>0?'background:rgba(99,102,241,'+op.toFixed(2)+');':'';
+      cells+='<div class="'+cls+'" style="'+bg+'" data-dow="'+dow+'" data-h="'+h+'" data-count="'+cnt+'" data-avg="'+avg+'"></div>';
     }
   }
   var xax='';
@@ -2844,7 +2901,17 @@ function renderHeatmap(byHour){
       var h=parseInt(cell.getAttribute('data-h'),10);
       var n=parseInt(cell.getAttribute('data-count'),10);
       var a=parseInt(cell.getAttribute('data-avg'),10);
-      tt.innerHTML='<strong>'+WD[dow]+' '+(h<10?'0':'')+h+':00</strong><br>📝 '+n+' postări<br>📊 Reach mediu: '+fmt(a);
+      // textContent path: WD lookup is bounded, but n/a/fmt come from
+      // sheet-derived numbers — keep all inputs typed numeric and write
+      // through the DOM rather than innerHTML.
+      tt.textContent='';
+      var strong=document.createElement('strong');
+      strong.textContent=(WD[dow]||'')+' '+(h<10?'0':'')+h+':00';
+      tt.appendChild(strong);
+      tt.appendChild(document.createElement('br'));
+      tt.appendChild(document.createTextNode('📝 '+(Number(n)||0)+' postări'));
+      tt.appendChild(document.createElement('br'));
+      tt.appendChild(document.createTextNode('📊 Reach mediu: '+fmt(Number(a)||0)));
       tt.style.opacity='1';
     });
     cell.addEventListener('mousemove',function(e){
@@ -2918,16 +2985,9 @@ function renderAudienceModule(data){
     renderTopList(demo.topCities||[],'demoCities',false);
   }
   if(hasHour){
-    var copyWrap=document.getElementById('audHeatmapWrap');
-    if(copyWrap){
-      // Borrow the existing heatmap renderer by spoofing the target id.
-      var orig=document.getElementById('heatmapWrap');
-      copyWrap.id='heatmapWrap';
-      renderHeatmap(byHour);
-      copyWrap.id='audHeatmapWrap';
-      // restore the content-module's original id if it existed elsewhere on the page
-      if(orig && orig!==copyWrap){ /* original already replaced; nothing to restore */ }
-    }
+    // Render straight into the audience module's container — no more
+    // id-swap trick that left orphaned listeners on the renamed wrap.
+    renderHeatmap(byHour, 'audHeatmapWrap');
   }
   // Fire the cross-platform fetch.
   _loadAudienceCrossPlatform();
@@ -3044,19 +3104,28 @@ function _audQualityCards(ad){
   return organicCard + sentimentCard + fakeCard;
 }
 
+// Tracks the latest in-flight cross-platform request so a stale callback
+// (after the user switches client / platform fast) doesn't overwrite the
+// pane with old data.
+var _audCrossReqId = 0;
 function _loadAudienceCrossPlatform(){
   var wrap=document.getElementById('audCrossWrap');
   var loadEl=document.getElementById('audXLoading');
   if(!wrap || !ACTIVE_CLIENT) return;
+  var myReqId = ++_audCrossReqId;
+  var myClient = ACTIVE_CLIENT;
   google.script.run
     .withSuccessHandler(function(rows){
+      // Drop stale response: client switched or a newer request was sent.
+      if(myReqId !== _audCrossReqId || myClient !== ACTIVE_CLIENT) return;
       if(loadEl) loadEl.style.display='none';
       if(!rows || !rows.length){ wrap.innerHTML='<div class="empty" style="padding:18px;font-size:12px">Niciun alt platform conectat pentru client.</div>'; return; }
       var palette={fb:'#1877f2', ig:'#e1306c'};
       var labels={fb:'Facebook', ig:'Instagram'};
-      // Find max for proportional bars.
-      var maxF = Math.max.apply(null, rows.map(function(r){return r.totalFollowers||0;}))||1;
-      var maxN = Math.max.apply(null, rows.map(function(r){return Math.abs(r.netGrowth||0);}))||1;
+      // Find max for proportional bars. Clamp to 1 so empty data can't
+      // produce NaN/Infinity bar widths.
+      var maxF = Math.max(1, Math.max.apply(null, rows.map(function(r){return Number(r.totalFollowers)||0;})));
+      var maxN = Math.max(1, Math.max.apply(null, rows.map(function(r){return Math.abs(Number(r.netGrowth)||0);})));
       var current = ACTIVE_PLATFORM;
       wrap.innerHTML='<div class="aud-cross-grid">'+rows.map(function(r){
         var isActive=r.platform===current;
@@ -3072,8 +3141,10 @@ function _loadAudienceCrossPlatform(){
         }
         var arrow=r.growthDirection==='up'?'▲':(r.growthDirection==='down'?'▼':'◆');
         var arrowCls=r.growthDirection==='up'?'pos':(r.growthDirection==='down'?'neg':'neu');
-        var fPct=r.totalFollowers ? Math.max(2,Math.round(r.totalFollowers/maxF*100)) : 0;
-        var nPct=r.netGrowth ? Math.max(2,Math.round(Math.abs(r.netGrowth)/maxN*100)) : 0;
+        var fRatio = (Number(r.totalFollowers)||0) / maxF;
+        var nRatio = Math.abs(Number(r.netGrowth)||0) / maxN;
+        var fPct = (r.totalFollowers && Number.isFinite(fRatio)) ? Math.max(2,Math.round(fRatio*100)) : 0;
+        var nPct = (r.netGrowth && Number.isFinite(nRatio)) ? Math.max(2,Math.round(nRatio*100)) : 0;
         var liveBadge = r.totalFollowersSource==='live-api' ? ' <span class="aud-live-pill">LIVE</span>'
                       : (r.totalFollowersSource==='audience-tab' ? ' <span class="aud-live-pill aud-live-manual">MANUAL</span>' : '');
         return '<div class="aud-cross-card '+(isActive?'active':'')+'" data-platform="'+r.platform+'">'+
@@ -3093,8 +3164,16 @@ function _loadAudienceCrossPlatform(){
       });
     })
     .withFailureHandler(function(err){
+      if(myReqId !== _audCrossReqId || myClient !== ACTIVE_CLIENT) return;
       if(loadEl) loadEl.style.display='none';
-      wrap.innerHTML='<div class="empty" style="padding:18px;font-size:12px">Eroare la încărcarea celorlalte platforme: '+(err&&err.message?err.message:err)+'</div>';
+      // Build the error message via textContent so backend stack text
+      // can never be interpreted as HTML.
+      wrap.innerHTML='';
+      var d=document.createElement('div');
+      d.className='empty';
+      d.style.cssText='padding:18px;font-size:12px';
+      d.textContent='Eroare la încărcarea celorlalte platforme: '+(err&&err.message?err.message:String(err||''));
+      wrap.appendChild(d);
     })
     .getCrossPlatformAudience(_token(), ACTIVE_CLIENT);
 }
@@ -3182,8 +3261,8 @@ function renderCompetitorsModule(data){
       name:        (self.name||'Tu')+' (tu)',
       handle:      self.selfPeriod ? 'ultimele 14 zile · '+self.selfPeriod : '',
       followers:   self.followers||0,
-      followersΔ:  self['followersΔ']===undefined?null:self['followersΔ'],
-      followersPct:self.followersPct===undefined?null:self.followersPct,
+      followersDelta: (self.followersDelta!==undefined)?self.followersDelta:(self['followersΔ']!==undefined?self['followersΔ']:null),
+      followersPct:   self.followersPct===undefined?null:self.followersPct,
       newFollows:  self.newFollows||0,
       postsPerWeek:self.postsPerWeek||0,
       posts:       self.posts||0,
@@ -3192,15 +3271,15 @@ function renderCompetitorsModule(data){
   }
   cd.competitors.forEach(function(c){
     entries.push({
-      name:        c.name,
-      handle:      c.handle||'',
-      followers:   c.followers,
-      followersΔ:  c['followersΔ'],
-      followersPct:c.followersPct,
-      newFollows:  c.newFollows||0,
-      postsPerWeek:c.postsPerWeek,
-      posts:       c.latest?c.latest.posts:0,
-      isSelf:      false
+      name:           c.name,
+      handle:         c.handle||'',
+      followers:      c.followers,
+      followersDelta: (c.followersDelta!==undefined)?c.followersDelta:c['followersΔ'],
+      followersPct:   c.followersPct,
+      newFollows:     c.newFollows||0,
+      postsPerWeek:   c.postsPerWeek,
+      posts:          c.latest?c.latest.posts:0,
+      isSelf:         false
     });
   });
 
@@ -3213,11 +3292,11 @@ function renderCompetitorsModule(data){
     var dot='<span class="dot" style="background:'+color+'"></span>';
     var followersStr=e.followers?fmt(e.followers):'-';
     var deltaPill='';
-    if(e.followersΔ!==null && e.followersΔ!==undefined){
-      var d=e.followersΔ, p=e.followersPct;
+    if(e.followersDelta!==null && e.followersDelta!==undefined){
+      var d=Number(e.followersDelta)||0, p=e.followersPct;
       var cls=d>0?'pos':(d<0?'neg':'neu');
       var sign=d>0?'+':'';
-      deltaPill='<span class="delta '+cls+'">'+sign+fmt(d)+(p!==null?' ('+sign+p+'%)':'')+'</span>';
+      deltaPill='<span class="delta '+cls+'">'+sign+fmt(d)+(p!==null && Number.isFinite(p)?' ('+sign+p+'%)':'')+'</span>';
     }
     var newFollowsRow = e.newFollows>0
       ? '<div class="cm-card-row"><span>Urmăritori noi (14d)</span><strong>+'+fmt(e.newFollows)+'</strong></div>'
@@ -3392,6 +3471,7 @@ function _wireCompetitorsForm(){
         console.error('[Competitors] write failed', err);
         msg.className='cm-form-msg err';
         var detail = err && err.message ? err.message : (typeof err === 'string' ? err : JSON.stringify(err));
+        // textContent (not innerHTML) — backend error text can contain markup.
         msg.textContent='Eroare la salvare: '+detail+'  ·  Dacă apare "Method not found" - redeploy Apps Script.';
         btn.disabled=false; btn.textContent='Adaugă snapshot';
       })
@@ -3462,9 +3542,16 @@ function _wireCompetitorsDatePicker(){
       close();
     }
   });
-  document.addEventListener('click', function(e){
+  // Remove any previously bound outside-click handler before adding a
+  // fresh one — wiring this picker on every Competitors render used to
+  // pile up anonymous listeners that the GC could never reach.
+  if(window._cmDocClickHandler){
+    document.removeEventListener('click', window._cmDocClickHandler);
+  }
+  window._cmDocClickHandler = function(e){
     if(!pop.contains(e.target) && e.target!==btn) close();
-  });
+  };
+  document.addEventListener('click', window._cmDocClickHandler);
 }
 
 function _dateToIso(d){
@@ -3531,7 +3618,7 @@ function renderAdsModule(){
     '<div class="mod-empty">'+
       '<div class="mod-empty-icon">📢</div>'+
       '<div class="mod-empty-title">Meta Ads - în pregătire</div>'+
-      '<div class="mod-empty-sub">Acest modul va analiza campaniile plătite din Meta Ads. Pentru a-l activa, exportă raportul din Ads Manager și lipește datele într-un tab nou cu numele <code>'+(ACTIVE_CLIENT||'<slug>')+'-fb-ads</code> în spreadsheet-ul <code>smp-db</code>. Backend-ul îl va detecta automat la următorul refresh.</div>'+
+      '<div class="mod-empty-sub">Acest modul va analiza campaniile plătite din Meta Ads. Pentru a-l activa, exportă raportul din Ads Manager și lipește datele într-un tab nou cu numele <code>'+_esc(ACTIVE_CLIENT||'<slug>')+'-fb-ads</code> în spreadsheet-ul <code>smp-db</code>. Backend-ul îl va detecta automat la următorul refresh.</div>'+
       '<div class="mod-empty-grid">'+
         ['Spend','Impresii','Reach plătit','CPM','CPC','CTR','ROAS','Conversii'].map(function(l){
           return '<div class="mod-empty-kpi"><div class="mod-empty-kpi-label">'+l+'</div><div class="mod-empty-kpi-val">-</div></div>';
@@ -3545,7 +3632,7 @@ function renderGoalsModule(){
     '<div class="mod-empty">'+
       '<div class="mod-empty-icon">🎯</div>'+
       '<div class="mod-empty-title">Goals & Pacing - în pregătire</div>'+
-      '<div class="mod-empty-sub">Setează ținte lunare per client (reach, follower delta, engagement rate, ROAS) și urmărește pacing-ul în timp real. Pentru a activa modulul, creează un tab <code>'+(ACTIVE_CLIENT||'<slug>')+'-goals</code> cu coloanele: <code>Metric</code>, <code>Period</code> (YYYY-MM), <code>Target</code>.</div>'+
+      '<div class="mod-empty-sub">Setează ținte lunare per client (reach, follower delta, engagement rate, ROAS) și urmărește pacing-ul în timp real. Pentru a activa modulul, creează un tab <code>'+_esc(ACTIVE_CLIENT||'<slug>')+'-goals</code> cu coloanele: <code>Metric</code>, <code>Period</code> (YYYY-MM), <code>Target</code>.</div>'+
       '<div class="mod-empty-grid">'+
         ['Reach lunar','Followers noi','Engage rate','ROAS Ads'].map(function(l){
           return '<div class="mod-empty-kpi"><div class="mod-empty-kpi-label">'+l+' / Țintă</div><div class="mod-empty-kpi-val">- / -</div></div>';
@@ -3742,7 +3829,7 @@ function _fwBuildDropdownList(fd, activeCountry) {
   var allCountries = (fd.countries || []).map(function(c){ return c.name; });
   list.innerHTML = allCountries.map(function(name) {
     var isActive = name === activeCountry;
-    return '<div class="fw-country-opt' + (isActive ? ' active' : '') + '" data-country="' + name.replace(/"/g,'&quot;') + '">' + name + '</div>';
+    return '<div class="fw-country-opt' + (isActive ? ' active' : '') + '" data-country="' + _esc(name) + '">' + _esc(name) + '</div>';
   }).join('');
 
   list.querySelectorAll('.fw-country-opt').forEach(function(opt) {
@@ -3919,10 +4006,13 @@ function _fmtDDMMYY(dateStr) {
 function setShortcut(period){
   var refDate=DB_LAST_DATE?new Date(DB_LAST_DATE):new Date();
   refDate.setHours(0,0,0,0);
-  var start=null,end=new Date(refDate);
-  if(period==='last7days'){start=new Date(refDate);start.setDate(start.getDate()-6);}
-  else if(period==='last30days'){start=new Date(refDate);start.setDate(start.getDate()-29);}
-  else if(period==='last90days'){start=new Date(refDate);start.setDate(start.getDate()-89);}
+  // Compute "N days ago" via epoch milliseconds so DST transitions don't
+  // shift the start by ±1 day around the spring/fall boundary.
+  function back(n){ var d = new Date(refDate.getTime() - n*86400000); d.setHours(0,0,0,0); return d; }
+  var start=null, end=new Date(refDate);
+  if(period==='last7days'){start=back(6);}
+  else if(period==='last30days'){start=back(29);}
+  else if(period==='last90days'){start=back(89);}
   else if(period==='alltime'){start=null;end=null;}
   // Sync range picker state
   if(window._setCalRange) window._setCalRange(start,end);
@@ -4037,7 +4127,9 @@ function _showToast(msg, kind){
   var t=document.getElementById('toast');
   if(!t)return;
   t.className='toast '+(kind||'')+' show';
-  t.innerHTML=msg;
+  // textContent (not innerHTML) — toast messages frequently carry
+  // backend error text that can contain HTML / script.
+  t.textContent=String(msg==null?'':msg);
   setTimeout(function(){t.classList.remove('show');},3200);
 }
 function _bugContext(){

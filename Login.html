@@ -3,6 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!-- Block embedding in third-party frames as a basic clickjacking defense. -->
+<meta http-equiv="Content-Security-Policy" content="frame-ancestors 'self' https://*.googleusercontent.com https://docs.google.com">
 <script>
   (function(){
     try{
@@ -550,22 +552,24 @@ input[type="text"]:focus{
    AUTO SESSION RESUME
 ══════════════════════════════════════════════ */
 (function(){
+  // Treat any locally-stored token as advisory only — the backend's
+  // validateToken is the single source of truth. (The previous code
+  // gated the call on a client-side expiry that an attacker could edit
+  // in DevTools; round-tripping unconditionally is safer.)
   var token=localStorage.getItem('dash_token');
-  var exp=localStorage.getItem('dash_token_exp');
-  if(token&&exp&&Date.now()<parseInt(exp,10)){
-    var box=document.getElementById('box');
-    box.classList.add('resume');
-    box.innerHTML='<div class="resume-row"><span class="resume-spinner"></span>Se verifică sesiunea...</div>';
-    google.script.run
-      .withSuccessHandler(function(v){
-        if(v&&(v.ok===undefined?!!v:v.ok)){
-          if(v.role) localStorage.setItem('dash_role',v.role);
-          loadDashboard();
-        } else { clearSession(); location.reload(); }
-      })
-      .withFailureHandler(function(){clearSession();location.reload();})
-      .validateToken(token);
-  }
+  if(!token) return;
+  var box=document.getElementById('box');
+  box.classList.add('resume');
+  box.innerHTML='<div class="resume-row"><span class="resume-spinner"></span>Se verifică sesiunea...</div>';
+  google.script.run
+    .withSuccessHandler(function(v){
+      if(v&&(v.ok===undefined?!!v:v.ok)){
+        if(v.role) localStorage.setItem('dash_role',v.role);
+        loadDashboard();
+      } else { clearSession(); location.reload(); }
+    })
+    .withFailureHandler(function(){clearSession();location.reload();})
+    .validateToken(token);
 })();
 function clearSession(){
   localStorage.removeItem('dash_token');
@@ -611,7 +615,9 @@ function loadDashboard(){
 /* ══════════════════════════════════════════════
    LOGIN
 ══════════════════════════════════════════════ */
+var _loginInFlight=false;
 function doLogin(){
+  if(_loginInFlight) return;            // double-submit guard
   var userEl=document.getElementById('userInput');
   var pwEl  =document.getElementById('pwInput');
   var btn   =document.getElementById('btnLogin');
@@ -642,32 +648,35 @@ function doLogin(){
     btn.classList.toggle('success', cls==='success');
     btn.classList.toggle('is-loading', cls==='loading');
   }
+  _loginInFlight=true;
   btn.disabled=true;setBtn('Se verifică...', 'loading');msg.className='msg';
   google.script.run
     .withSuccessHandler(function(res){
+      _loginInFlight=false;
       if(res&&res.ok){
         localStorage.setItem('dash_token',res.token);
         localStorage.setItem('dash_token_exp',res.expires);
         localStorage.setItem('dash_role',res.role||'root');
         if(res.username) localStorage.setItem('dash_user',res.username);
-        // Operator name shown in Index.html topbar; default to username
         try{localStorage.setItem('dash_operator', res.username || username);}catch(_){}
-        // Every fresh login lands on the client picker - don't auto-resume
-        // the previously selected client. (Page reloads in the same session
-        // still resume normally.)
         try{localStorage.removeItem('dash_client');}catch(_){}
         setBtn('✓ Acces acordat', 'success');
         setTimeout(loadDashboard,400);
       } else {
-        msg.textContent=(res&&res.error)?res.error:'Date de autentificare invalide. Acces refuzat.';
+        // Generic message — never reveal whether it was an unknown user,
+        // a wrong password, or a rate-limited attempt.
+        msg.textContent='Date de autentificare invalide.';
         msg.className='msg error';
         pwEl.classList.add('error');
         setTimeout(function(){pwEl.classList.remove('error');},380);
         btn.disabled=false;setBtn('Access Control Panel', '');
       }
     })
-    .withFailureHandler(function(err){
-      msg.textContent='Eroare: '+(err&&err.message?err.message:err);
+    .withFailureHandler(function(){
+      _loginInFlight=false;
+      // Don't echo the raw failure object — it can contain backend stack
+      // text that's user-controlled in adversarial deployments.
+      msg.textContent='Eroare de conexiune. Reîncercați.';
       msg.className='msg error';
       btn.disabled=false;setBtn('Access Control Panel', '');
     })
