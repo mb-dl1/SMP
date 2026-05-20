@@ -17,7 +17,13 @@ const PROP = {
   loginFails    : 'loginFails'
 };
 
-const META_API_VERSION = 'v19.0';
+// Graph API version is configurable via Script Property `META_API_VERSION`
+// so it can be bumped without a code change. Default tracks a recent stable
+// release; older accounts on retired versions should override.
+const META_API_VERSION_DEFAULT = 'v19.0';
+function metaApiVersion_() {
+  return props_().getProperty('META_API_VERSION') || META_API_VERSION_DEFAULT;
+}
 
 // ── SHEET / COLUMN LAYOUT ──────────────────────────────
 // Content lives in two shared portfolio-wide raw-export tabs:
@@ -72,30 +78,47 @@ const LOGIN_FAIL_MAX        = 5;
 const SESSION_DAYS          = 30;
 
 // ── USER ACCOUNTS ──────────────────────────────────────
-// All accounts are stored as SHA-256 hex hashes of the password.
-// To rotate a password: in the Apps Script editor, run
-//   setUserPassword_('root', 'newPlaintextPassword')
-// then copy the printed hash into the `hash` field below and redeploy.
-// Roles: 'root' = full admin / all features. Add new roles as needed.
-const USERS = [
-  // password: 12345  (sha256)
-  { username: 'root',   hash: '5994471abb01112afcc18159f6cc74b4f511b99806da59b3caf5a9c173cacfc5', role: 'root' },
-  // password: 12345  (sha256) - same scope as root for now
-  { username: 'tester', hash: '5994471abb01112afcc18159f6cc74b4f511b99806da59b3caf5a9c173cacfc5', role: 'root' }
-];
+// User table is loaded from the `USERS` Script Property (a JSON array) so
+// hashed credentials never live in source control. The inline
+// `USERS_FALLBACK` array is the legacy escape hatch when the property is
+// missing; keep it empty in production.
+//
+// Each entry:
+//   { username, salt, hash, role, clientIds }
+//     salt      - random hex (16 bytes), per user
+//     hash      - hashPw_(plaintext, salt) — salted, iterated SHA-256
+//     role      - 'root' (full admin); extend as needed
+//     clientIds - ['*'] for all clients, or an explicit list to scope access
+//
+// To rotate a password run `setUserPassword_('username','newPassword')`
+// from the Apps Script editor; it prints a ready-to-paste JSON record.
+const USERS_FALLBACK = [];
+
+function loadUsers_() {
+  const raw = props_().getProperty('USERS');
+  if (raw) {
+    try {
+      const arr = JSON.parse(raw);
+      if (Array.isArray(arr)) return arr;
+    } catch (e) { /* fall through to fallback */ }
+  }
+  return USERS_FALLBACK;
+}
 
 function findUser_(username) {
   if (!username) return null;
   const norm = String(username).trim().toLowerCase();
-  return USERS.find(u => String(u.username).toLowerCase() === norm) || null;
+  return loadUsers_().find(u => u && String(u.username).toLowerCase() === norm) || null;
 }
 
-// Editor helper: prints the SHA-256 hash for a given plaintext password,
-// so the operator can paste it into the USERS table above.
+// Editor helper. Generates a fresh salt + iterated hash, logs them so the
+// operator can paste a complete entry into the USERS Script Property.
 function setUserPassword_(username, plaintext) {
-  const h = hash_(plaintext);
-  Logger.log('User: ' + username + '\nSHA-256 hash: ' + h);
-  return h;
+  const salt = Utilities.getUuid().replace(/-/g, '');
+  const hash = hashPw_(plaintext, salt);
+  Logger.log('Add/update this entry in the USERS Script Property (JSON array):\n' +
+    JSON.stringify({ username: username, salt: salt, hash: hash, role: 'root', clientIds: ['*'] }, null, 2));
+  return { salt, hash };
 }
 
 // ── MAIN SHEET / CLIENTS ───────────────────────────────
@@ -164,10 +187,10 @@ function getLiveFollowers_(client, platform) {
     // IG business accounts only expose followers_count; FB pages expose both
     // followers_count and the legacy fan_count.
     const fields = plat === 'ig' ? 'followers_count' : 'followers_count,fan_count';
-    const url = 'https://graph.facebook.com/' + META_API_VERSION + '/' +
+    const url = 'https://graph.facebook.com/' + metaApiVersion_() + '/' +
                 encodeURIComponent(id) + '?fields=' + fields +
                 '&access_token=' + encodeURIComponent(token);
-    const resp = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
+    const resp = fetchWithRetry_(url, { muteHttpExceptions: true });
     const code = resp.getResponseCode();
     const body = resp.getContentText();
     if (code !== 200) {
@@ -202,10 +225,10 @@ function getOrganicPaidReach_(client, platform) {
     if (cached != null) return cached === 'null' ? null : JSON.parse(cached);
 
     const metrics = 'page_impressions_organic_unique,page_impressions_paid_unique';
-    const url = 'https://graph.facebook.com/' + META_API_VERSION + '/' +
+    const url = 'https://graph.facebook.com/' + metaApiVersion_() + '/' +
                 encodeURIComponent(client.fbPageId) + '/insights?metric=' + metrics +
                 '&period=days_28&access_token=' + encodeURIComponent(token);
-    const resp = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
+    const resp = fetchWithRetry_(url, { muteHttpExceptions: true });
     if (resp.getResponseCode() !== 200) {
       Logger.log('getOrganicPaidReach_ HTTP ' + resp.getResponseCode() + ': ' + resp.getContentText());
       cache.put(ck, 'null', 120);
@@ -214,8 +237,12 @@ function getOrganicPaidReach_(client, platform) {
     const series = JSON.parse(resp.getContentText()).data || [];
     let organic = 0, paid = 0;
     series.forEach(function (m) {
-      const vals = m.values || [];
-      const last = vals.length ? (vals[vals.length - 1].value || 0) : 0;
+      // Insights returns daily snapshots — sort by end_time so the
+      // "latest" pick is correct regardless of server-side ordering.
+      const vals = (m.values || []).slice().sort(function (a, b) {
+        return new Date(a.end_time || 0) - new Date(b.end_time || 0);
+      });
+      const last = vals.length ? (Number(vals[vals.length - 1].value) || 0) : 0;
       if (m.name.indexOf('organic') >= 0) organic = last;
       if (m.name.indexOf('paid')    >= 0) paid    = last;
     });
@@ -256,7 +283,7 @@ function testMetaPage() {
   const token = props_().getProperty(PROP.metaSystemToken);
   Logger.log('META_SYSTEM_TOKEN set: ' + (token ? 'yes' : 'NO'));
   if (!token) { Logger.log('Add META_SYSTEM_TOKEN in Script Properties first.'); return; }
-  const url = 'https://graph.facebook.com/' + META_API_VERSION + '/' + PAGE_ID +
+  const url = 'https://graph.facebook.com/' + metaApiVersion_() + '/' + PAGE_ID +
               '?fields=name,followers_count,fan_count,instagram_business_account' +
               '&access_token=' + encodeURIComponent(token);
   const resp = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
@@ -277,20 +304,67 @@ function clientTab_(client, suffix) {
 // confirm which insight metrics return data against the live token.
 const SYNC_WINDOW_DAYS = 180;
 
+// HTTP fetch with retry + exponential backoff. Retries 5xx and 429 (rate
+// limit) responses, plus the Graph API's "transient" error codes (1, 2,
+// 4, 17, 32, 613). 4xx other than 429 are treated as terminal.
+function fetchWithRetry_(url, opts, maxRetries) {
+  const max = maxRetries == null ? 2 : maxRetries;
+  let attempt = 0;
+  let last = null;
+  while (attempt <= max) {
+    const resp = UrlFetchApp.fetch(url, opts || { muteHttpExceptions: true });
+    const code = resp.getResponseCode();
+    if (code >= 200 && code < 300) return resp;
+    last = resp;
+    let retry = code >= 500 || code === 429;
+    if (!retry && code === 400) {
+      // Look for the Meta transient error codes in the body.
+      try {
+        const e = JSON.parse(resp.getContentText()).error || {};
+        if ([1, 2, 4, 17, 32, 613].indexOf(Number(e.code)) >= 0) retry = true;
+      } catch (_) { /* ignore */ }
+    }
+    if (!retry || attempt === max) return resp;
+    Utilities.sleep(500 * Math.pow(2, attempt));   // 500ms, 1s, 2s
+    attempt++;
+  }
+  return last;
+}
+
 // Generic Insights fetcher. Returns the `data` array or null on failure.
 function metaInsights_(objectId, metricCsv, period, sinceDays, token) {
   const until = Math.floor(Date.now() / 1000);
   const since = until - sinceDays * 86400;
-  const url = 'https://graph.facebook.com/' + META_API_VERSION + '/' +
+  let url = 'https://graph.facebook.com/' + metaApiVersion_() + '/' +
               encodeURIComponent(objectId) + '/insights?metric=' + metricCsv +
               '&period=' + period + '&since=' + since + '&until=' + until +
               '&access_token=' + encodeURIComponent(token);
-  const resp = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
-  if (resp.getResponseCode() !== 200) {
-    Logger.log('metaInsights_ HTTP ' + resp.getResponseCode() + ' (' + objectId + ' / ' + metricCsv + '): ' + resp.getContentText());
-    return null;
+  // Follow `paging.next` so longer windows aren't silently truncated.
+  let acc = [];
+  let pages = 0;
+  while (url && pages < 10) {
+    const resp = fetchWithRetry_(url, { muteHttpExceptions: true });
+    if (!resp || resp.getResponseCode() !== 200) {
+      Logger.log('metaInsights_ HTTP ' + (resp ? resp.getResponseCode() : 'no-response') +
+                 ' (' + objectId + ' / ' + metricCsv + '): ' + (resp ? resp.getContentText() : ''));
+      return null;
+    }
+    const body = JSON.parse(resp.getContentText());
+    const data = body.data || [];
+    if (!acc.length) {
+      acc = data;
+    } else {
+      // Merge subsequent pages into the existing metric series.
+      data.forEach(function (m) {
+        const found = acc.find(function (x) { return x.name === m.name; });
+        if (found) found.values = (found.values || []).concat(m.values || []);
+        else acc.push(m);
+      });
+    }
+    url = body.paging && body.paging.next ? body.paging.next : null;
+    pages++;
   }
-  return JSON.parse(resp.getContentText()).data || [];
+  return acc;
 }
 
 // Returns [{date:'yyyy-MM-dd', value:<net daily follows>}, ...] for a page
@@ -301,7 +375,10 @@ function _fetchFollowerSeries_(objId, platform, token) {
     // IG: follower_count is a daily new-followers metric (max ~30 days back).
     const data = metaInsights_(objId, 'follower_count', 'day', 30, token);
     if (!data || !data.length) return null;
-    return (data[0].values || []).map(v => ({
+    const values = (data[0].values || []).slice().sort(function (a, b) {
+      return new Date(a.end_time || 0) - new Date(b.end_time || 0);
+    });
+    return values.map(v => ({
       date:  Utilities.formatDate(new Date(v.end_time), tz, 'yyyy-MM-dd'),
       value: Number(v.value) || 0
     }));
@@ -317,7 +394,12 @@ function _fetchFollowerSeries_(objId, platform, token) {
       if (m.name.indexOf('removes') >= 0) removes[d] = Number(v.value) || 0;
     });
   });
-  return Object.keys(adds).sort().map(d => ({ date: d, value: (adds[d] || 0) - (removes[d] || 0) }));
+  // Iterate the UNION of dates so days with only `removes` (no `adds`) are
+  // preserved as negative net-growth, not dropped.
+  const allDates = {};
+  Object.keys(adds).forEach(d => { allDates[d] = 1; });
+  Object.keys(removes).forEach(d => { allDates[d] = 1; });
+  return Object.keys(allDates).sort().map(d => ({ date: d, value: (adds[d] || 0) - (removes[d] || 0) }));
 }
 
 // Writes the follower series into the <slug>-<platform>-fl tab in the
@@ -499,19 +581,61 @@ function _findContentHeader_(matrix) {
 // Reads the shared portfolio content tab for a platform and returns the
 // raw header row plus the data rows belonging to one client (filtered by
 // Page ID). Replaces the old per-client qr-tab model.
+//
+// The full `getRange().getValues()` of the shared tab is cached in
+// CacheService for 60 seconds and shared across all clients on the same
+// platform — concurrent dashboard requests don't re-read the entire
+// portfolio export.
+const _contentMatrixMem = {};
+function _readContentMatrix_(plat) {
+  const tabName = contentDbTab_(plat);
+  const memKey  = plat + '|' + tabName;
+  if (_contentMatrixMem[memKey]) return _contentMatrixMem[memKey];
+
+  const cache = CacheService.getScriptCache();
+  const ck = 'contentmtx_' + plat + '_' + (props_().getProperty('PORTFOLIO') || 'ttm');
+  const cached = cache.get(ck);
+  if (cached) {
+    try {
+      const parsed = JSON.parse(cached);
+      _contentMatrixMem[memKey] = parsed;
+      return parsed;
+    } catch (e) { /* fall through to re-read */ }
+  }
+
+  const sheet = getMainSs_().getSheetByName(tabName);
+  if (!sheet) throw new Error('Tab-ul de conținut "' + tabName + '" lipsește. Creează-l în spreadsheet și lipește exportul de conținut Meta pentru toate paginile din portofoliu.');
+  const lastRow = sheet.getLastRow();
+  const lastCol = sheet.getLastColumn();
+  if (lastRow < 2 || lastCol < 1) {
+    const empty = { all: [], lastRow: lastRow, lastCol: lastCol, tabName: tabName };
+    _contentMatrixMem[memKey] = empty;
+    return empty;
+  }
+  const all = sheet.getRange(1, 1, lastRow, lastCol).getValues();
+  // Apps Script CacheService is capped at 100KB per entry; only cache the
+  // matrix when it's small enough to round-trip cleanly. Larger exports
+  // still benefit from the per-request memoisation in `_contentMatrixMem`.
+  const out = { all: all, lastRow: lastRow, lastCol: lastCol, tabName: tabName };
+  try {
+    const ser = JSON.stringify(out);
+    if (ser.length < 95 * 1024) cache.put(ck, ser, 60);
+  } catch (_) { /* skip caching, still return data */ }
+  _contentMatrixMem[memKey] = out;
+  return out;
+}
+
 function getContentRows_(clientId, platform) {
   const client = findClient_(clientId);
   if (!client) throw new Error('Client necunoscut: ' + clientId);
   const plat    = normalizePlatform_(platform);
-  const tabName = contentDbTab_(plat);
-  const sheet   = getMainSs_().getSheetByName(tabName);
-  if (!sheet) throw new Error('Tab-ul de conținut "' + tabName + '" lipsește. Creează-l în spreadsheet și lipește exportul de conținut Meta pentru toate paginile din portofoliu.');
-
-  const lastRow = sheet.getLastRow();
-  const lastCol = sheet.getLastColumn();
+  const matrix  = _readContentMatrix_(plat);
+  const tabName = matrix.tabName;
+  const lastRow = matrix.lastRow;
+  const lastCol = matrix.lastCol;
   if (lastRow < 2 || lastCol < 1) return { client: client, header: [], rows: [], platform: plat };
 
-  const all = sheet.getRange(1, 1, lastRow, lastCol).getValues();
+  const all = matrix.all;
   // Locate the header row (tolerates a sep= / blank preamble).
   const hdr = _findContentHeader_(all);
   const headerIdx = hdr.headerIdx >= 0 ? hdr.headerIdx : 0;
@@ -577,6 +701,18 @@ function withLock_(fn) {
   try { return fn(); } finally { lock.releaseLock(); }
 }
 
+// Defang strings being written into a spreadsheet against CSV-injection /
+// formula-injection. Anything that starts with =, +, -, @, or a tab is
+// prefixed with an apostrophe so Sheets treats it as text on export.
+function cellEscape_(v) {
+  if (v == null) return '';
+  if (v instanceof Date) return v;
+  if (typeof v === 'number' || typeof v === 'boolean') return v;
+  const s = String(v);
+  if (/^[=+\-@\t\r]/.test(s)) return "'" + s;
+  return s;
+}
+
 // ── ENTRY POINTS ───────────────────────────────────────
 function doGet() {
   return HtmlService.createHtmlOutputFromFile('Login')
@@ -608,7 +744,9 @@ function getBrandConfig() {
 // appears in the shared content tab for that platform. `connected` stays
 // for backwards compatibility (true iff at least one platform is connected).
 function getClients(token) {
-  requireAuth_(token);
+  const v = requireAuth_(token);
+  const allowedIds = v.clientIds || ['*'];
+  const unrestricted = allowedIds.indexOf('*') >= 0;
   // Collect the set of page IDs present in each shared content tab.
   const idsByPlatform = {};
   PLATFORMS.forEach(p => {
@@ -633,6 +771,7 @@ function getClients(token) {
 
   return getClientsConfig_()
     .filter(c => c && c.id && c.name)
+    .filter(c => unrestricted || allowedIds.indexOf(c.id) >= 0)
     .map(c => {
       // Match against the export-id namespace (what's actually in the
       // content tabs), not the Graph API ids.
@@ -668,8 +807,15 @@ function checkSetup() {
   try { arr = JSON.parse(raw); }
   catch (e) { throw new Error('CLIENTS is not valid JSON: ' + e.message); }
   if (!Array.isArray(arr)) throw new Error('CLIENTS must be a JSON array.');
+  const slugs = {};
   arr.forEach((c, i) => {
     if (!c || !c.id || !c.name) throw new Error('CLIENTS[' + i + '] missing id or name.');
+    const slug = String(c.slug || c.id).trim().toLowerCase();
+    if (slugs[slug]) {
+      throw new Error('CLIENTS slug collision on "' + slug + '" (entries ' +
+        slugs[slug] + ' and ' + i + '). Two clients with the same slug would silently share tabs.');
+    }
+    slugs[slug] = i;
   });
   Logger.log('✅ Setup OK. ' + arr.length + ' client(s) configured.');
 }
@@ -683,11 +829,49 @@ function setPasswordHash(role, plaintext) {
 }
 
 // ── HASHING ────────────────────────────────────────────
+// Legacy single-round SHA-256. Retained only so older `USERS_FALLBACK`
+// entries (no salt field) continue to authenticate while operators rotate
+// to the salted format.
 function hash_(str) {
   const raw = Utilities.computeDigest(
     Utilities.DigestAlgorithm.SHA_256, str || '', Utilities.Charset.UTF_8
   );
   return raw.map(b => ('0' + (b & 0xFF).toString(16)).slice(-2)).join('');
+}
+
+// Salted, iterated SHA-256. ~10k rounds is well under Apps Script's
+// per-call CPU budget while making offline rainbow-table attacks infeasible.
+const PW_ITERATIONS = 10000;
+function hashPw_(plaintext, salt) {
+  let acc = String(salt || '') + '|' + String(plaintext || '');
+  for (let i = 0; i < PW_ITERATIONS; i++) {
+    const raw = Utilities.computeDigest(
+      Utilities.DigestAlgorithm.SHA_256, acc, Utilities.Charset.UTF_8
+    );
+    acc = raw.map(b => ('0' + (b & 0xFF).toString(16)).slice(-2)).join('');
+  }
+  return acc;
+}
+
+// Constant-time-ish hex string comparison. Apps Script lacks a true
+// timing-safe primitive; this at least removes the short-circuit length
+// shortcut that bare === would offer.
+function constTimeEq_(a, b) {
+  a = String(a || ''); b = String(b || '');
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
+// Verify a plaintext password against a USERS entry. Supports both the
+// new salted format and the legacy single-round SHA-256 entries so older
+// USERS_FALLBACK records keep working until rotated.
+function verifyUserPassword_(user, plaintext) {
+  if (!user || !plaintext) return false;
+  if (user.salt) return constTimeEq_(hashPw_(plaintext, user.salt), user.hash);
+  // Legacy fallback: bare SHA-256 hash, no salt.
+  return constTimeEq_(hash_(plaintext), user.hash);
 }
 
 // ── RATE LIMITING (failures only, per role, locked) ────
@@ -708,6 +892,24 @@ function canAttemptLogin_(role) {
   const all  = JSON.parse(props_().getProperty(PROP.loginFails) || '{}');
   const list = (all[role] || []).filter(ts => now - ts < winMs);
   return list.length < LOGIN_FAIL_MAX;
+}
+
+// Atomic check-and-record. Prevents the read/check/write race between
+// `canAttemptLogin_` and `recordLoginFail_` that lets parallel failed
+// logins evade the limiter.
+// Returns: { allowed: bool, remaining: number }.
+function checkAndRecordLoginFail_(role) {
+  return withLock_(() => {
+    const now = Date.now();
+    const winMs = LOGIN_FAIL_WINDOW_MIN * 60 * 1000;
+    const all   = JSON.parse(props_().getProperty(PROP.loginFails) || '{}');
+    const list  = (all[role] || []).filter(ts => now - ts < winMs);
+    if (list.length >= LOGIN_FAIL_MAX) return { allowed: false, remaining: 0 };
+    list.push(now);
+    all[role] = list;
+    props_().setProperty(PROP.loginFails, JSON.stringify(all));
+    return { allowed: true, remaining: Math.max(0, LOGIN_FAIL_MAX - list.length) };
+  });
 }
 
 // ── SESSIONS ───────────────────────────────────────────
@@ -734,27 +936,40 @@ function checkLogin(username, password) {
   const uname = String(username || '').trim();
   const rateKey = (uname || '_unknown').toLowerCase();
 
-  if (!canAttemptLogin_(rateKey)) {
-    return { ok: false, error: 'Prea multe încercări. Încearcă din nou peste câteva minute.' };
-  }
+  // Generic error message — never differentiates between "unknown user",
+  // "bad password" or "rate limited" so attackers can't enumerate accounts.
+  const GENERIC_FAIL = { ok: false, error: 'Date de autentificare invalide.' };
 
   const user = findUser_(uname);
-  if (!user || hash_(password || '') !== user.hash) {
-    recordLoginFail_(rateKey);
+  const valid = user && verifyUserPassword_(user, password);
+
+  if (!valid) {
+    // Atomic check-and-record — locked together so parallel attempts
+    // can't slip past the limit.
+    const rl = checkAndRecordLoginFail_(rateKey);
     writeAuditLog({
       operator: 'Autentificare',
       action:   'LOGIN_FAIL',
-      details:  'User: ' + (uname || '(empty)')
+      details:  'User: ' + (uname || '(empty)') + (rl.allowed ? '' : ' | rate-limited')
     });
-    return { ok: false };
+    return GENERIC_FAIL;
+  }
+
+  // Successful login still has to respect the limit window for the rate key.
+  if (!canAttemptLogin_(rateKey)) {
+    return GENERIC_FAIL;
   }
 
   const token   = Utilities.getUuid();
   const expires = Date.now() + SESSION_DAYS * 24 * 60 * 60 * 1000;
+  // Default to ['*'] (all clients) when a legacy USERS entry omits the
+  // scope so existing setups keep working; new entries should set it.
+  const clientIds = Array.isArray(user.clientIds) && user.clientIds.length
+                    ? user.clientIds.slice() : ['*'];
 
   withLock_(() => {
     const sessions = getSessions_();
-    sessions[token] = { exp: expires, role: user.role, username: user.username };
+    sessions[token] = { exp: expires, role: user.role, username: user.username, clientIds: clientIds };
     cleanupSessions_(sessions);
     setSessions_(sessions);
   });
@@ -762,7 +977,7 @@ function checkLogin(username, password) {
   writeAuditLog({
     operator: user.username,
     action:   'LOGIN',
-    details:  'Role: ' + user.role.toUpperCase() + ' | Token: ' + token.substring(0, 8) + '...'
+    details:  'Role: ' + String(user.role || '').toUpperCase()
   });
   return { ok: true, token, expires, role: user.role, username: user.username };
 }
@@ -780,7 +995,12 @@ function validateToken(token) {
     });
     return false;
   }
-  return { ok: true, role: entry.role || 'root', username: entry.username || null };
+  return {
+    ok: true,
+    role: entry.role || 'root',
+    username: entry.username || null,
+    clientIds: Array.isArray(entry.clientIds) && entry.clientIds.length ? entry.clientIds.slice() : ['*']
+  };
 }
 
 function logout(token) {
@@ -799,9 +1019,23 @@ function requireAuth_(token) {
   return v;
 }
 
+// Authorize a session to act on a specific client. Sessions carry an
+// explicit `clientIds` allowlist (or ['*'] for unrestricted); anything
+// else throws. Wraps requireAuth_ so callers replace one helper call.
+function requireClientAccess_(token, clientId) {
+  const v = requireAuth_(token);
+  const ids = v.clientIds || ['*'];
+  if (ids.indexOf('*') >= 0) return v;
+  const target = String(clientId || '').trim();
+  if (!target || ids.indexOf(target) < 0) {
+    throw new Error('Acces interzis pentru acest client.');
+  }
+  return v;
+}
+
 // ── DASHBOARD DATA ─────────────────────────────────────
 function getDashboardData(filters, token, clientId, platform) {
-  requireAuth_(token);
+  requireClientAccess_(token, clientId);
 
   const plat = normalizePlatform_(platform);
   // Content now comes from the shared portfolio tab, filtered by Page ID.
@@ -817,13 +1051,14 @@ function getDashboardData(filters, token, clientId, platform) {
   const country   = filters.country  || 'Toate';
   const postType  = filters.postType || 'Toate';
 
-  // Smart prior period: same length as current, immediately before. Skipped if no current range.
+  // Smart prior period: same length as current, immediately before. Skipped
+  // if no current range. Both bounds are aligned to day boundaries so the
+  // length matches `dateStart..dateEnd` exactly across DST transitions.
   let prevStart = null, prevEnd = null;
   if (dateStart && dateEnd) {
-    const periodMs = dateEnd.getTime() - dateStart.getTime();
-    prevEnd   = new Date(dateStart.getTime() - 1);
-    prevStart = new Date(prevEnd.getTime() - periodMs);
-    prevStart.setHours(0, 0, 0, 0);
+    const days = Math.round((dateEnd.getTime() - dateStart.getTime()) / 86400000) + 1;
+    prevEnd   = atEndOfDay_(new Date(dateStart.getTime() - 86400000));
+    prevStart = atStartOfDay_(new Date(prevEnd.getTime() - (days - 1) * 86400000));
   }
 
   const tz = Session.getScriptTimeZone();
@@ -888,10 +1123,13 @@ function getDashboardData(filters, token, clientId, platform) {
         byType[t].totalEng   += eng;
       }
 
-      // day-of-week × hour heatmap + day-of-week summary
+      // day-of-week × hour heatmap + day-of-week summary. Bin in the
+      // script's configured timezone explicitly — V8's default zone may
+      // differ from Session.getScriptTimeZone() and skew the buckets.
       if (rDate && !isNaN(rDate.getTime())) {
-        const dow  = (rDate.getDay() + 6) % 7;
-        const hour = rDate.getHours();
+        // 'u' returns 1..7 (Mon..Sun), map to 0..6 with Mon=0.
+        const dow  = (parseInt(Utilities.formatDate(rDate, tz, 'u'), 10) - 1);
+        const hour = parseInt(Utilities.formatDate(rDate, tz, 'H'), 10);
         const slot = byHour[dow * 24 + hour];
         slot.count++;
         slot.totalReach += reachVal;
@@ -1205,7 +1443,7 @@ function emptyDashboardResponse_() {
     byCountry: [], top10: [], top10Saves: [], byDuration: [], chartData: [],
     byType: [],
     byHour: new Array(7 * 24).fill(0).map((_, i) => ({ dow: Math.floor(i / 24), hour: i % 24, count: 0, avgReach: 0 })),
-    engagementMix: { reactions: 0, comments: 0, shares: 0, linkClicks: 0 },
+    engagementMix: { reactions: 0, comments: 0, shares: 0, linkClicks: 0, saves: 0, follows: 0 },
     reachBuckets: [
       { label: '<1k', count: 0 }, { label: '1k-5k', count: 0 },
       { label: '5k-10k', count: 0 }, { label: '10k-25k', count: 0 },
@@ -1511,7 +1749,9 @@ function getCompetitorsData_(client, platform, filteredRows, COL, tz) {
   try {
     const plat  = normalizePlatform_(platform);
     const sheet = clientTab_(client, TAB_SUFFIX[plat].competitors);
-    const self  = buildCompetitorSelf_(filteredRows, COL, tz, client);
+    // Mutable: when the operator adds a "self" row in the competitors tab
+    // we merge the manually-entered followers/Δ into this object below.
+    let self = buildCompetitorSelf_(filteredRows, COL, tz, client);
     if (!sheet) return Object.assign(emptyCompetitors_(), { self });
 
     const lastCol = sheet.getLastColumn();
@@ -1568,14 +1808,24 @@ function getCompetitorsData_(client, platform, filteredRows, COL, tz) {
       const series = byName[name];
       const latest = series[series.length - 1];
       const prev   = series.length > 1 ? series[series.length - 2] : null;
-      const postsPerWeek = (latest.posts || 0) / 2; // tab cadence is biweekly (14d)
+      // Posts/week derived from the actual gap between the two latest
+      // snapshots (in days) rather than assuming a fixed 14-day cadence.
+      // Falls back to 14 days when only one snapshot exists.
+      let spanDays = 14;
+      if (prev) {
+        const dPrev = new Date(prev.date), dCur = new Date(latest.date);
+        const diff = Math.round((dCur - dPrev) / 86400000);
+        if (diff >= 1) spanDays = diff;
+      }
+      const postsPerWeek = Math.round((latest.posts || 0) / spanDays * 7 * 10) / 10;
+      const followersDelta = prev ? (latest.followers - prev.followers) : null;
       return {
         name,
         handle:       latest.handle,
         snapshots:    series,
         latest,
         followers:    latest.followers,
-        followersΔ:   prev ? (latest.followers - prev.followers) : null,
+        followersDelta,
         followersPct: prev && prev.followers > 0 ? Math.round((latest.followers - prev.followers) / prev.followers * 1000) / 10 : null,
         newFollows:   latest.newFollows || 0,
         postsPerWeek
@@ -1591,11 +1841,11 @@ function getCompetitorsData_(client, platform, filteredRows, COL, tz) {
     if (selfTabIdx >= 0) {
       const sTab = competitors[selfTabIdx];
       self = Object.assign({}, self, {
-        followers:    sTab.followers,
-        followersΔ:   sTab.followersΔ,
-        followersPct: sTab.followersPct,
-        newFollows:   sTab.newFollows,
-        snapshots:    sTab.snapshots
+        followers:      sTab.followers,
+        followersDelta: sTab.followersDelta,
+        followersPct:   sTab.followersPct,
+        newFollows:     sTab.newFollows,
+        snapshots:      sTab.snapshots
       });
       competitors.splice(selfTabIdx, 1);
     }
@@ -1663,7 +1913,8 @@ const COMP_HEADER_ALIASES = {
   'posts':        ['posts', 'postari', 'postări', 'posts (14d)'],
   'avg likes':    ['avg likes', 'likes', 'reactions', 'avg reactions'],
   'avg comments': ['avg comments', 'comments'],
-  'avg shares':   ['avg shares', 'shares', 'reshares', 'saves'],
+  'avg shares':   ['avg shares', 'shares', 'reshares'],
+  'avg saves':    ['avg saves', 'saves'],
   'new follows':  ['new follows', 'new followers', 'follows new', 'follows (14d)'],
   'notes':        ['notes', 'note', 'observatii', 'observații']
 };
@@ -1673,7 +1924,7 @@ const COMP_HEADER_ALIASES = {
 // doesn't exist yet so the operator can start using the dashboard form
 // without any spreadsheet setup.
 function addCompetitorSnapshot(token, clientId, platform, payload) {
-  requireAuth_(token);
+  requireClientAccess_(token, clientId);
   const plat = normalizePlatform_(platform);
   const c    = findClient_(clientId);
   if (!c) throw new Error('Client necunoscut: ' + clientId);
@@ -1714,12 +1965,12 @@ function addCompetitorSnapshot(token, clientId, platform, payload) {
     }
     const payloadByKey = {
       'date':        date,
-      'competitor':  name,
-      'handle':      String(payload.handle  || '').trim(),
+      'competitor':  cellEscape_(name),
+      'handle':      cellEscape_(String(payload.handle  || '').trim()),
       'followers':   Number(payload.followers)  || 0,
       'posts':       Number(payload.posts)      || 0,
       'new follows': Number(payload.newFollows) || 0,
-      'notes':       String(payload.notes   || '').trim()
+      'notes':       cellEscape_(String(payload.notes   || '').trim())
     };
     const row = new Array(headers.length).fill('');
     Object.keys(payloadByKey).forEach(k => {
@@ -2009,7 +2260,7 @@ function getAudienceData_(client, platform, filters, cur, prev, prevStart, prevE
 // render a "side-by-side platforms" card without re-running the full
 // dashboard pipeline twice.
 function getCrossPlatformAudience(token, clientId) {
-  requireAuth_(token);
+  requireClientAccess_(token, clientId);
   const c = findClient_(clientId);
   if (!c) throw new Error('Client necunoscut: ' + clientId);
   const tabNames = new Set(getMainSs_().getSheets().map(s => s.getName()));
@@ -2272,13 +2523,13 @@ function writeAuditLog(entry) {
     const tz = Session.getScriptTimeZone();
     sheet.appendRow([
       Utilities.formatDate(new Date(), tz, 'dd/MM/yyyy HH:mm:ss'),
-      entry.operator || 'Necunoscut',
-      entry.action   || '',
-      entry.client   || '-',
-      entry.country  || '-',
-      entry.dateStart|| '-',
-      entry.dateEnd  || '-',
-      entry.details  || ''
+      cellEscape_(entry.operator || 'Necunoscut'),
+      cellEscape_(entry.action   || ''),
+      cellEscape_(entry.client   || '-'),
+      cellEscape_(entry.country  || '-'),
+      cellEscape_(entry.dateStart|| '-'),
+      cellEscape_(entry.dateEnd  || '-'),
+      cellEscape_(entry.details  || '')
     ]);
     const lr = sheet.getLastRow();
     sheet.getRange(lr, 1, 1, 8).setBackground(lr % 2 === 0 ? '#f8f9ff' : '#ffffff');
@@ -2335,8 +2586,15 @@ function submitBugReport(payload, token) {
         sheet.setFrozenRows(1);
       }
       sheet.appendRow([
-        row.timestamp, row.operator, row.client, row.module,
-        row.filters, row.userAgent, row.screen, row.description, row.status
+        row.timestamp,
+        cellEscape_(row.operator),
+        cellEscape_(row.client),
+        cellEscape_(row.module),
+        cellEscape_(row.filters),
+        cellEscape_(row.userAgent),
+        cellEscape_(row.screen),
+        cellEscape_(row.description),
+        row.status
       ]);
       const lr = sheet.getLastRow();
       sheet.getRange(lr, 1, 1, 9).setBackground(lr % 2 === 0 ? '#fff8f0' : '#ffffff');
