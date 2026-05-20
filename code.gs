@@ -111,8 +111,17 @@ function findUser_(username) {
   return loadUsers_().find(u => u && String(u.username).toLowerCase() === norm) || null;
 }
 
-// Editor helper. Generates a fresh salt + iterated hash, logs them so the
-// operator can paste a complete entry into the USERS Script Property.
+// Editor-runnable wrapper. Apps Script's Run dropdown hides functions
+// ending in "_" (the trailing-underscore convention is for private
+// helpers) and the Run button can't pass arguments either — so to create
+// or rotate a user, EDIT the two constants below, hit Run, then copy the
+// JSON array the execution log prints into the USERS Script Property.
+function createOrUpdateUser() {
+  const USERNAME = 'admin';        // ← edit me
+  const PASSWORD = 'change-me';    // ← edit me, then click Run
+  setUserPassword_(USERNAME, PASSWORD);
+}
+
 function setUserPassword_(username, plaintext) {
   const salt = Utilities.getUuid().replace(/-/g, '');
   const hash = hashPw_(plaintext, salt);
