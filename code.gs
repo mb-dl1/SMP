@@ -538,6 +538,77 @@ function testFollowerSyncProbe() {
   Logger.log(JSON.stringify(metaInsights_(IG, 'follower_count', 'day', 30, token)));
 }
 
+// Editor helper: explain why an Audience module looks empty for a given
+// client+platform. Edit CLIENT_ID / PLATFORM below if needed and click Run.
+// Logs the data sources the dashboard actually reads (fl tab, shared
+// portfolio audience tab, live Graph API) and what each one returned.
+function testAudience() {
+  const CLIENT_ID = 'riverside';   // ← edit
+  const PLATFORM  = 'fb';          // ← edit (fb or ig)
+  const client = findClient_(CLIENT_ID);
+  if (!client) { Logger.log('❌ Client "' + CLIENT_ID + '" not in CLIENTS config.'); return; }
+  const plat = normalizePlatform_(PLATFORM);
+  const tz = Session.getScriptTimeZone();
+  Logger.log('=== Audience diagnostic for ' + client.name + ' / ' + plat.toUpperCase() + ' ===');
+
+  // 1) Per-client fl tab.
+  const flName = client.slug + TAB_SUFFIX[plat].followers;
+  const flTab  = clientTab_(client, TAB_SUFFIX[plat].followers);
+  if (!flTab) {
+    Logger.log('  fl tab "' + flName + '": MISSING (no per-client follower growth data).');
+  } else {
+    const lr = flTab.getLastRow(), lc = flTab.getLastColumn();
+    Logger.log('  fl tab "' + flName + '": exists, rows=' + lr + ' cols=' + lc);
+    if (lr >= 4 && lc >= 2) {
+      const m = flTab.getRange(1, 1, lr, lc).getValues();
+      const h = String(m[2][0] || '').trim().toLowerCase();
+      Logger.log('  fl row 3 header A: "' + m[2][0] + '"  B: "' + m[2][1] + '"  ' +
+                 (h === 'date' || h === 'data' ? '✅ single-block format' : '⚠️ NOT single-block'));
+      // Count valid date rows and report range.
+      let n = 0, minD = null, maxD = null;
+      for (let r = 3; r < lr; r++) {
+        const d = parseFollowersDate_(m[r][0]);
+        if (!d) continue;
+        n++;
+        if (!minD || d < minD) minD = d;
+        if (!maxD || d > maxD) maxD = d;
+      }
+      Logger.log('  fl data rows with valid date: ' + n);
+      if (n > 0) Logger.log('  fl date range: ' + Utilities.formatDate(minD, tz, 'yyyy-MM-dd') +
+                            ' → ' + Utilities.formatDate(maxD, tz, 'yyyy-MM-dd'));
+    }
+  }
+
+  // 2) Shared portfolio audience tab (`<portfolio>-db-<plat>-audience`).
+  const sharedTabName = audienceDbTab_(plat);
+  const sharedSheet = getMainSs_().getSheetByName(sharedTabName);
+  Logger.log('  shared tab "' + sharedTabName + '": ' + (sharedSheet ? 'exists' : 'MISSING'));
+  if (sharedSheet) {
+    const blocks = getSharedClientBlocks_(client, plat);
+    Logger.log('    follower-growth block for this client: ' + (blocks.followerMatrix ? '✅ present' : '∅ none'));
+    Logger.log('    demographics block:                    ' + (blocks.demographics    ? '✅ present' : '∅ none'));
+    Logger.log('    explicit Followers cell:               ' + (blocks.followers ? blocks.followers : '∅ none'));
+  }
+
+  // 3) Live Graph API.
+  const haveToken = !!props_().getProperty(PROP.metaSystemToken);
+  Logger.log('  META_SYSTEM_TOKEN set: ' + (haveToken ? 'yes' : 'NO'));
+  const apiId = plat === 'ig' ? client.igBusinessId : client.fbPageId;
+  Logger.log('  Graph API id (' + plat + '): ' + (apiId || '∅ none — add fbPageId/igBusinessId to CLIENTS'));
+  if (haveToken && apiId) {
+    const live = getLiveFollowers_(client, plat);
+    Logger.log('  live followers: ' + (live == null ? '∅ null (call failed or page returned no count)' : live));
+  }
+
+  // 4) Simulate a dashboard read with no filter (= "alltime") so we see
+  //    what the Audience module would render before date-range filtering.
+  const fd = getFollowersData_({}, client, plat);
+  Logger.log('  getFollowersData_({}) → countries=' + (fd.countries ? fd.countries.length : 0) +
+             '  dailyValues=' + ((fd.all && fd.all.dailyValues) ? fd.all.dailyValues.length : 0) +
+             '  total=' + (fd.all ? fd.all.total : '∅'));
+
+  Logger.log('=== End diagnostic ===');
+}
 // Diagnostic for the shared-content model. Run from the editor (edit
 // CLIENT_ID if needed). Logs, per platform: the tab name, whether it
 // exists, row/col counts, the detected header row + page-id column, the
