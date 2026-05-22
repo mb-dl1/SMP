@@ -3667,16 +3667,16 @@ function _paintAdsBody(res){
     var msg, hint;
     switch(res && res.reason){
       case 'no-ad-account':
-        msg  = 'Acest client nu are <code>adAccountId</code> configurat.';
-        hint = 'Adaugă <code>"adAccountId": "act_&lt;numeric-id&gt;"</code> în intrarea clientului din proprietatea <code>CLIENTS</code> și redeploy.';
+        msg  = 'Acest client nu are <code>adAccountIds</code> configurat.';
+        hint = 'Rulează <code>listAdAccounts()</code> în editor pentru a obține sugestii și adaugă <code>"adAccountIds": ["act_&lt;id&gt;", ...]</code> în intrarea clientului din proprietatea <code>CLIENTS</code>.';
         break;
       case 'no-token':
         msg  = 'Token-ul Meta nu este setat în Script Properties.';
         hint = 'Setează <code>META_SYSTEM_TOKEN</code> cu scope-ul <code>ads_read</code> activat.';
         break;
       case 'api-error':
-        msg  = 'Marketing API a returnat o eroare.';
-        hint = 'Verifică în Meta Business Settings că System User-ul are acces la Ad Account (rol <strong>Analyst</strong>) și că token-ul are scope-ul <code>ads_read</code>.';
+        msg  = 'Marketing API a returnat o eroare pentru TOATE conturile clientului.';
+        hint = 'Verifică în Meta Business Settings că System User-ul are acces la fiecare Ad Account (rol <strong>Analyst</strong>) și că token-ul are scope-ul <code>ads_read</code>.';
         break;
       case 'rpc-error':
         msg  = 'Eroare la apelul backend.';
@@ -3697,8 +3697,37 @@ function _paintAdsBody(res){
 
   var t = res.totals || {};
   var cur = t.currency || '';
-  function money(v){ return (Number(v)||0).toLocaleString('ro-RO',{minimumFractionDigits:2, maximumFractionDigits:2})+(cur?(' '+_esc(cur)):''); }
+  function money(v, currency){
+    var c = currency || cur;
+    return (Number(v)||0).toLocaleString('ro-RO',{minimumFractionDigits:2, maximumFractionDigits:2})+(c?(' '+_esc(c)):'');
+  }
   function pct(v){ return (Number(v)||0).toFixed(2)+'%'; }
+
+  // Per-account chips so the operator sees which Ad Accounts contributed.
+  var perAccount = res.perAccount || [];
+  var accountsHtml = '';
+  if(perAccount.length){
+    accountsHtml = '<div class="ads-accounts" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:4px">'+
+      perAccount.map(function(a){
+        if(a.error){
+          return '<span class="ads-acct-chip err" style="font-size:11px;padding:4px 10px;border-radius:8px;background:rgba(239,68,68,0.10);border:1px solid rgba(239,68,68,0.25);color:#fca5a5">'+_esc(a.accountId)+' · '+_esc(a.error)+'</span>';
+        }
+        var spend = (a.totals && a.totals.spend) || 0;
+        return '<span class="ads-acct-chip" style="font-size:11px;padding:4px 10px;border-radius:8px;background:var(--light);border:1px solid var(--border);color:var(--sub)">'+
+          _esc(a.accountId)+' · '+_esc(a.currency||'?')+' · '+money(spend, a.currency)+
+        '</span>';
+      }).join('')+
+    '</div>';
+  }
+
+  // Mixed-currency warning.
+  var mixedWarn = '';
+  if(res.mixedCurrencies){
+    mixedWarn = '<div class="aud-quality-note quality-down" style="margin-top:6px">'+
+      '<span class="aud-quality-ico">⚠️</span>'+
+      '<span>Conturile clientului au monede diferite. Totalurile sunt în <strong>'+_esc(cur)+'</strong> (moneda cu cel mai mare spend), dar valorile ne-convertite din celelalte conturi sunt însumate în această coloană — interpretează cu prudență sau separă-le în conturi cu aceeași monedă.</span>'+
+    '</div>';
+  }
 
   // KPI strip
   var kpis = [
@@ -3715,29 +3744,30 @@ function _paintAdsBody(res){
     return '<div class="kpi-card"><div class="kpi-accent"></div><div class="kpi-body"><div class="kpi-label">'+_esc(k.label)+'</div><div class="kpi-val">'+k.val+'</div></div></div>';
   }).join('')+'</div>';
 
-  // Daily trend (Spend) — reuse the followers-chart palette / layout.
-  var trendHtml = '<div><div class="section-title">📈 Trend Spend zilnic</div><div class="glass-card" id="adsTrendWrap"><div id="adsTrendSvg"></div></div></div>';
+  // Daily trend (Spend).
+  var trendHtml = '<div><div class="section-title">📈 Trend Spend zilnic (toate conturile)</div><div class="glass-card" id="adsTrendWrap"><div id="adsTrendSvg"></div></div></div>';
 
-  // Top campaigns table
+  // Top campaigns table — now with account label.
   var cmps = res.topCampaigns || [];
   var cmpHtml;
   if(!cmps.length){
     cmpHtml = '<div><div class="section-title">🏆 Top Campanii</div><div class="glass-card"><div class="empty" style="padding:20px">Nu există campanii cu spend în perioada selectată.</div></div></div>';
   } else {
     var rows = cmps.map(function(c,i){
+      var acctTag = c.accountId ? '<span class="bw-pill" style="font-size:9px;margin-left:6px">'+_esc(c.accountId)+'</span>' : '';
       return '<div class="post-row">'+
         '<div class="p-rank">'+(i+1)+'</div>'+
-        '<div class="p-main"><div class="p-page">'+_esc(c.name)+'</div></div>'+
-        '<div class="p-num big">'+money(c.spend)+'</div>'+
+        '<div class="p-main"><div class="p-page">'+_esc(c.name)+acctTag+'</div></div>'+
+        '<div class="p-num big">'+money(c.spend, c.accountCurrency)+'</div>'+
         '<div class="p-num">'+fmt(c.impressions)+'</div>'+
         '<div class="p-num">'+fmt(c.reach)+'</div>'+
         '<div class="p-num">'+fmt(c.clicks)+'</div>'+
         '<div class="p-num">'+pct(c.ctr)+'</div>'+
-        '<div class="p-num">'+money(c.cpm)+'</div>'+
+        '<div class="p-num">'+money(c.cpm, c.accountCurrency)+'</div>'+
       '</div>';
     }).join('');
     cmpHtml =
-      '<div><div class="section-title">🏆 Top Campanii (după spend)</div>'+
+      '<div><div class="section-title">🏆 Top Campanii (după spend, toate conturile)</div>'+
         '<div class="glass-card" style="padding:0;overflow:hidden">'+
           '<div class="post-hdr">'+
             '<div>#</div><div>Campanie</div>'+
@@ -3754,10 +3784,10 @@ function _paintAdsBody(res){
   }
 
   var note = '<div class="empty" style="padding:10px;font-size:11px;line-height:1.65">'+
-             'Sursă: Meta Marketing API · period <strong>'+_esc(res.period?res.period.since:'?')+' → '+_esc(res.period?res.period.until:'?')+'</strong> · cache 30 min. ROAS / Conversii nu sunt incluse în v1 (necesită Pixel/CAPI configurat per client).'+
+             'Sursă: Meta Marketing API · '+perAccount.length+' Ad Account(s) · period <strong>'+_esc(res.period?res.period.since:'?')+' → '+_esc(res.period?res.period.until:'?')+'</strong> · cache 30 min. ROAS / Conversii nu sunt incluse în v1 (necesită Pixel/CAPI configurat per client).'+
              '</div>';
 
-  body.innerHTML = kpiHtml + trendHtml + cmpHtml + note;
+  body.innerHTML = accountsHtml + mixedWarn + kpiHtml + trendHtml + cmpHtml + note;
   _renderAdsTrend(res.dailySeries||[]);
 }
 
