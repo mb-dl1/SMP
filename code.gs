@@ -535,8 +535,10 @@ function testAds() {
 function listAdAccounts() {
   const token = props_().getProperty(PROP.metaSystemToken);
   if (!token) { Logger.log('❌ META_SYSTEM_TOKEN not set in Script Properties.'); return; }
+  // NOTE: Apps Script UrlFetchApp rejects literal { } in URLs even though
+  // Meta uses them for field expansion. Percent-encode as %7B / %7D.
   let url = 'https://graph.facebook.com/' + metaApiVersion_() +
-            '/me/adaccounts?fields=account_id,name,account_status,currency,business{name},timezone_name' +
+            '/me/adaccounts?fields=account_id,name,account_status,currency,business%7Bname%7D,timezone_name' +
             '&limit=200&access_token=' + encodeURIComponent(token);
   const accounts = [];
   let pages = 0;
