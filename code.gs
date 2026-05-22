@@ -535,10 +535,11 @@ function testAds() {
 function listAdAccounts() {
   const token = props_().getProperty(PROP.metaSystemToken);
   if (!token) { Logger.log('❌ META_SYSTEM_TOKEN not set in Script Properties.'); return; }
-  // NOTE: Apps Script UrlFetchApp rejects literal { } in URLs even though
-  // Meta uses them for field expansion. Percent-encode as %7B / %7D.
+  // Skip `business{name}` — it requires the `business_management` scope
+  // which the analytics token shouldn't need. The Ad Account `name` field
+  // alone is enough to match clients in the cross-reference below.
   let url = 'https://graph.facebook.com/' + metaApiVersion_() +
-            '/me/adaccounts?fields=account_id,name,account_status,currency,business%7Bname%7D,timezone_name' +
+            '/me/adaccounts?fields=account_id,name,account_status,currency,timezone_name' +
             '&limit=200&access_token=' + encodeURIComponent(token);
   const accounts = [];
   let pages = 0;
@@ -568,12 +569,10 @@ function listAdAccounts() {
     101: 'CLOSED', 102: 'ANY_ACTIVE'
   };
   accounts.forEach(function (a) {
-    const biz = (a.business && a.business.name) || '∅';
     Logger.log('  act_' + a.account_id + '  ' +
                (statusLabel[a.account_status] || ('STATUS_' + a.account_status)) +
                '  ' + (a.currency || '?') +
-               '  · ' + JSON.stringify(a.name) +
-               '  · biz: ' + biz);
+               '  · ' + JSON.stringify(a.name));
   });
 
   // Cross-reference with CLIENTS config so the operator gets a paste-ready
