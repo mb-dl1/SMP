@@ -189,6 +189,14 @@ function getClientsConfig_() {
 function findClient_(clientId) {
   const c = getClientsConfig_().find(c => c && c.id === clientId);
   if (!c) return null;
+  // adAccountIds: prefer the new array form; fall back to the legacy
+  // singular adAccountId so older CLIENTS entries keep working.
+  let adIds = [];
+  if (Array.isArray(c.adAccountIds)) {
+    adIds = c.adAccountIds.filter(Boolean).map(String);
+  } else if (c.adAccountId) {
+    adIds = [String(c.adAccountId)];
+  }
   return {
     id: c.id,
     name: c.name,
@@ -201,7 +209,9 @@ function findClient_(clientId) {
     // namespace than the Graph API, so fbExportId is usually set explicitly;
     // the IG export id matches igBusinessId once the column is stored as text.
     fbExportId:   c.fbExportId   || c.fbPageId     || '',
-    igExportId:   c.igExportId   || c.igBusinessId || ''
+    igExportId:   c.igExportId   || c.igBusinessId || '',
+    // Marketing API: one or more Ad Account ids per client (`act_<numeric>`).
+    adAccountIds: adIds
   };
 }
 
@@ -259,36 +269,118 @@ function getLiveFollowers_(client, platform) {
 // Reads paid-campaign performance from the Marketing API for a client.
 // Requires:
 //   - `META_SYSTEM_TOKEN` with `ads_read` scope
-//   - the System User assigned to the Ad Account (Business Settings → Asset
-//     access) with at least the "Analyst" role
-//   - the client's `adAccountId` in CLIENTS (format: "act_<numeric-id>")
+//   - the System User assigned to each Ad Account (Business Settings →
+//     Asset access) with at least the "Analyst" role
+//   - the client's `adAccountIds` in CLIENTS (array of "act_<numeric-id>");
+//     the legacy singular `adAccountId` field is still accepted as a
+//     one-element fallback so older configs keep working.
 //
 // Returns:
 //   {
 //     configured: bool,
 //     totals: { spend, impressions, reach, clicks, cpm, cpc, ctr, frequency, currency },
 //     dailySeries: [ { date, spend, impressions } ],
-//     topCampaigns: [ { name, status, spend, impressions, reach, clicks, ctr, cpm } ]
+//     topCampaigns: [ { name, accountId, accountCurrency, spend, impressions,
+//                       reach, clicks, ctr, cpm } ],
+//     perAccount:   [ { accountId, currency, totals, error } ],
+//     mixedCurrencies: bool          // when accounts span more than one currency
 //   }
-// or { configured: false, reason: '...' } if the client / token isn't set up.
+// or { configured: false, reason: '...' } when the client / token isn't set up.
 //
-// Cached 30 minutes per (account, period) so the dashboard isn't hammered
+// Cached 30 minutes per (client, period) so the dashboard isn't hammered
 // on every refresh.
+function _normalizeAdAccountId_(raw) {
+  let id = String(raw || '').trim();
+  if (!id) return '';
+  if (!/^act_/i.test(id)) id = 'act_' + id.replace(/^act_/i, '');
+  return id;
+}
+
+function _fetchAdAccountInsights_(actId, timeRange, token) {
+  // Fetch totals + daily series + top campaigns for ONE ad account.
+  // Returns { ok: true, totals, dailySeries, campaigns } or { ok: false, reason }.
+  const v = metaApiVersion_();
+  const auth = '&access_token=' + encodeURIComponent(token);
+
+  const urlAcct = 'https://graph.facebook.com/' + v + '/' + actId +
+                  '/insights?fields=spend,impressions,reach,clicks,cpm,cpc,ctr,frequency,account_currency' +
+                  '&time_range=' + timeRange + '&level=account' + auth;
+  const respAcct = fetchWithRetry_(urlAcct, { muteHttpExceptions: true });
+  if (!respAcct || respAcct.getResponseCode() !== 200) {
+    Logger.log('  ads totals ' + actId + ' HTTP ' + (respAcct ? respAcct.getResponseCode() : 'no-response') + ': ' +
+               (respAcct ? respAcct.getContentText().substring(0, 300) : ''));
+    return { ok: false, reason: 'api-error' };
+  }
+  const acct = ((JSON.parse(respAcct.getContentText()).data) || [])[0] || {};
+  const totals = {
+    spend:       Number(acct.spend)       || 0,
+    impressions: Number(acct.impressions) || 0,
+    reach:       Number(acct.reach)       || 0,
+    clicks:      Number(acct.clicks)      || 0,
+    cpm:         Number(acct.cpm)         || 0,
+    cpc:         Number(acct.cpc)         || 0,
+    ctr:         Number(acct.ctr)         || 0,
+    frequency:   Number(acct.frequency)   || 0,
+    currency:    String(acct.account_currency || 'USD')
+  };
+
+  const urlDay = 'https://graph.facebook.com/' + v + '/' + actId +
+                 '/insights?fields=spend,impressions&time_range=' + timeRange +
+                 '&time_increment=1&level=account' + auth;
+  const respDay = fetchWithRetry_(urlDay, { muteHttpExceptions: true });
+  let dailySeries = [];
+  if (respDay && respDay.getResponseCode() === 200) {
+    dailySeries = (JSON.parse(respDay.getContentText()).data || [])
+      .map(function (d) {
+        return {
+          date:        String(d.date_start || ''),
+          spend:       Number(d.spend)       || 0,
+          impressions: Number(d.impressions) || 0
+        };
+      }).filter(function (d) { return d.date; });
+  }
+
+  const urlCmp = 'https://graph.facebook.com/' + v + '/' + actId +
+                 '/insights?fields=campaign_name,spend,impressions,reach,clicks,ctr,cpm' +
+                 '&time_range=' + timeRange + '&level=campaign&limit=200' + auth;
+  const respCmp = fetchWithRetry_(urlCmp, { muteHttpExceptions: true });
+  let campaigns = [];
+  if (respCmp && respCmp.getResponseCode() === 200) {
+    campaigns = (JSON.parse(respCmp.getContentText()).data || []).map(function (c) {
+      return {
+        name:            String(c.campaign_name || '(unnamed)'),
+        accountId:       actId,
+        accountCurrency: totals.currency,
+        spend:           Number(c.spend)       || 0,
+        impressions:     Number(c.impressions) || 0,
+        reach:           Number(c.reach)       || 0,
+        clicks:          Number(c.clicks)      || 0,
+        ctr:             Number(c.ctr)         || 0,
+        cpm:             Number(c.cpm)         || 0
+      };
+    });
+  }
+
+  return { ok: true, totals: totals, dailySeries: dailySeries, campaigns: campaigns };
+}
+
 function getAdsData_(client, platform, filters) {
-  const empty = { configured: false, totals: null, dailySeries: [], topCampaigns: [] };
+  const empty = { configured: false, totals: null, dailySeries: [], topCampaigns: [], perAccount: [] };
   try {
-    if (!client || !client.adAccountId) {
-      return Object.assign(empty, { reason: 'no-ad-account' });
-    }
+    if (!client) return Object.assign(empty, { reason: 'no-client' });
+    // Resolve the list of Ad Account ids (new array or legacy singular).
+    let ids = (client.adAccountIds || []).slice();
+    if (!ids.length && client.adAccountId) ids = [client.adAccountId];
+    ids = ids.map(_normalizeAdAccountId_).filter(Boolean);
+    // Dedupe while preserving order.
+    const seen = {};
+    ids = ids.filter(function (x) { if (seen[x]) return false; seen[x] = 1; return true; });
+    if (!ids.length) return Object.assign(empty, { reason: 'no-ad-account' });
+
     const token = props_().getProperty(PROP.metaSystemToken);
     if (!token) return Object.assign(empty, { reason: 'no-token' });
 
-    // Normalise the ad account id to the `act_<numeric>` form Meta expects.
-    let actId = String(client.adAccountId).trim();
-    if (!/^act_/i.test(actId)) actId = 'act_' + actId.replace(/^act_/i, '');
-
-    // Period: use the dashboard's filters (UTC dates), defaulting to the
-    // last 30 days. Meta's `time_range` is `{"since":"YYYY-MM-DD","until":"YYYY-MM-DD"}`.
+    // Period: dashboard's filters (UTC), default last 30 days.
     const tz = Session.getScriptTimeZone();
     const dEnd   = filters && filters.dateEnd   ? new Date(filters.dateEnd)   : new Date();
     const dStart = filters && filters.dateStart ? new Date(filters.dateStart) : new Date(dEnd.getTime() - 29 * 86400000);
@@ -297,7 +389,7 @@ function getAdsData_(client, platform, filters) {
     const timeRange = encodeURIComponent(JSON.stringify({ since: since, until: until }));
 
     const cache = CacheService.getScriptCache();
-    const ck = 'ads_' + actId + '_' + since + '_' + until;
+    const ck = 'ads_' + (client.id || 'x') + '_' + since + '_' + until + '_' + ids.join(',');
     const cached = cache.get(ck);
     if (cached) {
       try {
@@ -307,83 +399,103 @@ function getAdsData_(client, platform, filters) {
       } catch (_) { /* fall through to refetch */ }
     }
 
-    // 1. Account-level totals.
-    const fieldsAcct = 'spend,impressions,reach,clicks,cpm,cpc,ctr,frequency,account_currency';
-    const urlAcct = 'https://graph.facebook.com/' + metaApiVersion_() + '/' + actId +
-                    '/insights?fields=' + fieldsAcct + '&time_range=' + timeRange +
-                    '&level=account&access_token=' + encodeURIComponent(token);
-    const respAcct = fetchWithRetry_(urlAcct, { muteHttpExceptions: true });
-    if (!respAcct || respAcct.getResponseCode() !== 200) {
-      const body = respAcct ? respAcct.getContentText() : '';
-      Logger.log('getAdsData_ totals HTTP ' + (respAcct ? respAcct.getResponseCode() : 'no-response') + ': ' + body);
+    // Fetch each account in parallel-ish (Apps Script is single-threaded
+    // per execution, but UrlFetchApp.fetchAll batches efficiently). Keep
+    // the single-request path simple; for >1 account we still call them
+    // sequentially because each makes 3 sub-requests.
+    const perAccount = ids.map(function (actId) {
+      const r = _fetchAdAccountInsights_(actId, timeRange, token);
+      if (!r.ok) return { accountId: actId, error: r.reason };
+      return { accountId: actId, currency: r.totals.currency, totals: r.totals, _daily: r.dailySeries, _campaigns: r.campaigns };
+    });
+
+    // Surface a hard failure only when EVERY account errored.
+    const liveAccounts = perAccount.filter(function (a) { return !a.error; });
+    if (!liveAccounts.length) {
       cache.put(ck, JSON.stringify({ __neg: true, reason: 'api-error' }), 300);
-      return Object.assign(empty, { reason: 'api-error' });
+      return Object.assign(empty, { reason: 'api-error', perAccount: perAccount });
     }
-    const acctRows = (JSON.parse(respAcct.getContentText()).data || []);
-    const acct = acctRows[0] || {};
+
+    // ── Aggregation ────────────────────────────────────────
+    // Sum the additive metrics; for derived rates we re-derive from the
+    // sums (more accurate than averaging Meta's already-rounded values).
+    const agg = { spend: 0, impressions: 0, reach: 0, clicks: 0, frequency_w: 0, frequency_w_div: 0 };
+    const currencies = {};
+    liveAccounts.forEach(function (a) {
+      const t = a.totals;
+      agg.spend       += t.spend;
+      agg.impressions += t.impressions;
+      agg.reach       += t.reach;
+      agg.clicks      += t.clicks;
+      // Frequency is impressions/reach per account; weight by impressions
+      // so cross-account averages don't distort small accounts.
+      agg.frequency_w     += (Number(t.frequency) || 0) * (Number(t.impressions) || 0);
+      agg.frequency_w_div += (Number(t.impressions) || 0);
+      currencies[t.currency] = (currencies[t.currency] || 0) + t.spend;
+    });
+    // Pick the dominant currency (by spend); flag mixed if more than one.
+    const currencyList = Object.keys(currencies);
+    const mixedCurrencies = currencyList.length > 1;
+    let dominantCurrency = currencyList[0] || 'USD';
+    if (mixedCurrencies) {
+      dominantCurrency = currencyList.reduce(function (best, c) {
+        return currencies[c] > currencies[best] ? c : best;
+      }, currencyList[0]);
+    }
     const totals = {
-      spend:       Number(acct.spend)       || 0,
-      impressions: Number(acct.impressions) || 0,
-      reach:       Number(acct.reach)       || 0,
-      clicks:      Number(acct.clicks)      || 0,
-      cpm:         Number(acct.cpm)         || 0,
-      cpc:         Number(acct.cpc)         || 0,
-      ctr:         Number(acct.ctr)         || 0,
-      frequency:   Number(acct.frequency)   || 0,
-      currency:    String(acct.account_currency || 'USD')
+      spend:       agg.spend,
+      impressions: agg.impressions,
+      reach:       agg.reach,
+      clicks:      agg.clicks,
+      cpm:         agg.impressions > 0 ? (agg.spend / agg.impressions) * 1000 : 0,
+      cpc:         agg.clicks      > 0 ? (agg.spend / agg.clicks)             : 0,
+      ctr:         agg.impressions > 0 ? (agg.clicks / agg.impressions) * 100 : 0,
+      frequency:   agg.frequency_w_div > 0 ? (agg.frequency_w / agg.frequency_w_div) : 0,
+      currency:    dominantCurrency
     };
 
-    // 2. Daily series for the trend chart.
-    const urlDay = 'https://graph.facebook.com/' + metaApiVersion_() + '/' + actId +
-                   '/insights?fields=spend,impressions&time_range=' + timeRange +
-                   '&time_increment=1&level=account&access_token=' + encodeURIComponent(token);
-    const respDay = fetchWithRetry_(urlDay, { muteHttpExceptions: true });
-    let dailySeries = [];
-    if (respDay && respDay.getResponseCode() === 200) {
-      const days = JSON.parse(respDay.getContentText()).data || [];
-      dailySeries = days.map(function (d) {
-        return {
-          date:        String(d.date_start || ''),
-          spend:       Number(d.spend) || 0,
-          impressions: Number(d.impressions) || 0
-        };
-      }).filter(function (d) { return d.date; });
-      dailySeries.sort(function (a, b) { return a.date.localeCompare(b.date); });
-    } else {
-      Logger.log('getAdsData_ daily HTTP ' + (respDay ? respDay.getResponseCode() : 'no-response'));
-    }
+    // Daily series — sum by date across accounts. Currencies differ?
+    // We still sum the spend numbers in the dominant currency's column,
+    // but the UI surfaces a "mixed currencies" warning so the operator
+    // knows the chart is approximate.
+    const dailyByDate = {};
+    liveAccounts.forEach(function (a) {
+      (a._daily || []).forEach(function (d) {
+        const slot = dailyByDate[d.date] || (dailyByDate[d.date] = { date: d.date, spend: 0, impressions: 0 });
+        slot.spend       += d.spend;
+        slot.impressions += d.impressions;
+      });
+    });
+    const dailySeries = Object.keys(dailyByDate).sort().map(function (k) { return dailyByDate[k]; });
 
-    // 3. Top campaigns by spend.
-    const fieldsCmp = 'campaign_name,spend,impressions,reach,clicks,ctr,cpm';
-    const urlCmp = 'https://graph.facebook.com/' + metaApiVersion_() + '/' + actId +
-                   '/insights?fields=' + fieldsCmp + '&time_range=' + timeRange +
-                   '&level=campaign&limit=200&access_token=' + encodeURIComponent(token);
-    const respCmp = fetchWithRetry_(urlCmp, { muteHttpExceptions: true });
-    let topCampaigns = [];
-    if (respCmp && respCmp.getResponseCode() === 200) {
-      const all = JSON.parse(respCmp.getContentText()).data || [];
-      topCampaigns = all.map(function (c) {
-        return {
-          name:        String(c.campaign_name || '(unnamed)'),
-          spend:       Number(c.spend)       || 0,
-          impressions: Number(c.impressions) || 0,
-          reach:       Number(c.reach)       || 0,
-          clicks:      Number(c.clicks)      || 0,
-          ctr:         Number(c.ctr)         || 0,
-          cpm:         Number(c.cpm)         || 0
-        };
-      }).sort(function (a, b) { return b.spend - a.spend; }).slice(0, 5);
-    } else {
-      Logger.log('getAdsData_ campaigns HTTP ' + (respCmp ? respCmp.getResponseCode() : 'no-response'));
-    }
+    // Top campaigns — merge across accounts, sort by spend, top 5. Each
+    // entry carries its source account id + currency so the operator can
+    // disambiguate identical campaign names across accounts and read the
+    // amount in the right currency.
+    const allCampaigns = [];
+    liveAccounts.forEach(function (a) {
+      (a._campaigns || []).forEach(function (c) { allCampaigns.push(c); });
+    });
+    const topCampaigns = allCampaigns
+      .sort(function (a, b) { return b.spend - a.spend; })
+      .slice(0, 5);
+
+    // Strip the leading-underscore working fields from perAccount so the
+    // wire payload is minimal.
+    const perAccountClean = perAccount.map(function (a) {
+      if (a.error) return { accountId: a.accountId, error: a.error };
+      return { accountId: a.accountId, currency: a.currency, totals: a.totals };
+    });
 
     const out = {
-      configured:   true,
-      adAccountId:  actId,
-      period:       { since: since, until: until },
-      totals:       totals,
-      dailySeries:  dailySeries,
-      topCampaigns: topCampaigns
+      configured:      true,
+      adAccountIds:    ids,
+      period:          { since: since, until: until },
+      totals:          totals,
+      dailySeries:     dailySeries,
+      topCampaigns:    topCampaigns,
+      perAccount:      perAccountClean,
+      mixedCurrencies: mixedCurrencies
     };
     try { cache.put(ck, JSON.stringify(out), 1800); } catch (_) { /* skip on size cap */ }
     return out;
@@ -409,10 +521,124 @@ function testAds() {
   const CLIENT_ID = 'riverside';   // ← edit
   const client = findClient_(CLIENT_ID);
   if (!client) { Logger.log('❌ Client "' + CLIENT_ID + '" not in CLIENTS config.'); return; }
-  Logger.log('Client: ' + client.name + ' | adAccountId=' + (client.adAccountId || '∅ none — add to CLIENTS'));
+  Logger.log('Client: ' + client.name +
+             ' | adAccountIds=' + JSON.stringify(client.adAccountIds || []));
   Logger.log('META_SYSTEM_TOKEN set: ' + (props_().getProperty(PROP.metaSystemToken) ? 'yes' : 'NO'));
   const result = getAdsData_(client, 'fb', {});
   Logger.log(JSON.stringify(result, null, 2));
+}
+
+// Editor-runnable: list every Ad Account the system-user token can see,
+// then cross-reference with CLIENTS and print paste-ready snippets that
+// match each client to its likely Ad Account by name. Run once after the
+// `ads_read` scope is enabled on the token.
+function listAdAccounts() {
+  const token = props_().getProperty(PROP.metaSystemToken);
+  if (!token) { Logger.log('❌ META_SYSTEM_TOKEN not set in Script Properties.'); return; }
+  // Skip `business{name}` — it requires the `business_management` scope
+  // which the analytics token shouldn't need. The Ad Account `name` field
+  // alone is enough to match clients in the cross-reference below.
+  let url = 'https://graph.facebook.com/' + metaApiVersion_() +
+            '/me/adaccounts?fields=account_id,name,account_status,currency,timezone_name' +
+            '&limit=200&access_token=' + encodeURIComponent(token);
+  const accounts = [];
+  let pages = 0;
+  while (url && pages < 20) {
+    const resp = fetchWithRetry_(url, { muteHttpExceptions: true });
+    if (!resp || resp.getResponseCode() !== 200) {
+      Logger.log('❌ HTTP ' + (resp ? resp.getResponseCode() : 'no-response') + ': ' +
+                 (resp ? resp.getContentText() : ''));
+      Logger.log('Most common cause: the token does not have ads_read scope, or\n' +
+                 'the System User is not assigned to any Ad Accounts in\n' +
+                 'Business Settings → Users → System users → Assign assets.');
+      return;
+    }
+    const body = JSON.parse(resp.getContentText());
+    (body.data || []).forEach(function (a) { accounts.push(a); });
+    url = body.paging && body.paging.next ? body.paging.next : null;
+    pages++;
+  }
+  if (!accounts.length) {
+    Logger.log('Token works but the System User is not assigned to any Ad Account.');
+    return;
+  }
+  Logger.log('✅ Found ' + accounts.length + ' Ad Account(s) the token can see:');
+  const statusLabel = {
+    1: 'ACTIVE', 2: 'DISABLED', 3: 'UNSETTLED', 7: 'PENDING_RISK',
+    8: 'PENDING_SETTLEMENT', 9: 'IN_GRACE', 100: 'PENDING_CLOSURE',
+    101: 'CLOSED', 102: 'ANY_ACTIVE'
+  };
+  accounts.forEach(function (a) {
+    Logger.log('  act_' + a.account_id + '  ' +
+               (statusLabel[a.account_status] || ('STATUS_' + a.account_status)) +
+               '  ' + (a.currency || '?') +
+               '  · ' + JSON.stringify(a.name));
+  });
+
+  // Cross-reference with CLIENTS config so the operator gets a paste-ready
+  // suggestion per client. Matching is name-substring (case-insensitive),
+  // tolerant of common Romanian diacritics being stripped.
+  const norm = function (s) {
+    return String(s || '').toLowerCase()
+      .replace(/[ăâ]/g, 'a').replace(/[î]/g, 'i').replace(/[șş]/g, 's')
+      .replace(/[țţ]/g, 't').replace(/[éè]/g, 'e').replace(/[^a-z0-9 ]+/g, ' ')
+      .trim().replace(/\s+/g, ' ');
+  };
+  const clients = getClientsConfig_();
+  if (!clients.length) {
+    Logger.log('\n(CLIENTS Script Property is empty — nothing to match against.)');
+    return accounts;
+  }
+  Logger.log('\n=== Suggested adAccountIds per client ===');
+  Logger.log('Paste each suggested line into the matching CLIENTS entry,');
+  Logger.log('then save. Verify the matches — name-based heuristic is fallible.\n');
+  clients.forEach(function (c) {
+    const cName = norm(c.name);
+    const cId   = norm(c.id);
+    const matches = accounts.filter(function (a) {
+      const aName = norm(a.name);
+      if (!aName) return false;
+      // Match if either name contains the other (substring), or shares 2+ words.
+      if (aName.indexOf(cName) >= 0 || (cName && cName.indexOf(aName) >= 0)) return true;
+      if (cId && (aName.indexOf(cId) >= 0)) return true;
+      const aWords = new Set(aName.split(' '));
+      const cWords = cName.split(' ');
+      let shared = 0;
+      cWords.forEach(function (w) { if (w.length > 2 && aWords.has(w)) shared++; });
+      return shared >= 2;
+    });
+    if (!matches.length) {
+      Logger.log('  ⚠️  ' + c.id + '  (' + c.name + ') — no obvious match. Pick manually from the list above and add:');
+      Logger.log('       "adAccountIds": ["act_<id>"]');
+    } else {
+      Logger.log('  ✅ ' + c.id + '  (' + c.name + '):');
+      Logger.log('       "adAccountIds": ' +
+                 JSON.stringify(matches.map(function (m) { return 'act_' + m.account_id; })) +
+                 '   // ' + matches.map(function (m) { return JSON.stringify(m.name); }).join(' + '));
+    }
+  });
+  return accounts;
+}
+
+// Editor-runnable: report how many clients in CLIENTS have at least one
+// Ad Account configured.
+function checkAdsSetupAll() {
+  const clients = getClientsConfig_();
+  let withAds = 0, withoutAds = 0;
+  Logger.log('=== Ads setup status, ' + clients.length + ' client(s) ===');
+  clients.forEach(function (c) {
+    const ids = Array.isArray(c.adAccountIds) ? c.adAccountIds.filter(Boolean) :
+                (c.adAccountId ? [c.adAccountId] : []);
+    if (ids.length) {
+      withAds++;
+      Logger.log('  ✅ ' + c.id + ' (' + c.name + '): ' + ids.length + ' account(s) → ' + JSON.stringify(ids));
+    } else {
+      withoutAds++;
+      Logger.log('  ∅  ' + c.id + ' (' + c.name + '): no adAccountIds');
+    }
+  });
+  Logger.log('\nSummary: ' + withAds + ' configured, ' + withoutAds + ' missing.');
+  Logger.log('Run listAdAccounts() to discover Ad Account ids and get paste-ready suggestions.');
 }
 
 // Organic vs paid reach from the Facebook Page Insights API. FB only — IG
