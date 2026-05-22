@@ -111,14 +111,59 @@ function findUser_(username) {
   return loadUsers_().find(u => u && String(u.username).toLowerCase() === norm) || null;
 }
 
-// Editor helper. Generates a fresh salt + iterated hash, logs them so the
-// operator can paste a complete entry into the USERS Script Property.
+// Editor-runnable wrapper. Apps Script's Run dropdown hides functions
+// ending in "_" (the trailing-underscore convention is for private
+// helpers) and the Run button can't pass arguments either — so to create
+// or rotate a user, EDIT the two constants below, hit Run, then copy the
+// JSON array the execution log prints into the USERS Script Property.
+function createOrUpdateUser() {
+  const USERNAME = 'admin';        // ← edit me
+  const PASSWORD = 'change-me';    // ← edit me, then click Run
+  setUserPassword_(USERNAME, PASSWORD);
+}
+
 function setUserPassword_(username, plaintext) {
   const salt = Utilities.getUuid().replace(/-/g, '');
   const hash = hashPw_(plaintext, salt);
-  Logger.log('Add/update this entry in the USERS Script Property (JSON array):\n' +
-    JSON.stringify({ username: username, salt: salt, hash: hash, role: 'root', clientIds: ['*'] }, null, 2));
-  return { salt, hash };
+  const entry = { username: username, salt: salt, hash: hash, role: 'root', clientIds: ['*'] };
+  Logger.log(
+    'Paste the BLOCK BELOW (it is wrapped in [ ... ] — the USERS Script\n' +
+    'Property MUST be a JSON array, even for one user) into Project\n' +
+    'Settings → Script Properties → USERS, then redeploy as a new version.\n\n' +
+    JSON.stringify([entry], null, 2)
+  );
+  return entry;
+}
+
+// Editor helper: verify the USERS Script Property is well-formed AND that
+// a given username + password actually authenticates. Run from the editor
+// like:  checkUserSetup('admin', 'mypassword')
+function checkUserSetup(username, plaintext) {
+  const raw = props_().getProperty('USERS');
+  if (!raw) { Logger.log('❌ USERS Script Property is NOT set. Create it under Project Settings → Script Properties.'); return; }
+  Logger.log('USERS raw (first 200 chars): ' + raw.substring(0, 200));
+  let parsed;
+  try { parsed = JSON.parse(raw); }
+  catch (e) { Logger.log('❌ USERS is not valid JSON: ' + e.message + '\nMake sure it starts with [ and ends with ].'); return; }
+  if (!Array.isArray(parsed)) {
+    Logger.log('❌ USERS is a ' + typeof parsed + ', not an array. Wrap your entry in [ ... ] like: [ { "username": "...", "salt": "...", "hash": "...", "role": "root", "clientIds": ["*"] } ]');
+    return;
+  }
+  Logger.log('✅ USERS parses as an array with ' + parsed.length + ' entry/entries.');
+  parsed.forEach(function (u, i) {
+    Logger.log('  [' + i + '] username=' + JSON.stringify(u.username) +
+               ' salt=' + (u.salt ? '(' + u.salt.length + ' chars)' : '∅') +
+               ' hash=' + (u.hash ? '(' + u.hash.length + ' chars)' : '∅') +
+               ' role=' + JSON.stringify(u.role) +
+               ' clientIds=' + JSON.stringify(u.clientIds));
+  });
+  if (!username) { Logger.log('(Pass a username + password to also test the credentials.)'); return; }
+  const u = findUser_(username);
+  if (!u) { Logger.log('❌ No USERS entry matches username "' + username + '" (case-insensitive). Check the spelling.'); return; }
+  Logger.log('✅ Matched USERS entry for "' + username + '".');
+  if (plaintext == null) return;
+  const ok = verifyUserPassword_(u, plaintext);
+  Logger.log(ok ? '✅ Password matches — login should work.' : '❌ Password does NOT match. Re-run setUserPassword_(' + JSON.stringify(username) + ', "...") and replace the USERS entry.');
 }
 
 // ── MAIN SHEET / CLIENTS ───────────────────────────────
@@ -208,6 +253,166 @@ function getLiveFollowers_(client, platform) {
     Logger.log('getLiveFollowers_ error: ' + e.message);
     return null;
   }
+}
+
+// ── META MARKETING API — ADS INSIGHTS ──────────────────
+// Reads paid-campaign performance from the Marketing API for a client.
+// Requires:
+//   - `META_SYSTEM_TOKEN` with `ads_read` scope
+//   - the System User assigned to the Ad Account (Business Settings → Asset
+//     access) with at least the "Analyst" role
+//   - the client's `adAccountId` in CLIENTS (format: "act_<numeric-id>")
+//
+// Returns:
+//   {
+//     configured: bool,
+//     totals: { spend, impressions, reach, clicks, cpm, cpc, ctr, frequency, currency },
+//     dailySeries: [ { date, spend, impressions } ],
+//     topCampaigns: [ { name, status, spend, impressions, reach, clicks, ctr, cpm } ]
+//   }
+// or { configured: false, reason: '...' } if the client / token isn't set up.
+//
+// Cached 30 minutes per (account, period) so the dashboard isn't hammered
+// on every refresh.
+function getAdsData_(client, platform, filters) {
+  const empty = { configured: false, totals: null, dailySeries: [], topCampaigns: [] };
+  try {
+    if (!client || !client.adAccountId) {
+      return Object.assign(empty, { reason: 'no-ad-account' });
+    }
+    const token = props_().getProperty(PROP.metaSystemToken);
+    if (!token) return Object.assign(empty, { reason: 'no-token' });
+
+    // Normalise the ad account id to the `act_<numeric>` form Meta expects.
+    let actId = String(client.adAccountId).trim();
+    if (!/^act_/i.test(actId)) actId = 'act_' + actId.replace(/^act_/i, '');
+
+    // Period: use the dashboard's filters (UTC dates), defaulting to the
+    // last 30 days. Meta's `time_range` is `{"since":"YYYY-MM-DD","until":"YYYY-MM-DD"}`.
+    const tz = Session.getScriptTimeZone();
+    const dEnd   = filters && filters.dateEnd   ? new Date(filters.dateEnd)   : new Date();
+    const dStart = filters && filters.dateStart ? new Date(filters.dateStart) : new Date(dEnd.getTime() - 29 * 86400000);
+    const since = Utilities.formatDate(dStart, tz, 'yyyy-MM-dd');
+    const until = Utilities.formatDate(dEnd,   tz, 'yyyy-MM-dd');
+    const timeRange = encodeURIComponent(JSON.stringify({ since: since, until: until }));
+
+    const cache = CacheService.getScriptCache();
+    const ck = 'ads_' + actId + '_' + since + '_' + until;
+    const cached = cache.get(ck);
+    if (cached) {
+      try {
+        const parsed = JSON.parse(cached);
+        if (parsed.__neg) return Object.assign(empty, { reason: parsed.reason || 'cached-error' });
+        return parsed;
+      } catch (_) { /* fall through to refetch */ }
+    }
+
+    // 1. Account-level totals.
+    const fieldsAcct = 'spend,impressions,reach,clicks,cpm,cpc,ctr,frequency,account_currency';
+    const urlAcct = 'https://graph.facebook.com/' + metaApiVersion_() + '/' + actId +
+                    '/insights?fields=' + fieldsAcct + '&time_range=' + timeRange +
+                    '&level=account&access_token=' + encodeURIComponent(token);
+    const respAcct = fetchWithRetry_(urlAcct, { muteHttpExceptions: true });
+    if (!respAcct || respAcct.getResponseCode() !== 200) {
+      const body = respAcct ? respAcct.getContentText() : '';
+      Logger.log('getAdsData_ totals HTTP ' + (respAcct ? respAcct.getResponseCode() : 'no-response') + ': ' + body);
+      cache.put(ck, JSON.stringify({ __neg: true, reason: 'api-error' }), 300);
+      return Object.assign(empty, { reason: 'api-error' });
+    }
+    const acctRows = (JSON.parse(respAcct.getContentText()).data || []);
+    const acct = acctRows[0] || {};
+    const totals = {
+      spend:       Number(acct.spend)       || 0,
+      impressions: Number(acct.impressions) || 0,
+      reach:       Number(acct.reach)       || 0,
+      clicks:      Number(acct.clicks)      || 0,
+      cpm:         Number(acct.cpm)         || 0,
+      cpc:         Number(acct.cpc)         || 0,
+      ctr:         Number(acct.ctr)         || 0,
+      frequency:   Number(acct.frequency)   || 0,
+      currency:    String(acct.account_currency || 'USD')
+    };
+
+    // 2. Daily series for the trend chart.
+    const urlDay = 'https://graph.facebook.com/' + metaApiVersion_() + '/' + actId +
+                   '/insights?fields=spend,impressions&time_range=' + timeRange +
+                   '&time_increment=1&level=account&access_token=' + encodeURIComponent(token);
+    const respDay = fetchWithRetry_(urlDay, { muteHttpExceptions: true });
+    let dailySeries = [];
+    if (respDay && respDay.getResponseCode() === 200) {
+      const days = JSON.parse(respDay.getContentText()).data || [];
+      dailySeries = days.map(function (d) {
+        return {
+          date:        String(d.date_start || ''),
+          spend:       Number(d.spend) || 0,
+          impressions: Number(d.impressions) || 0
+        };
+      }).filter(function (d) { return d.date; });
+      dailySeries.sort(function (a, b) { return a.date.localeCompare(b.date); });
+    } else {
+      Logger.log('getAdsData_ daily HTTP ' + (respDay ? respDay.getResponseCode() : 'no-response'));
+    }
+
+    // 3. Top campaigns by spend.
+    const fieldsCmp = 'campaign_name,spend,impressions,reach,clicks,ctr,cpm';
+    const urlCmp = 'https://graph.facebook.com/' + metaApiVersion_() + '/' + actId +
+                   '/insights?fields=' + fieldsCmp + '&time_range=' + timeRange +
+                   '&level=campaign&limit=200&access_token=' + encodeURIComponent(token);
+    const respCmp = fetchWithRetry_(urlCmp, { muteHttpExceptions: true });
+    let topCampaigns = [];
+    if (respCmp && respCmp.getResponseCode() === 200) {
+      const all = JSON.parse(respCmp.getContentText()).data || [];
+      topCampaigns = all.map(function (c) {
+        return {
+          name:        String(c.campaign_name || '(unnamed)'),
+          spend:       Number(c.spend)       || 0,
+          impressions: Number(c.impressions) || 0,
+          reach:       Number(c.reach)       || 0,
+          clicks:      Number(c.clicks)      || 0,
+          ctr:         Number(c.ctr)         || 0,
+          cpm:         Number(c.cpm)         || 0
+        };
+      }).sort(function (a, b) { return b.spend - a.spend; }).slice(0, 5);
+    } else {
+      Logger.log('getAdsData_ campaigns HTTP ' + (respCmp ? respCmp.getResponseCode() : 'no-response'));
+    }
+
+    const out = {
+      configured:   true,
+      adAccountId:  actId,
+      period:       { since: since, until: until },
+      totals:       totals,
+      dailySeries:  dailySeries,
+      topCampaigns: topCampaigns
+    };
+    try { cache.put(ck, JSON.stringify(out), 1800); } catch (_) { /* skip on size cap */ }
+    return out;
+  } catch (e) {
+    Logger.log('getAdsData_ error: ' + e.message + '\n' + e.stack);
+    return Object.assign(empty, { reason: 'exception', error: e.message });
+  }
+}
+
+// Public, token-gated, per-client-scoped endpoint that the Ads module
+// calls directly. (Kept separate from getDashboardData so the Marketing
+// API isn't hit unless the operator actually opens the Ads tab.)
+function getAdsForClient(token, clientId, platform, filters) {
+  requireClientAccess_(token, clientId);
+  const client = findClient_(clientId);
+  if (!client) throw new Error('Client necunoscut: ' + clientId);
+  return getAdsData_(client, platform, filters || {});
+}
+
+// Editor helper: verify the Marketing API is reachable for a client.
+// Edit CLIENT_ID and click Run.
+function testAds() {
+  const CLIENT_ID = 'riverside';   // ← edit
+  const client = findClient_(CLIENT_ID);
+  if (!client) { Logger.log('❌ Client "' + CLIENT_ID + '" not in CLIENTS config.'); return; }
+  Logger.log('Client: ' + client.name + ' | adAccountId=' + (client.adAccountId || '∅ none — add to CLIENTS'));
+  Logger.log('META_SYSTEM_TOKEN set: ' + (props_().getProperty(PROP.metaSystemToken) ? 'yes' : 'NO'));
+  const result = getAdsData_(client, 'fb', {});
+  Logger.log(JSON.stringify(result, null, 2));
 }
 
 // Organic vs paid reach from the Facebook Page Insights API. FB only — IG
@@ -493,6 +698,77 @@ function testFollowerSyncProbe() {
   Logger.log(JSON.stringify(metaInsights_(IG, 'follower_count', 'day', 30, token)));
 }
 
+// Editor helper: explain why an Audience module looks empty for a given
+// client+platform. Edit CLIENT_ID / PLATFORM below if needed and click Run.
+// Logs the data sources the dashboard actually reads (fl tab, shared
+// portfolio audience tab, live Graph API) and what each one returned.
+function testAudience() {
+  const CLIENT_ID = 'riverside';   // ← edit
+  const PLATFORM  = 'fb';          // ← edit (fb or ig)
+  const client = findClient_(CLIENT_ID);
+  if (!client) { Logger.log('❌ Client "' + CLIENT_ID + '" not in CLIENTS config.'); return; }
+  const plat = normalizePlatform_(PLATFORM);
+  const tz = Session.getScriptTimeZone();
+  Logger.log('=== Audience diagnostic for ' + client.name + ' / ' + plat.toUpperCase() + ' ===');
+
+  // 1) Per-client fl tab.
+  const flName = client.slug + TAB_SUFFIX[plat].followers;
+  const flTab  = clientTab_(client, TAB_SUFFIX[plat].followers);
+  if (!flTab) {
+    Logger.log('  fl tab "' + flName + '": MISSING (no per-client follower growth data).');
+  } else {
+    const lr = flTab.getLastRow(), lc = flTab.getLastColumn();
+    Logger.log('  fl tab "' + flName + '": exists, rows=' + lr + ' cols=' + lc);
+    if (lr >= 4 && lc >= 2) {
+      const m = flTab.getRange(1, 1, lr, lc).getValues();
+      const h = String(m[2][0] || '').trim().toLowerCase();
+      Logger.log('  fl row 3 header A: "' + m[2][0] + '"  B: "' + m[2][1] + '"  ' +
+                 (h === 'date' || h === 'data' ? '✅ single-block format' : '⚠️ NOT single-block'));
+      // Count valid date rows and report range.
+      let n = 0, minD = null, maxD = null;
+      for (let r = 3; r < lr; r++) {
+        const d = parseFollowersDate_(m[r][0]);
+        if (!d) continue;
+        n++;
+        if (!minD || d < minD) minD = d;
+        if (!maxD || d > maxD) maxD = d;
+      }
+      Logger.log('  fl data rows with valid date: ' + n);
+      if (n > 0) Logger.log('  fl date range: ' + Utilities.formatDate(minD, tz, 'yyyy-MM-dd') +
+                            ' → ' + Utilities.formatDate(maxD, tz, 'yyyy-MM-dd'));
+    }
+  }
+
+  // 2) Shared portfolio audience tab (`<portfolio>-db-<plat>-audience`).
+  const sharedTabName = audienceDbTab_(plat);
+  const sharedSheet = getMainSs_().getSheetByName(sharedTabName);
+  Logger.log('  shared tab "' + sharedTabName + '": ' + (sharedSheet ? 'exists' : 'MISSING'));
+  if (sharedSheet) {
+    const blocks = getSharedClientBlocks_(client, plat);
+    Logger.log('    follower-growth block for this client: ' + (blocks.followerMatrix ? '✅ present' : '∅ none'));
+    Logger.log('    demographics block:                    ' + (blocks.demographics    ? '✅ present' : '∅ none'));
+    Logger.log('    explicit Followers cell:               ' + (blocks.followers ? blocks.followers : '∅ none'));
+  }
+
+  // 3) Live Graph API.
+  const haveToken = !!props_().getProperty(PROP.metaSystemToken);
+  Logger.log('  META_SYSTEM_TOKEN set: ' + (haveToken ? 'yes' : 'NO'));
+  const apiId = plat === 'ig' ? client.igBusinessId : client.fbPageId;
+  Logger.log('  Graph API id (' + plat + '): ' + (apiId || '∅ none — add fbPageId/igBusinessId to CLIENTS'));
+  if (haveToken && apiId) {
+    const live = getLiveFollowers_(client, plat);
+    Logger.log('  live followers: ' + (live == null ? '∅ null (call failed or page returned no count)' : live));
+  }
+
+  // 4) Simulate a dashboard read with no filter (= "alltime") so we see
+  //    what the Audience module would render before date-range filtering.
+  const fd = getFollowersData_({}, client, plat);
+  Logger.log('  getFollowersData_({}) → countries=' + (fd.countries ? fd.countries.length : 0) +
+             '  dailyValues=' + ((fd.all && fd.all.dailyValues) ? fd.all.dailyValues.length : 0) +
+             '  total=' + (fd.all ? fd.all.total : '∅'));
+
+  Logger.log('=== End diagnostic ===');
+}
 // Diagnostic for the shared-content model. Run from the editor (edit
 // CLIENT_ID if needed). Logs, per platform: the tab name, whether it
 // exists, row/col counts, the detected header row + page-id column, the
