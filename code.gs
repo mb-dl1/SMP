@@ -255,6 +255,166 @@ function getLiveFollowers_(client, platform) {
   }
 }
 
+// ── META MARKETING API — ADS INSIGHTS ──────────────────
+// Reads paid-campaign performance from the Marketing API for a client.
+// Requires:
+//   - `META_SYSTEM_TOKEN` with `ads_read` scope
+//   - the System User assigned to the Ad Account (Business Settings → Asset
+//     access) with at least the "Analyst" role
+//   - the client's `adAccountId` in CLIENTS (format: "act_<numeric-id>")
+//
+// Returns:
+//   {
+//     configured: bool,
+//     totals: { spend, impressions, reach, clicks, cpm, cpc, ctr, frequency, currency },
+//     dailySeries: [ { date, spend, impressions } ],
+//     topCampaigns: [ { name, status, spend, impressions, reach, clicks, ctr, cpm } ]
+//   }
+// or { configured: false, reason: '...' } if the client / token isn't set up.
+//
+// Cached 30 minutes per (account, period) so the dashboard isn't hammered
+// on every refresh.
+function getAdsData_(client, platform, filters) {
+  const empty = { configured: false, totals: null, dailySeries: [], topCampaigns: [] };
+  try {
+    if (!client || !client.adAccountId) {
+      return Object.assign(empty, { reason: 'no-ad-account' });
+    }
+    const token = props_().getProperty(PROP.metaSystemToken);
+    if (!token) return Object.assign(empty, { reason: 'no-token' });
+
+    // Normalise the ad account id to the `act_<numeric>` form Meta expects.
+    let actId = String(client.adAccountId).trim();
+    if (!/^act_/i.test(actId)) actId = 'act_' + actId.replace(/^act_/i, '');
+
+    // Period: use the dashboard's filters (UTC dates), defaulting to the
+    // last 30 days. Meta's `time_range` is `{"since":"YYYY-MM-DD","until":"YYYY-MM-DD"}`.
+    const tz = Session.getScriptTimeZone();
+    const dEnd   = filters && filters.dateEnd   ? new Date(filters.dateEnd)   : new Date();
+    const dStart = filters && filters.dateStart ? new Date(filters.dateStart) : new Date(dEnd.getTime() - 29 * 86400000);
+    const since = Utilities.formatDate(dStart, tz, 'yyyy-MM-dd');
+    const until = Utilities.formatDate(dEnd,   tz, 'yyyy-MM-dd');
+    const timeRange = encodeURIComponent(JSON.stringify({ since: since, until: until }));
+
+    const cache = CacheService.getScriptCache();
+    const ck = 'ads_' + actId + '_' + since + '_' + until;
+    const cached = cache.get(ck);
+    if (cached) {
+      try {
+        const parsed = JSON.parse(cached);
+        if (parsed.__neg) return Object.assign(empty, { reason: parsed.reason || 'cached-error' });
+        return parsed;
+      } catch (_) { /* fall through to refetch */ }
+    }
+
+    // 1. Account-level totals.
+    const fieldsAcct = 'spend,impressions,reach,clicks,cpm,cpc,ctr,frequency,account_currency';
+    const urlAcct = 'https://graph.facebook.com/' + metaApiVersion_() + '/' + actId +
+                    '/insights?fields=' + fieldsAcct + '&time_range=' + timeRange +
+                    '&level=account&access_token=' + encodeURIComponent(token);
+    const respAcct = fetchWithRetry_(urlAcct, { muteHttpExceptions: true });
+    if (!respAcct || respAcct.getResponseCode() !== 200) {
+      const body = respAcct ? respAcct.getContentText() : '';
+      Logger.log('getAdsData_ totals HTTP ' + (respAcct ? respAcct.getResponseCode() : 'no-response') + ': ' + body);
+      cache.put(ck, JSON.stringify({ __neg: true, reason: 'api-error' }), 300);
+      return Object.assign(empty, { reason: 'api-error' });
+    }
+    const acctRows = (JSON.parse(respAcct.getContentText()).data || []);
+    const acct = acctRows[0] || {};
+    const totals = {
+      spend:       Number(acct.spend)       || 0,
+      impressions: Number(acct.impressions) || 0,
+      reach:       Number(acct.reach)       || 0,
+      clicks:      Number(acct.clicks)      || 0,
+      cpm:         Number(acct.cpm)         || 0,
+      cpc:         Number(acct.cpc)         || 0,
+      ctr:         Number(acct.ctr)         || 0,
+      frequency:   Number(acct.frequency)   || 0,
+      currency:    String(acct.account_currency || 'USD')
+    };
+
+    // 2. Daily series for the trend chart.
+    const urlDay = 'https://graph.facebook.com/' + metaApiVersion_() + '/' + actId +
+                   '/insights?fields=spend,impressions&time_range=' + timeRange +
+                   '&time_increment=1&level=account&access_token=' + encodeURIComponent(token);
+    const respDay = fetchWithRetry_(urlDay, { muteHttpExceptions: true });
+    let dailySeries = [];
+    if (respDay && respDay.getResponseCode() === 200) {
+      const days = JSON.parse(respDay.getContentText()).data || [];
+      dailySeries = days.map(function (d) {
+        return {
+          date:        String(d.date_start || ''),
+          spend:       Number(d.spend) || 0,
+          impressions: Number(d.impressions) || 0
+        };
+      }).filter(function (d) { return d.date; });
+      dailySeries.sort(function (a, b) { return a.date.localeCompare(b.date); });
+    } else {
+      Logger.log('getAdsData_ daily HTTP ' + (respDay ? respDay.getResponseCode() : 'no-response'));
+    }
+
+    // 3. Top campaigns by spend.
+    const fieldsCmp = 'campaign_name,spend,impressions,reach,clicks,ctr,cpm';
+    const urlCmp = 'https://graph.facebook.com/' + metaApiVersion_() + '/' + actId +
+                   '/insights?fields=' + fieldsCmp + '&time_range=' + timeRange +
+                   '&level=campaign&limit=200&access_token=' + encodeURIComponent(token);
+    const respCmp = fetchWithRetry_(urlCmp, { muteHttpExceptions: true });
+    let topCampaigns = [];
+    if (respCmp && respCmp.getResponseCode() === 200) {
+      const all = JSON.parse(respCmp.getContentText()).data || [];
+      topCampaigns = all.map(function (c) {
+        return {
+          name:        String(c.campaign_name || '(unnamed)'),
+          spend:       Number(c.spend)       || 0,
+          impressions: Number(c.impressions) || 0,
+          reach:       Number(c.reach)       || 0,
+          clicks:      Number(c.clicks)      || 0,
+          ctr:         Number(c.ctr)         || 0,
+          cpm:         Number(c.cpm)         || 0
+        };
+      }).sort(function (a, b) { return b.spend - a.spend; }).slice(0, 5);
+    } else {
+      Logger.log('getAdsData_ campaigns HTTP ' + (respCmp ? respCmp.getResponseCode() : 'no-response'));
+    }
+
+    const out = {
+      configured:   true,
+      adAccountId:  actId,
+      period:       { since: since, until: until },
+      totals:       totals,
+      dailySeries:  dailySeries,
+      topCampaigns: topCampaigns
+    };
+    try { cache.put(ck, JSON.stringify(out), 1800); } catch (_) { /* skip on size cap */ }
+    return out;
+  } catch (e) {
+    Logger.log('getAdsData_ error: ' + e.message + '\n' + e.stack);
+    return Object.assign(empty, { reason: 'exception', error: e.message });
+  }
+}
+
+// Public, token-gated, per-client-scoped endpoint that the Ads module
+// calls directly. (Kept separate from getDashboardData so the Marketing
+// API isn't hit unless the operator actually opens the Ads tab.)
+function getAdsForClient(token, clientId, platform, filters) {
+  requireClientAccess_(token, clientId);
+  const client = findClient_(clientId);
+  if (!client) throw new Error('Client necunoscut: ' + clientId);
+  return getAdsData_(client, platform, filters || {});
+}
+
+// Editor helper: verify the Marketing API is reachable for a client.
+// Edit CLIENT_ID and click Run.
+function testAds() {
+  const CLIENT_ID = 'riverside';   // ← edit
+  const client = findClient_(CLIENT_ID);
+  if (!client) { Logger.log('❌ Client "' + CLIENT_ID + '" not in CLIENTS config.'); return; }
+  Logger.log('Client: ' + client.name + ' | adAccountId=' + (client.adAccountId || '∅ none — add to CLIENTS'));
+  Logger.log('META_SYSTEM_TOKEN set: ' + (props_().getProperty(PROP.metaSystemToken) ? 'yes' : 'NO'));
+  const result = getAdsData_(client, 'fb', {});
+  Logger.log(JSON.stringify(result, null, 2));
+}
+
 // Organic vs paid reach from the Facebook Page Insights API. FB only — IG
 // doesn't expose an equivalent organic/paid split at the account level.
 // Returns { organic, paid, total, organicPct, paidPct } or null. Cached 30m.

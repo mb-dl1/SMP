@@ -1935,7 +1935,9 @@ var MODULES=[
   {id:'reports', label:'Reports',     icon:'<svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M16 13H8"/><path d="M16 17H8"/><path d="M10 9H8"/></svg>'},
   {id:'integrations',label:'Integrations',icon:'<svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>', badge:'Soon'}
 ];
-var STATIC_MODULES={ads:1,goals:1,reports:1,integrations:1}; // don't need server data
+// Ads has its own dedicated endpoint (getAdsForClient) so it stays out
+// of getDashboardData but still loads live data — not a STATIC module.
+var STATIC_MODULES={goals:1,reports:1,integrations:1};
 
 function renderModuleTabs(){
   var bar=document.getElementById('moduleTabs');
@@ -1955,6 +1957,12 @@ function selectModule(id){
   renderModuleTabs();
   document.body.classList.toggle('module-no-filters', !!STATIC_MODULES[id]);
   if(STATIC_MODULES[id]){renderActiveModule(null);}
+  else if(id==='ads'){
+    // Ads has its own Marketing-API endpoint and doesn't ride on
+    // getDashboardData — render directly; the renderer kicks off its
+    // own RPC against the dashboard's current date filters.
+    renderActiveModule(null);
+  }
   else if(id==='competitors'){
     // Competitors data lives in a sheet the operator may have just edited
     // manually. Always refetch to stay in sync with the live tab.
@@ -2088,6 +2096,12 @@ function loadData(){
   }
   if(!ACTIVE_CLIENT){
     console.warn('[loadData] aborted - no ACTIVE_CLIENT');
+    return;
+  }
+  // Ads module has its own endpoint — don't fetch the full dashboard
+  // payload when the operator is on Ads and just adjusts dates.
+  if(ACTIVE_MODULE==='ads'){
+    renderAdsModule();
     return;
   }
   var f=getFilters();
@@ -3613,18 +3627,219 @@ function buildCompetitorTrend_(cd){
          '<div class="cm-trend-legend">'+legend.join('')+'</div>';
 }
 
+// Tracks the latest Ads in-flight request — stale callbacks (after the
+// operator switches client or date range fast) must not overwrite a
+// newer payload.
+var _adsReqId = 0;
 function renderAdsModule(){
-  document.getElementById('mainContent').innerHTML=
-    '<div class="mod-empty">'+
-      '<div class="mod-empty-icon">📢</div>'+
-      '<div class="mod-empty-title">Meta Ads - în pregătire</div>'+
-      '<div class="mod-empty-sub">Acest modul va analiza campaniile plătite din Meta Ads. Pentru a-l activa, exportă raportul din Ads Manager și lipește datele într-un tab nou cu numele <code>'+_esc(ACTIVE_CLIENT||'<slug>')+'-fb-ads</code> în spreadsheet-ul <code>smp-db</code>. Backend-ul îl va detecta automat la următorul refresh.</div>'+
-      '<div class="mod-empty-grid">'+
-        ['Spend','Impresii','Reach plătit','CPM','CPC','CTR','ROAS','Conversii'].map(function(l){
-          return '<div class="mod-empty-kpi"><div class="mod-empty-kpi-label">'+l+'</div><div class="mod-empty-kpi-val">-</div></div>';
-        }).join('')+
-      '</div>'+
+  var main = document.getElementById('mainContent');
+  if(!main) return;
+  if(!ACTIVE_CLIENT){
+    main.innerHTML = '<div class="mod-empty"><div class="mod-empty-icon">📢</div><div class="mod-empty-title">Meta Ads</div><div class="mod-empty-sub">Selectează un client pentru a vedea performanța campaniilor plătite.</div></div>';
+    return;
+  }
+  main.innerHTML =
+    '<div class="ads-wrap" style="padding:18px 0;display:flex;flex-direction:column;gap:18px">'+
+      '<div class="section-title">📢 Meta Ads <span class="aud-loading" id="adsLoading">(se încarcă...)</span></div>'+
+      '<div id="adsBody"><div class="empty" style="padding:24px">Se încarcă datele Marketing API...</div></div>'+
     '</div>';
+  var myReq = ++_adsReqId;
+  var myClient = ACTIVE_CLIENT;
+  var f = (typeof getFilters === 'function') ? getFilters() : {};
+  google.script.run
+    .withSuccessHandler(function(res){
+      if(myReq !== _adsReqId || myClient !== ACTIVE_CLIENT) return;   // stale
+      _paintAdsBody(res);
+    })
+    .withFailureHandler(function(err){
+      if(myReq !== _adsReqId || myClient !== ACTIVE_CLIENT) return;
+      _paintAdsBody({ configured:false, reason:'rpc-error', error: (err && err.message) ? err.message : String(err||'') });
+    })
+    .getAdsForClient(_token(), ACTIVE_CLIENT, ACTIVE_PLATFORM, f);
+}
+
+function _paintAdsBody(res){
+  var body = document.getElementById('adsBody');
+  var load = document.getElementById('adsLoading');
+  if(load) load.style.display = 'none';
+  if(!body) return;
+  if(!res || res.configured === false){
+    var msg, hint;
+    switch(res && res.reason){
+      case 'no-ad-account':
+        msg  = 'Acest client nu are <code>adAccountId</code> configurat.';
+        hint = 'Adaugă <code>"adAccountId": "act_&lt;numeric-id&gt;"</code> în intrarea clientului din proprietatea <code>CLIENTS</code> și redeploy.';
+        break;
+      case 'no-token':
+        msg  = 'Token-ul Meta nu este setat în Script Properties.';
+        hint = 'Setează <code>META_SYSTEM_TOKEN</code> cu scope-ul <code>ads_read</code> activat.';
+        break;
+      case 'api-error':
+        msg  = 'Marketing API a returnat o eroare.';
+        hint = 'Verifică în Meta Business Settings că System User-ul are acces la Ad Account (rol <strong>Analyst</strong>) și că token-ul are scope-ul <code>ads_read</code>.';
+        break;
+      case 'rpc-error':
+        msg  = 'Eroare la apelul backend.';
+        hint = '';
+        break;
+      default:
+        msg  = 'Modulul Ads nu este disponibil momentan.';
+        hint = '';
+    }
+    body.innerHTML =
+      '<div class="mod-empty">'+
+        '<div class="mod-empty-icon">📢</div>'+
+        '<div class="mod-empty-title">Meta Ads</div>'+
+        '<div class="mod-empty-sub">'+msg+(hint?'<br><br>'+hint:'')+'</div>'+
+      '</div>';
+    return;
+  }
+
+  var t = res.totals || {};
+  var cur = t.currency || '';
+  function money(v){ return (Number(v)||0).toLocaleString('ro-RO',{minimumFractionDigits:2, maximumFractionDigits:2})+(cur?(' '+_esc(cur)):''); }
+  function pct(v){ return (Number(v)||0).toFixed(2)+'%'; }
+
+  // KPI strip
+  var kpis = [
+    { label:'Spend',       val: money(t.spend) },
+    { label:'Impresii',    val: fmt(t.impressions) },
+    { label:'Reach',       val: fmt(t.reach) },
+    { label:'Clicks',      val: fmt(t.clicks) },
+    { label:'CPM',         val: money(t.cpm) },
+    { label:'CPC',         val: money(t.cpc) },
+    { label:'CTR',         val: pct(t.ctr) },
+    { label:'Frecvență',   val: (Number(t.frequency)||0).toFixed(2) }
+  ];
+  var kpiHtml = '<div class="kpi-grid kpi-grid-8">'+kpis.map(function(k){
+    return '<div class="kpi-card"><div class="kpi-accent"></div><div class="kpi-body"><div class="kpi-label">'+_esc(k.label)+'</div><div class="kpi-val">'+k.val+'</div></div></div>';
+  }).join('')+'</div>';
+
+  // Daily trend (Spend) — reuse the followers-chart palette / layout.
+  var trendHtml = '<div><div class="section-title">📈 Trend Spend zilnic</div><div class="glass-card" id="adsTrendWrap"><div id="adsTrendSvg"></div></div></div>';
+
+  // Top campaigns table
+  var cmps = res.topCampaigns || [];
+  var cmpHtml;
+  if(!cmps.length){
+    cmpHtml = '<div><div class="section-title">🏆 Top Campanii</div><div class="glass-card"><div class="empty" style="padding:20px">Nu există campanii cu spend în perioada selectată.</div></div></div>';
+  } else {
+    var rows = cmps.map(function(c,i){
+      return '<div class="post-row">'+
+        '<div class="p-rank">'+(i+1)+'</div>'+
+        '<div class="p-main"><div class="p-page">'+_esc(c.name)+'</div></div>'+
+        '<div class="p-num big">'+money(c.spend)+'</div>'+
+        '<div class="p-num">'+fmt(c.impressions)+'</div>'+
+        '<div class="p-num">'+fmt(c.reach)+'</div>'+
+        '<div class="p-num">'+fmt(c.clicks)+'</div>'+
+        '<div class="p-num">'+pct(c.ctr)+'</div>'+
+        '<div class="p-num">'+money(c.cpm)+'</div>'+
+      '</div>';
+    }).join('');
+    cmpHtml =
+      '<div><div class="section-title">🏆 Top Campanii (după spend)</div>'+
+        '<div class="glass-card" style="padding:0;overflow:hidden">'+
+          '<div class="post-hdr">'+
+            '<div>#</div><div>Campanie</div>'+
+            '<div style="text-align:right">Spend</div>'+
+            '<div style="text-align:right">Impresii</div>'+
+            '<div style="text-align:right">Reach</div>'+
+            '<div style="text-align:right">Clicks</div>'+
+            '<div style="text-align:right">CTR</div>'+
+            '<div style="text-align:right">CPM</div>'+
+          '</div>'+
+          rows+
+        '</div>'+
+      '</div>';
+  }
+
+  var note = '<div class="empty" style="padding:10px;font-size:11px;line-height:1.65">'+
+             'Sursă: Meta Marketing API · period <strong>'+_esc(res.period?res.period.since:'?')+' → '+_esc(res.period?res.period.until:'?')+'</strong> · cache 30 min. ROAS / Conversii nu sunt incluse în v1 (necesită Pixel/CAPI configurat per client).'+
+             '</div>';
+
+  body.innerHTML = kpiHtml + trendHtml + cmpHtml + note;
+  _renderAdsTrend(res.dailySeries||[]);
+}
+
+function _renderAdsTrend(series){
+  var wrap = document.getElementById('adsTrendSvg');
+  if(!wrap) return;
+  if(!series.length){
+    wrap.innerHTML = '<div class="empty" style="padding:20px">Nu există date pentru perioada selectată.</div>';
+    return;
+  }
+  var W=720,H=200,PL=44,PR=14,PT=14,PB=30;
+  var gW=W-PL-PR,gH=H-PT-PB,n=series.length;
+  var maxV = Math.max.apply(null, series.map(function(d){return Number(d.spend)||0;}));
+  if(maxV<1) maxV=1;
+  var step = n>1 ? gW/(n-1) : 0;
+  var pts = series.map(function(d,i){
+    var x = PL + (n>1 ? i*step : gW/2);
+    var v = Number(d.spend) || 0;
+    var y = PT + gH - (v / maxV) * gH;
+    return { x:x, y:y, v:v, date:d.date, imp:Number(d.impressions)||0 };
+  });
+  function smooth(P){
+    if(P.length<2) return 'M'+P[0].x+','+P[0].y;
+    var d = 'M'+P[0].x+','+P[0].y;
+    for(var i=0;i<P.length-1;i++){
+      var mx=(P[i].x+P[i+1].x)/2;
+      d += ' C'+mx+','+P[i].y+' '+mx+','+P[i+1].y+' '+P[i+1].x+','+P[i+1].y;
+    }
+    return d;
+  }
+  var path = smooth(pts);
+  var area = path+' L'+pts[n-1].x+','+(PT+gH)+' L'+PL+','+(PT+gH)+' Z';
+  var yLabels='';
+  for(var i=0;i<=4;i++){
+    var yv = Math.round(maxV/4*i);
+    var yp = PT+gH-(gH/4*i);
+    yLabels += '<line x1="'+PL+'" y1="'+yp+'" x2="'+(W-PR)+'" y2="'+yp+'" stroke="var(--border)" stroke-width="1"/>';
+    yLabels += '<text x="'+(PL-6)+'" y="'+(yp+3)+'" text-anchor="end" font-size="9" fill="var(--sub)" font-family="JetBrains Mono">'+fmt(yv)+'</text>';
+  }
+  var xLabels='';
+  var labelStep = Math.max(1, Math.ceil(n/8));
+  pts.forEach(function(p,i){
+    if(i%labelStep!==0 && i!==n-1) return;
+    var lbl = (p.date||'').slice(5);   // MM-DD
+    xLabels += '<text x="'+p.x+'" y="'+(H-10)+'" text-anchor="middle" font-size="9" fill="var(--sub)" font-family="JetBrains Mono">'+_esc(lbl)+'</text>';
+  });
+  var dots = pts.map(function(p){
+    return '<circle cx="'+p.x+'" cy="'+p.y+'" r="3" fill="#10b981" data-date="'+_esc(p.date)+'" data-spend="'+p.v+'" data-imp="'+p.imp+'" class="ads-dot" style="cursor:pointer"/>';
+  }).join('');
+  var svg =
+    '<svg viewBox="0 0 '+W+' '+H+'" style="width:100%;height:220px"><defs>'+
+      '<linearGradient id="adsg" x1="0" y1="0" x2="0" y2="1">'+
+        '<stop offset="0%" stop-color="#10b981" stop-opacity="0.35"/>'+
+        '<stop offset="100%" stop-color="#10b981" stop-opacity="0"/>'+
+      '</linearGradient></defs>'+
+      yLabels+
+      '<path d="'+area+'" fill="url(#adsg)"/>'+
+      '<path d="'+path+'" fill="none" stroke="#10b981" stroke-width="2" stroke-linecap="round"/>'+
+      dots + xLabels +
+    '</svg>';
+  wrap.innerHTML = svg;
+  // Tooltip hook (re-uses #tooltip).
+  var tt = document.getElementById('tooltip');
+  if(!tt) return;
+  wrap.querySelectorAll('.ads-dot').forEach(function(d){
+    d.addEventListener('mouseenter', function(){
+      tt.textContent='';
+      var s = document.createElement('strong');
+      s.textContent = d.getAttribute('data-date') || '';
+      tt.appendChild(s);
+      tt.appendChild(document.createElement('br'));
+      tt.appendChild(document.createTextNode('💸 Spend: '+fmt(Number(d.getAttribute('data-spend'))||0)));
+      tt.appendChild(document.createElement('br'));
+      tt.appendChild(document.createTextNode('👁️ Impresii: '+fmt(Number(d.getAttribute('data-imp'))||0)));
+      tt.style.opacity='1';
+    });
+    d.addEventListener('mousemove', function(e){
+      tt.style.left=(e.clientX+14)+'px';
+      tt.style.top=(e.clientY-58)+'px';
+    });
+    d.addEventListener('mouseleave', function(){ tt.style.opacity='0'; });
+  });
 }
 
 function renderGoalsModule(){
