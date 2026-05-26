@@ -509,10 +509,26 @@ function getAdsData_(client, platform, filters) {
 // calls directly. (Kept separate from getDashboardData so the Marketing
 // API isn't hit unless the operator actually opens the Ads tab.)
 function getAdsForClient(token, clientId, platform, filters) {
-  requireClientAccess_(token, clientId);
+  const v = requireClientAccess_(token, clientId);
+  const _t0 = Date.now();
   const client = findClient_(clientId);
   if (!client) throw new Error('Client necunoscut: ' + clientId);
-  return getAdsData_(client, platform, filters || {});
+  const result = getAdsData_(client, platform, filters || {});
+  writeAuditLog({
+    session:  sessionFingerprint_(token),
+    username: v.username,
+    role:     v.role,
+    action:   'ADS_FETCH',
+    client:   clientId,
+    platform: normalizePlatform_(platform),
+    tabs:     (result.adAccountIds || []).join(','),
+    period:   (filters && filters.dateStart) ? (filters.dateStart + '..' + (filters.dateEnd || '')) : 'last-30d',
+    details:  result.configured
+      ? ('accounts=' + (result.perAccount || []).length + ' spend=' + (result.totals && result.totals.spend) + ' ' + (result.totals && result.totals.currency) + ' dur=' + (Date.now()-_t0) + 'ms')
+      : ('reason=' + (result.reason || 'unknown')),
+    status:   result.configured ? 'OK' : 'EMPTY'
+  });
+  return result;
 }
 
 // Editor helper: verify the Marketing API is reachable for a client.
@@ -1450,9 +1466,10 @@ function checkLogin(username, password) {
     // can't slip past the limit.
     const rl = checkAndRecordLoginFail_(rateKey);
     writeAuditLog({
-      operator: 'Autentificare',
+      username: uname || '(empty)',
       action:   'LOGIN_FAIL',
-      details:  'User: ' + (uname || '(empty)') + (rl.allowed ? '' : ' | rate-limited')
+      status:   rl.allowed ? 'FAIL' : 'BLOCKED',
+      details:  rl.allowed ? 'invalid credentials' : 'rate-limited'
     });
     return GENERIC_FAIL;
   }
@@ -1477,9 +1494,11 @@ function checkLogin(username, password) {
   });
 
   writeAuditLog({
-    operator: user.username,
+    session:  sessionFingerprint_(token),
+    username: user.username,
+    role:     user.role,
     action:   'LOGIN',
-    details:  'Role: ' + String(user.role || '').toUpperCase()
+    details:  'clientIds=' + JSON.stringify(clientIds)
   });
   return { ok: true, token, expires, role: user.role, username: user.username };
 }
@@ -1507,10 +1526,20 @@ function validateToken(token) {
 
 function logout(token) {
   if (!token) return { ok: true };
+  // Resolve the session BEFORE deletion so the audit row still has the
+  // username/role attached.
+  let session = null;
+  try { session = getSessions_()[token] || null; } catch (_) { /* ignore */ }
   withLock_(() => {
     const s = getSessions_();
     delete s[token];
     setSessions_(s);
+  });
+  writeAuditLog({
+    session:  sessionFingerprint_(token),
+    username: (session && session.username) || '-',
+    role:     (session && session.role) || '-',
+    action:   'LOGOUT'
   });
   return { ok: true };
 }
@@ -1537,7 +1566,8 @@ function requireClientAccess_(token, clientId) {
 
 // ── DASHBOARD DATA ─────────────────────────────────────
 function getDashboardData(filters, token, clientId, platform) {
-  requireClientAccess_(token, clientId);
+  const v = requireClientAccess_(token, clientId);
+  const _t0 = Date.now();
 
   const plat = normalizePlatform_(platform);
   // Content now comes from the shared portfolio tab, filtered by Page ID.
@@ -1691,7 +1721,7 @@ function getDashboardData(filters, token, clientId, platform) {
   // health computation. Compute once to avoid two reads of the fl tab.
   const fdData = getFollowersData_(filters, client, plat);
 
-  return {
+  const result = {
     kpis:       finalizeKpis_(cur),
     prevKpis:   finalizeKpis_(prev),
     prevPeriod: prevStart && prevEnd ? {
@@ -1788,6 +1818,18 @@ function getDashboardData(filters, token, clientId, platform) {
     postTypes:  COL.tip     != null ? uniqueList_(rows.map(r => normalizePostType_(r[COL.tip])), ['Tip']) : ['Toate'],
     dbLastUpdate: maxDate ? Utilities.formatDate(maxDate, tz, 'dd/MM/yyyy') : ''
   };
+  writeAuditLog({
+    session:  sessionFingerprint_(token),
+    username: v.username,
+    role:     v.role,
+    action:   'DASHBOARD_FETCH',
+    client:   clientId,
+    platform: plat,
+    tabs:     contentDbTab_(plat),
+    period:   (filters && filters.dateStart ? filters.dateStart : 'alltime') + '..' + (filters && filters.dateEnd ? filters.dateEnd : ''),
+    details:  'rows=' + rows.length + ' filtered=' + filtered.length + ' dur=' + (Date.now() - _t0) + 'ms'
+  });
+  return result;
 }
 
 function buildPostSnapshot_(r, tz, COL) {
@@ -2426,7 +2468,7 @@ const COMP_HEADER_ALIASES = {
 // doesn't exist yet so the operator can start using the dashboard form
 // without any spreadsheet setup.
 function addCompetitorSnapshot(token, clientId, platform, payload) {
-  requireClientAccess_(token, clientId);
+  const _authV = requireClientAccess_(token, clientId);
   const plat = normalizePlatform_(platform);
   const c    = findClient_(clientId);
   if (!c) throw new Error('Client necunoscut: ' + clientId);
@@ -2482,9 +2524,14 @@ function addCompetitorSnapshot(token, clientId, platform, payload) {
     sheet.appendRow(row);
     Logger.log('addCompetitorSnapshot → appended to "' + tabName + '" row=' + JSON.stringify(row));
     writeAuditLog({
-      operator: 'Competitors',
+      session:  sessionFingerprint_(token),
+      username: _authV.username,
+      role:     _authV.role,
       action:   'COMP_ADD',
-      details:  'Tab: ' + tabName + ' | Competitor: ' + name
+      client:   clientId,
+      platform: plat,
+      tabs:     tabName,
+      details:  'competitor=' + name + ' followers=' + (Number(payload.followers)||0)
     });
     return { ok: true, tab: tabName, rowCount: sheet.getLastRow() };
   });
@@ -2762,13 +2809,14 @@ function getAudienceData_(client, platform, filters, cur, prev, prevStart, prevE
 // render a "side-by-side platforms" card without re-running the full
 // dashboard pipeline twice.
 function getCrossPlatformAudience(token, clientId) {
-  requireClientAccess_(token, clientId);
+  const v = requireClientAccess_(token, clientId);
+  const _t0 = Date.now();
   const c = findClient_(clientId);
   if (!c) throw new Error('Client necunoscut: ' + clientId);
   const tabNames = new Set(getMainSs_().getSheets().map(s => s.getName()));
   // A platform is relevant if the client has a configured page id for it,
   // or has a follower (fl) tab for it.
-  return PLATFORMS
+  const out = PLATFORMS
     .filter(p => !!contentFilterId_(c, p) || tabNames.has(c.slug + TAB_SUFFIX[p].followers))
     .map(p => {
       try {
@@ -2778,6 +2826,16 @@ function getCrossPlatformAudience(token, clientId) {
         return { platform: p, available: true, error: e.message };
       }
     });
+  writeAuditLog({
+    session:  sessionFingerprint_(token),
+    username: v.username,
+    role:     v.role,
+    action:   'AUDIENCE_FETCH',
+    client:   clientId,
+    tabs:     out.map(r => r.platform).join(','),
+    details:  'platforms=' + out.length + ' dur=' + (Date.now() - _t0) + 'ms'
+  });
+  return out;
 }
 
 // Minimal per-platform audience summary used by the cross-platform view.
@@ -3005,42 +3063,126 @@ function computePrevFollowers_(matrix, ct, dateStart, dateEnd, dataStart, lastRo
 }
 
 // ── AUDIT LOG ──────────────────────────────────────────
-// Writes to the _audit-log tab in MAIN_SHEET_ID. Falls back to Logger if main sheet unset.
+// Writes to the `_audit-log` tab in MAIN_SHEET_ID with a richer schema
+// than the old 8-column format. Falls back to Logger if no main sheet is
+// configured. If a pre-existing `_audit-log` tab has the old schema,
+// it's auto-archived to `_audit-log-archived-<timestamp>` and a fresh
+// one is created — old entries stay accessible, new ones land in the
+// correct columns from now on.
+const AUDIT_HEADERS = [
+  'Timestamp',     // ISO-ish local timestamp
+  'Session',       // Stable 12-hex-char fingerprint of the session token.
+                   // Lets you correlate events from the same session
+                   // without ever storing the token itself.
+  'Username',
+  'Role',
+  'Action',        // LOGIN / LOGIN_FAIL / LOGOUT / DASHBOARD_FETCH /
+                   // AUDIENCE_FETCH / ADS_FETCH / COMP_ADD / BUG_REPORT
+  'Client',        // Client id (e.g., riverside) — not the display name
+  'Platform',      // fb / ig / -
+  'Tabs',          // Sheet tabs touched on this call (comma-separated)
+  'Period',        // Date range filter, "<start>..<end>" or "alltime"
+  'Details',       // Free-text: row counts, durations, error text
+  'Status'         // OK / FAIL / ERR
+];
+
+// Stable session fingerprint. 12 hex chars of SHA-256(token) is enough
+// to correlate events across calls but cannot be replayed as a token.
+function sessionFingerprint_(token) {
+  if (!token) return '-';
+  const raw = Utilities.computeDigest(
+    Utilities.DigestAlgorithm.SHA_256, String(token), Utilities.Charset.UTF_8
+  );
+  return raw.slice(0, 6).map(b => ('0' + (b & 0xFF).toString(16)).slice(-2)).join('');
+}
+
+function _ensureAuditTab_() {
+  const ss = getMainSs_();
+  let sheet = ss.getSheetByName(AUDIT_TAB);
+  function createFresh() {
+    const s = ss.insertSheet(AUDIT_TAB);
+    s.getRange(1, 1, 1, AUDIT_HEADERS.length).setValues([AUDIT_HEADERS])
+      .setFontWeight('bold').setBackground('#1a1a2e').setFontColor('#ffffff');
+    s.setColumnWidths(1, AUDIT_HEADERS.length, 130);
+    s.setColumnWidth(10, 360);   // "Details"
+    s.setColumnWidth(8,  240);   // "Tabs"
+    s.setFrozenRows(1);
+    return s;
+  }
+  if (!sheet) return createFresh();
+  // Migrate: if the header row does not match the current schema, archive
+  // the old tab (so historical entries survive) and create a fresh one.
+  const lc = Math.max(sheet.getLastColumn(), 1);
+  const existing = sheet.getRange(1, 1, 1, lc).getValues()[0].map(h => String(h || '').trim());
+  const match = existing.length >= AUDIT_HEADERS.length &&
+                AUDIT_HEADERS.every((h, i) => existing[i] === h);
+  if (match) return sheet;
+  const ts = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyyMMdd-HHmmss');
+  try { sheet.setName(AUDIT_TAB + '-archived-' + ts); }
+  catch (e) { /* if the rename collides, the new sheet insertion below will throw and we'll surface that */ }
+  return createFresh();
+}
+
 function writeAuditLog(entry) {
   try {
     if (!props_().getProperty(PROP.mainSheetId)) {
       Logger.log('audit: ' + JSON.stringify(entry));
       return;
     }
-    const ss = getMainSs_();
-    let sheet = ss.getSheetByName(AUDIT_TAB);
-    if (!sheet) {
-      sheet = ss.insertSheet(AUDIT_TAB);
-      const headers = ['Timestamp', 'Operator', 'Actiune', 'Client', 'Tara Filtru', 'Data Start', 'Data End', 'Detalii'];
-      sheet.getRange(1, 1, 1, headers.length).setValues([headers])
-        .setFontWeight('bold').setBackground('#1a1a2e').setFontColor('#ffffff');
-      sheet.setColumnWidths(1, headers.length, 140);
-      sheet.setFrozenRows(1);
-    }
+    const sheet = _ensureAuditTab_();
     const tz = Session.getScriptTimeZone();
     sheet.appendRow([
-      Utilities.formatDate(new Date(), tz, 'dd/MM/yyyy HH:mm:ss'),
-      cellEscape_(entry.operator || 'Necunoscut'),
+      Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd HH:mm:ss'),
+      cellEscape_(entry.session  || '-'),
+      cellEscape_(entry.username || '-'),
+      cellEscape_(entry.role     || '-'),
       cellEscape_(entry.action   || ''),
       cellEscape_(entry.client   || '-'),
-      cellEscape_(entry.country  || '-'),
-      cellEscape_(entry.dateStart|| '-'),
-      cellEscape_(entry.dateEnd  || '-'),
-      cellEscape_(entry.details  || '')
+      cellEscape_(entry.platform || '-'),
+      cellEscape_(entry.tabs     || '-'),
+      cellEscape_(entry.period   || '-'),
+      cellEscape_(entry.details  || ''),
+      cellEscape_(entry.status   || 'OK')
     ]);
     const lr = sheet.getLastRow();
-    sheet.getRange(lr, 1, 1, 8).setBackground(lr % 2 === 0 ? '#f8f9ff' : '#ffffff');
-    const colorMap = { LOGIN: '#05a87e', LOGIN_FAIL: '#d00000', REFRESH: '#4361ee', FILTER: '#f77f00' };
+    sheet.getRange(lr, 1, 1, AUDIT_HEADERS.length).setBackground(lr % 2 === 0 ? '#f8f9ff' : '#ffffff');
+    const colorMap = {
+      LOGIN:           '#059669',
+      LOGOUT:          '#0891b2',
+      LOGIN_FAIL:      '#dc2626',
+      DASHBOARD_FETCH: '#4f46e5',
+      AUDIENCE_FETCH:  '#7c3aed',
+      ADS_FETCH:       '#ea580c',
+      COMP_ADD:        '#16a34a',
+      BUG_REPORT:      '#d97706'
+    };
     if (colorMap[entry.action]) {
-      sheet.getRange(lr, 3).setFontColor(colorMap[entry.action]).setFontWeight('bold');
+      sheet.getRange(lr, 5).setFontColor(colorMap[entry.action]).setFontWeight('bold');
+    }
+    const status = entry.status || 'OK';
+    if (status !== 'OK') {
+      sheet.getRange(lr, AUDIT_HEADERS.length).setFontColor('#dc2626').setFontWeight('bold');
     }
   } catch (e) {
     Logger.log('AuditLog error: ' + e.message);
+  }
+}
+
+// Editor helper: dump the latest 20 audit-log entries to the execution
+// log so the operator can inspect activity without opening the sheet.
+function checkAuditLog() {
+  try {
+    const sheet = getMainSs_().getSheetByName(AUDIT_TAB);
+    if (!sheet) { Logger.log('No audit-log tab yet.'); return; }
+    const lr = sheet.getLastRow();
+    if (lr < 2) { Logger.log('Audit log is empty.'); return; }
+    const start = Math.max(2, lr - 19);
+    const rows = sheet.getRange(start, 1, lr - start + 1, AUDIT_HEADERS.length).getValues();
+    Logger.log('Last ' + rows.length + ' entries (most recent at the bottom):');
+    Logger.log(AUDIT_HEADERS.join(' | '));
+    rows.forEach(r => Logger.log(r.join(' | ')));
+  } catch (e) {
+    Logger.log('checkAuditLog error: ' + e.message);
   }
 }
 
@@ -3132,6 +3274,14 @@ function submitBugReport(payload, token) {
     Logger.log('BugReport mail error: ' + e.message);
   }
 
+  writeAuditLog({
+    session:  sessionFingerprint_(token),
+    username: v.username || v.role || '-',
+    role:     v.role || '-',
+    action:   'BUG_REPORT',
+    client:   row.client,
+    details:  'module=' + row.module + ' chars=' + row.description.length
+  });
   return { ok: true };
 }
 
