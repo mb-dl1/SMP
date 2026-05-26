@@ -1311,16 +1311,53 @@ function getClients(token) {
 // ── ONE-TIME SETUP CHECK ───────────────────────────────
 // Set required Properties via Project Settings → Script Properties,
 // then run this from the editor to verify nothing is missing.
+//
+// Requirements have shifted with the current code:
+//   - MAIN_SHEET_ID, USERS  (mandatory)
+//   - META_SYSTEM_TOKEN     (warning if missing — live API features off)
+//   - ADMIN_EMAIL           (warning if missing — bug-report mails off)
+//   - CLIENTS               (warning if missing — picker empty)
+// The legacy ROOT_PW_HASH / GUEST_PW_HASH are no longer used by checkLogin
+// — the USERS array supersedes them — so this no longer fails when they
+// are absent.
 function checkSetup() {
-  const required = [PROP.mainSheetId, PROP.rootPwHash, PROP.guestPwHash, PROP.adminEmail];
+  const required = [PROP.mainSheetId];
   const missing  = required.filter(k => !props_().getProperty(k));
   if (missing.length) throw new Error('Missing Script Properties: ' + missing.join(', '));
 
   try { getMainSs_(); }
   catch (e) { throw new Error('Cannot open MAIN_SHEET_ID: ' + e.message); }
 
+  // USERS: mandatory for login to work, but checkSetup shouldn't HARD-fail
+  // on it because the operator may want to validate the rest before
+  // creating the first user. Surface as a clear warning.
+  const usersRaw = props_().getProperty('USERS');
+  if (!usersRaw) {
+    Logger.log('⚠️ USERS Script Property not set — nobody can log in. Run createOrUpdateUser to mint the first account.');
+  } else {
+    try {
+      const u = JSON.parse(usersRaw);
+      if (!Array.isArray(u))      Logger.log('⚠️ USERS is not a JSON array. Wrap your entry in [ ... ].');
+      else if (!u.length)         Logger.log('⚠️ USERS array is empty.');
+      else                        Logger.log('✅ USERS: ' + u.length + ' account(s).');
+    } catch (e) {
+      Logger.log('⚠️ USERS is not valid JSON: ' + e.message);
+    }
+  }
+
+  // Optional Properties — log a warning so the operator knows which
+  // dashboard features will silently degrade if they stay unset.
+  const optional = [
+    [PROP.metaSystemToken, 'live followers / organic-paid reach / Ads will be disabled'],
+    [PROP.adminEmail,      'bug-report emails will not be sent'],
+    ['PORTFOLIO',          'will default to "ttm" (rename your shared tabs to <portfolio>-db-<plat>)']
+  ];
+  optional.forEach(function (pair) {
+    if (!props_().getProperty(pair[0])) Logger.log('⚠️ ' + pair[0] + ' not set — ' + pair[1] + '.');
+  });
+
   const raw = props_().getProperty(PROP.clients);
-  if (!raw) { Logger.log('⚠️ CLIENTS not set - picker will be empty.'); return; }
+  if (!raw) { Logger.log('⚠️ CLIENTS not set — picker will be empty.'); return; }
   let arr;
   try { arr = JSON.parse(raw); }
   catch (e) { throw new Error('CLIENTS is not valid JSON: ' + e.message); }
