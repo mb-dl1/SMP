@@ -1287,6 +1287,33 @@ function getClients(token) {
     idsByPlatform[p] = ids;
   });
 
+  // Single read of every sheet name in the workbook — used below to test
+  // whether a client has per-client follower / audience / competitors tabs.
+  // O(1) lookups per client instead of one getSheetByName call per check.
+  const tabNames = new Set();
+  try {
+    getMainSs_().getSheets().forEach(s => tabNames.add(s.getName()));
+  } catch (_) { /* silent */ }
+
+  // Cross-reference the shared portfolio audience tab once so per-client
+  // membership checks don't re-scan it 13 times.
+  const audienceClientIds = { fb: new Set(), ig: new Set() };
+  PLATFORMS.forEach(p => {
+    try {
+      const sheet = getMainSs_().getSheetByName(audienceDbTab_(p));
+      if (!sheet) return;
+      const lr = sheet.getLastRow();
+      if (lr < 1) return;
+      const colA = sheet.getRange(1, 1, lr, 1).getValues();
+      colA.forEach(row => {
+        const cell = String(row[0] == null ? '' : row[0]).trim();
+        if (cell.toLowerCase().indexOf('sep=') !== 0) return;
+        const id = cell.substring(4).replace(/^[,;\s]+/, '').trim().toLowerCase();
+        if (id) audienceClientIds[p].add(id);
+      });
+    } catch (_) { /* silent */ }
+  });
+
   return getClientsConfig_()
     .filter(c => c && c.id && c.name)
     .filter(c => unrestricted || allowedIds.indexOf(c.id) >= 0)
@@ -1295,15 +1322,44 @@ function getClients(token) {
       // content tabs), not the Graph API ids.
       const fbId = String(c.fbExportId || c.fbPageId     || '').trim();
       const igId = String(c.igExportId || c.igBusinessId || '').trim();
-      const platforms = {
-        fb: !!fbId && idsByPlatform.fb.has(fbId),
-        ig: !!igId && idsByPlatform.ig.has(igId)
+      const slug = String(c.slug || c.id || '').trim();
+      const hasAds = (Array.isArray(c.adAccountIds) && c.adAccountIds.filter(Boolean).length > 0) ||
+                     !!c.adAccountId;
+
+      const cands = [c.id, c.slug, c.fbExportId, c.fbPageId, c.igExportId, c.igBusinessId]
+                      .map(x => String(x == null ? '' : x).trim().toLowerCase())
+                      .filter(Boolean);
+      const fbHasAud = cands.some(x => audienceClientIds.fb.has(x));
+      const igHasAud = cands.some(x => audienceClientIds.ig.has(x));
+
+      // Per-source signals — what data sources we actually have for each
+      // platform. The UI can light up the platform dot whenever ANY of
+      // these is true.
+      const fbSources = {
+        content:    !!fbId && idsByPlatform.fb.has(fbId),
+        followers:  !!slug && tabNames.has(slug + TAB_SUFFIX.fb.followers),
+        audience:   !!slug && tabNames.has(slug + TAB_SUFFIX.fb.audience) || fbHasAud,
+        competitors:!!slug && tabNames.has(slug + TAB_SUFFIX.fb.competitors),
+        ads:        hasAds        // ad accounts span both platforms in practice
       };
+      const igSources = {
+        content:    !!igId && idsByPlatform.ig.has(igId),
+        followers:  !!slug && tabNames.has(slug + TAB_SUFFIX.ig.followers),
+        audience:   !!slug && tabNames.has(slug + TAB_SUFFIX.ig.audience) || igHasAud,
+        competitors:!!slug && tabNames.has(slug + TAB_SUFFIX.ig.competitors),
+        ads:        hasAds
+      };
+      const fbAny = Object.keys(fbSources).some(k => fbSources[k]);
+      const igAny = Object.keys(igSources).some(k => igSources[k]);
+
       return {
         id:        c.id,
         name:      c.name,
-        platforms: platforms,
-        connected: platforms.fb || platforms.ig
+        platforms: { fb: fbAny, ig: igAny },
+        // Per-source detail so the frontend can render richer state
+        // (e.g. "Ads only" chip) without re-querying the backend.
+        sources:   { fb: fbSources, ig: igSources },
+        connected: fbAny || igAny
       };
     });
 }

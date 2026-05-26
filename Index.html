@@ -758,6 +758,7 @@ body.has-client #clientPicker{display:none;}
 .cp-plat.on{color:#34d399;background:rgba(16,185,129,0.10);border-color:rgba(16,185,129,0.28);}
 .cp-plat.on svg{opacity:1;}
 .cp-plat.off{opacity:.55;}
+.cp-tag-ads{display:inline-block;margin-top:4px;font-size:9px;font-weight:700;letter-spacing:.6px;padding:3px 8px;border-radius:999px;border:1px solid rgba(234,88,12,0.28);background:rgba(234,88,12,0.10);color:#fb923c;align-self:flex-start;}
 .cp-empty{padding:48px;text-align:center;color:var(--sub);font-size:13px;line-height:1.75;}
 .cp-empty strong{color:var(--text);}
 .cp-empty code{background:var(--light);padding:2px 6px;border-radius:5px;font-family:'JetBrains Mono',monospace;font-size:11px;color:#a5b4fc;}
@@ -2030,21 +2031,44 @@ function renderClientPicker(){
   }
   grid.innerHTML=CLIENTS.map(function(c){
     var pf=c.platforms||{fb:!!c.connected,ig:false};
+    var sources = c.sources || { fb:{}, ig:{} };
+    // Build a per-platform tooltip listing the data sources we actually have.
+    function srcLabel(s){
+      var bits=[];
+      if(s.content)     bits.push('content');
+      if(s.followers)   bits.push('followers');
+      if(s.audience)    bits.push('audience');
+      if(s.competitors) bits.push('competitors');
+      if(s.ads)         bits.push('ads');
+      return bits.length ? bits.join(' + ') : 'în așteptare';
+    }
     var fbCls=pf.fb?'on':'off', igCls=pf.ig?'on':'off';
+    var fbTitle = 'Facebook · ' + srcLabel(sources.fb||{});
+    var igTitle = 'Instagram · ' + srcLabel(sources.ig||{});
     var platRow=
       '<div class="cp-platforms">'+
-        '<span class="cp-plat '+fbCls+'" title="Facebook '+(pf.fb?'conectat':'în așteptare')+'">'+
+        '<span class="cp-plat '+fbCls+'" title="'+_esc(fbTitle)+'">'+
           '<svg viewBox="0 0 24 24" width="11" height="11"><path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/></svg>'+
           'FB'+
         '</span>'+
-        '<span class="cp-plat '+igCls+'" title="Instagram '+(pf.ig?'conectat':'în așteptare')+'">'+
+        '<span class="cp-plat '+igCls+'" title="'+_esc(igTitle)+'">'+
           '<svg viewBox="0 0 24 24" width="11" height="11"><path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zM12 0C8.741 0 8.333.014 7.053.072 2.695.272.273 2.69.073 7.052.014 8.333 0 8.741 0 12c0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98C8.333 23.986 8.741 24 12 24c3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98C15.668.014 15.259 0 12 0zm0 5.838a6.162 6.162 0 100 12.324 6.162 6.162 0 000-12.324zM12 16a4 4 0 110-8 4 4 0 010 8zm6.406-11.845a1.44 1.44 0 100 2.881 1.44 1.44 0 000-2.881z"/></svg>'+
           'IG'+
         '</span>'+
       '</div>';
+    // "Ads only" chip when the only signal is an ad account (no content / fl
+    // / audience / competitors on either platform). Honest about why the
+    // platform dot is green.
+    var anyOrganic = ['content','followers','audience','competitors'].some(function(k){
+      return (sources.fb && sources.fb[k]) || (sources.ig && sources.ig[k]);
+    });
+    var adsOnlyChip = (!anyOrganic && (sources.fb && sources.fb.ads))
+      ? '<span class="cp-tag-ads" title="Doar Ads — niciun export de conținut sau follower data pentru acest client">Ads only</span>'
+      : '';
     return '<div class="cp-card" data-client-id="'+_esc(c.id)+'">'+
              '<div class="cp-name">'+_esc(c.name)+'</div>'+
              platRow+
+             adsOnlyChip+
            '</div>';
   }).join('');
   grid.querySelectorAll('.cp-card').forEach(function(card){
