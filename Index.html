@@ -1364,7 +1364,7 @@ var CURRENT_DATA=null;
   if(roleEl) roleEl.textContent=label;
 })();
 (function(){var saved=localStorage.getItem('mb_theme');if(saved==='light'){isDark=false;document.documentElement.setAttribute('data-theme','light');document.getElementById('toggleTrack').classList.remove('on');}else{isDark=true;document.getElementById('toggleTrack').classList.add('on');}})();
-document.getElementById('themeSwitch').addEventListener('click',function(){isDark=!isDark;document.documentElement.setAttribute('data-theme',isDark?'dark':'light');document.getElementById('toggleTrack').classList.toggle('on',isDark);try{localStorage.setItem('mb_theme',isDark?'dark':'light');}catch(e){}});
+document.getElementById('themeSwitch').addEventListener('click',function(){isDark=!isDark;document.documentElement.setAttribute('data-theme',isDark?'dark':'light');document.getElementById('toggleTrack').classList.toggle('on',isDark);try{localStorage.setItem('mb_theme',isDark?'dark':'light');}catch(e){} _audit('UI_THEME_TOGGLE', isDark?'dark':'light');});
 
 function pad2(n){return (n<10?'0':'')+n;}
 function fmtDMY(d){return pad2(d.getDate())+'/'+pad2(d.getMonth()+1)+'/'+d.getFullYear();}
@@ -1871,6 +1871,30 @@ function getFilters(){var ds=document.getElementById('dateStart').value||'';var 
 })();
 
 function _token(){return localStorage.getItem('dash_token')||'';}
+
+// Fire-and-forget UI event audit. The backend whitelists `action`, so an
+// unknown string is silently dropped — but to avoid noise, only call this
+// for discrete user actions (clicks, state changes), never for hover /
+// mousemove / keystroke events.
+function _audit(action, details){
+  try {
+    if(typeof google === 'undefined' || !google.script || !google.script.run) return;
+    var token = _token();
+    if(!token) return;          // not logged in yet — skip silently
+    var ctx = {
+      client:   window.ACTIVE_CLIENT || '',
+      platform: window.ACTIVE_PLATFORM || '',
+      period:   (function(){
+        try { var f = getFilters(); return (f.dateStart || 'alltime') + '..' + (f.dateEnd || ''); }
+        catch(_){ return ''; }
+      })()
+    };
+    google.script.run
+      .withSuccessHandler(function(){})
+      .withFailureHandler(function(){})    // silent on failure — audit is best-effort
+      .logUiEvent(token, action, details == null ? '' : String(details), ctx);
+  } catch(_) {}
+}
 var ACTIVE_CLIENT=null;
 var ACTIVE_PLATFORM='fb';
 var CLIENTS=[];
@@ -1918,8 +1942,10 @@ function switchPlatform(p){
   var pf=c.platforms||{};
   if(!pf[p]) return;                          // refuse to switch to a disconnected platform
   if(ACTIVE_PLATFORM===p) return;
+  var prevPlat = ACTIVE_PLATFORM;
   ACTIVE_PLATFORM=p;
   try{localStorage.setItem('dash_platform_'+ACTIVE_CLIENT, p);}catch(e){}
+  _audit('UI_PLATFORM_SWITCH', prevPlat + '→' + p);
   applyPlatformPills(c);
   CURRENT_DATA=null;
   if(STATIC_MODULES[ACTIVE_MODULE]) renderActiveModule(null);
@@ -1952,8 +1978,10 @@ function renderModuleTabs(){
 }
 function selectModule(id){
   if(!MODULES.some(function(m){return m.id===id;}))id='content';
+  var prev = ACTIVE_MODULE;
   ACTIVE_MODULE=id;
   if(ACTIVE_CLIENT){try{localStorage.setItem('dash_module_'+ACTIVE_CLIENT,id);}catch(e){}}
+  if(prev !== id) _audit('UI_MODULE_SWITCH', prev + '→' + id);
   renderModuleTabs();
   document.body.classList.toggle('module-no-filters', !!STATIC_MODULES[id]);
   if(STATIC_MODULES[id]){renderActiveModule(null);}
@@ -2037,7 +2065,9 @@ function _safeHref(u){
 function selectClient(id){
   var client=CLIENTS.find(function(c){return c.id===id;});
   if(!client)return;
+  var prev = ACTIVE_CLIENT;
   ACTIVE_CLIENT=id;
+  if(prev !== id) _audit('UI_CLIENT_SWITCH', (prev || '∅') + '→' + id);
   // Restore the last platform picked for this client; otherwise fall back to
   // the first platform the client has connected.
   var pf=client.platforms||{};
@@ -3929,6 +3959,7 @@ function renderReportsModule(){
 
 function downloadCSV(){
   if(!CURRENT_DATA||!CURRENT_DATA.top10)return;
+  _audit('UI_CSV_DOWNLOAD', 'top10·rows=' + CURRENT_DATA.top10.length);
   var rows=[["Rank","Pagina","Data","Country","Reach","Views","Link Clicks","Engagement Rate %","Link"]];
   CURRENT_DATA.top10.forEach(function(p,i){rows.push([i+1,p.pagina,p.data,p.country,p.reach,p.views,p.linkClicks,p.engagementRate.toFixed(2),p.link]);});
   function esc(v){var s=v==null?'':String(v);return /[",\n\r]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;}
@@ -4266,6 +4297,7 @@ function setShortcut(period){
     document.getElementById('dateEnd').value=end?fmtDMY(end):'';
   }
   document.querySelectorAll('.shortcut-btn').forEach(function(btn){btn.classList.toggle('active',btn.getAttribute('data-period')===period);});
+  _audit('UI_PERIOD_PRESET', period);
   loadData();
 }
 function clearActiveShortcut(){document.querySelectorAll('.shortcut-btn').forEach(function(btn){btn.classList.remove('active');});}
@@ -4278,6 +4310,8 @@ document.querySelectorAll('.shortcut-btn').forEach(function(btn){btn.addEventLis
 // Buton Search principal
 document.getElementById('btnSearch').addEventListener('click', function() {
   clearActiveShortcut();
+  var f = getFilters();
+  _audit('UI_PERIOD_CUSTOM', (f.dateStart || '') + '..' + (f.dateEnd || ''));
   loadData();
 });
 
@@ -4296,6 +4330,7 @@ document.getElementById('btnRefreshDB').addEventListener('click', function(){
   var btn=document.getElementById('btnRefreshDB');
   btn.classList.add('spinning');
   window._onRefreshDone=function(){btn.classList.remove('spinning');};
+  _audit('UI_REFRESH_CLICK', ACTIVE_MODULE || '');
   loadData();
 });
 
@@ -4340,9 +4375,11 @@ document.getElementById('sbToggle').addEventListener('click',function(){
   var isM=window.innerWidth<=768;
   if(isM){
     document.body.classList.toggle('sb-open');
+    _audit('UI_SIDEBAR_TOGGLE', document.body.classList.contains('sb-open') ? 'mobile-open' : 'mobile-closed');
   } else {
     var expanded = document.body.classList.toggle('sb-expanded');
     try{ localStorage.setItem('sb_state', expanded ? 'expanded' : 'collapsed'); }catch(e){}
+    _audit('UI_SIDEBAR_TOGGLE', expanded ? 'expanded' : 'collapsed');
   }
 });
 document.getElementById('sbBackdrop').addEventListener('click',function(){document.body.classList.remove('sb-open');});
@@ -4363,6 +4400,7 @@ document.getElementById('btnSwitchClient').addEventListener('click',function(){
 setTimeout(function(){
   window._initCalendars && window._initCalendars();
   initClients();
+  _audit('UI_PAGE_LOAD', (navigator.userAgent || '').slice(0, 120));
 }, 300);
 
 /* ══════════════════════════════════════════════
@@ -4408,6 +4446,7 @@ function openBugModal(){
   var btn=document.getElementById('bugSubmit');
   btn.disabled=false; btn.textContent='Trimite raportul'; btn.classList.remove('success');
   m.classList.add('show'); m.setAttribute('aria-hidden','false');
+  _audit('UI_BUG_MODAL_OPEN', (ACTIVE_CLIENT||'∅') + '/' + (ACTIVE_MODULE||'∅'));
   setTimeout(function(){var ta=document.getElementById('bugDescription'); if(ta){ta.focus();}},60);
 }
 function closeBugModal(){

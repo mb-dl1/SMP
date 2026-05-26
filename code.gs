@@ -1818,6 +1818,10 @@ function getDashboardData(filters, token, clientId, platform) {
     postTypes:  COL.tip     != null ? uniqueList_(rows.map(r => normalizePostType_(r[COL.tip])), ['Tip']) : ['Toate'],
     dbLastUpdate: maxDate ? Utilities.formatDate(maxDate, tz, 'dd/MM/yyyy') : ''
   };
+  const extraFilters = [];
+  if (filters && filters.country  && filters.country  !== 'Toate') extraFilters.push('country=' + filters.country);
+  if (filters && filters.postType && filters.postType !== 'Toate') extraFilters.push('postType=' + filters.postType);
+  if (filters && filters.trigger) extraFilters.push('trigger=' + filters.trigger);
   writeAuditLog({
     session:  sessionFingerprint_(token),
     username: v.username,
@@ -1827,7 +1831,8 @@ function getDashboardData(filters, token, clientId, platform) {
     platform: plat,
     tabs:     contentDbTab_(plat),
     period:   (filters && filters.dateStart ? filters.dateStart : 'alltime') + '..' + (filters && filters.dateEnd ? filters.dateEnd : ''),
-    details:  'rows=' + rows.length + ' filtered=' + filtered.length + ' dur=' + (Date.now() - _t0) + 'ms'
+    details:  'rows=' + rows.length + ' filtered=' + filtered.length + ' dur=' + (Date.now() - _t0) + 'ms' +
+              (extraFilters.length ? ' ' + extraFilters.join(' ') : '')
   });
   return result;
 }
@@ -3146,7 +3151,7 @@ function writeAuditLog(entry) {
     ]);
     const lr = sheet.getLastRow();
     sheet.getRange(lr, 1, 1, AUDIT_HEADERS.length).setBackground(lr % 2 === 0 ? '#f8f9ff' : '#ffffff');
-    const colorMap = {
+    const colorMap = Object.assign({
       LOGIN:           '#059669',
       LOGOUT:          '#0891b2',
       LOGIN_FAIL:      '#dc2626',
@@ -3155,7 +3160,7 @@ function writeAuditLog(entry) {
       ADS_FETCH:       '#ea580c',
       COMP_ADD:        '#16a34a',
       BUG_REPORT:      '#d97706'
-    };
+    }, UI_AUDIT_ACTIONS || {});
     if (colorMap[entry.action]) {
       sheet.getRange(lr, 5).setFontColor(colorMap[entry.action]).setFontWeight('bold');
     }
@@ -3166,6 +3171,55 @@ function writeAuditLog(entry) {
   } catch (e) {
     Logger.log('AuditLog error: ' + e.message);
   }
+}
+
+// Public, token-gated endpoint for frontend UI events that don't trigger
+// a data fetch (module switch, theme toggle, calendar open, etc.). The
+// action is checked against a whitelist so a compromised client can't
+// spam arbitrary entries into the audit log.
+//
+// Fire-and-forget from the frontend — the UI doesn't wait on the response.
+const UI_AUDIT_ACTIONS = {
+  UI_MODULE_SWITCH:   '#6366f1',
+  UI_CLIENT_SWITCH:   '#0ea5e9',
+  UI_PLATFORM_SWITCH: '#6366f1',
+  UI_PERIOD_PRESET:   '#0d9488',
+  UI_PERIOD_CUSTOM:   '#0d9488',
+  UI_REFRESH_CLICK:   '#4f46e5',
+  UI_CSV_DOWNLOAD:    '#7c3aed',
+  UI_THEME_TOGGLE:    '#64748b',
+  UI_SIDEBAR_TOGGLE:  '#64748b',
+  UI_BUG_MODAL_OPEN:  '#d97706',
+  UI_CALENDAR_OPEN:   '#64748b',
+  UI_COMP_FORM_OPEN:  '#16a34a',
+  UI_PAGE_LOAD:       '#6366f1'
+};
+
+function logUiEvent(token, action, details, context) {
+  // Soft-validate: if the token is missing or expired we silently drop
+  // the event instead of throwing — UI events are fire-and-forget and
+  // shouldn't surface RPC failures to the operator.
+  let v = null;
+  try { v = validateToken(token); } catch (_) { /* ignore */ }
+  if (!v) return { ok: false };
+  if (typeof action !== 'string' || !UI_AUDIT_ACTIONS[action]) return { ok: false };
+  // Truncate strings hard so a buggy/malicious client can't blow up the
+  // sheet with a 100kB Details cell.
+  function trunc(s) {
+    return String(s == null ? '' : s).slice(0, 500);
+  }
+  context = context || {};
+  writeAuditLog({
+    session:  sessionFingerprint_(token),
+    username: v.username,
+    role:     v.role,
+    action:   action,
+    client:   trunc(context.client),
+    platform: trunc(context.platform),
+    period:   trunc(context.period),
+    details:  trunc(details)
+  });
+  return { ok: true };
 }
 
 // Editor helper: dump the latest 20 audit-log entries to the execution
