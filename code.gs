@@ -543,23 +543,47 @@ function _fetchAdAccountInsights_(actId, timeRange, token) {
   }
 
   // ── Top campaigns ──────────────────────────────────────
+  // Campaign-level fields mirror the account-level enrichment so per-
+  // campaign verdicts (Performant / Atenție / Slab) can be derived
+  // from frequency + actions in addition to the basic perf metrics.
+  // attr (attribution windows) is intentionally NOT included here —
+  // it tends to inflate per-campaign error rates on accounts whose
+  // BM-level attribution is locked.
+  const cmpFields = !usedFallback
+    ? 'campaign_id,campaign_name,spend,impressions,reach,clicks,ctr,cpm,frequency,actions,action_values'
+    : 'campaign_name,spend,impressions,reach,clicks,ctr,cpm';
   const urlCmp = 'https://graph.facebook.com/' + v + '/' + actId +
-                 '/insights?fields=campaign_name,spend,impressions,reach,clicks,ctr,cpm' +
+                 '/insights?fields=' + cmpFields +
                  '&time_range=' + timeRange + '&level=campaign&limit=200' + auth;
   const respCmp = fetchWithRetry_(urlCmp, { muteHttpExceptions: true });
   let campaigns = [];
   if (respCmp && respCmp.getResponseCode() === 200) {
     campaigns = (JSON.parse(respCmp.getContentText()).data || []).map(function (c) {
+      const sp  = Number(c.spend)       || 0;
+      const imp = Number(c.impressions) || 0;
+      const cls = Number(c.clicks)      || 0;
+      const lpv = _actionValue_(c.actions, 'landing_page_view');
+      const lc  = _actionValue_(c.actions, 'link_click');
+      const pu  = _purchaseCount_(c.actions);
+      const pv  = _purchaseValue_(c.action_values);
       return {
+        campaignId:      String(c.campaign_id || ''),
         name:            String(c.campaign_name || '(unnamed)'),
         accountId:       actId,
         accountCurrency: totals.currency,
-        spend:           Number(c.spend)       || 0,
-        impressions:     Number(c.impressions) || 0,
-        reach:           Number(c.reach)       || 0,
-        clicks:          Number(c.clicks)      || 0,
-        ctr:             Number(c.ctr)         || 0,
-        cpm:             Number(c.cpm)         || 0
+        spend:           sp,
+        impressions:     imp,
+        reach:           Number(c.reach)     || 0,
+        clicks:          cls,
+        ctr:             Number(c.ctr)       || 0,
+        cpm:             Number(c.cpm)       || 0,
+        frequency:       Number(c.frequency) || 0,
+        linkClicks:      lc,
+        landingPageViews:lpv,
+        purchases:       pu,
+        purchaseValue:   pv,
+        roas:            sp > 0 ? pv / sp : 0,
+        funnelLeakPct:   lc > 0 ? Math.max(0, (lc - lpv) / lc * 100) : 0
       };
     });
   }
@@ -654,27 +678,45 @@ function _fetchAdLevelData_(actId, timeRange, token) {
 
   if (!ads.length) return [];
 
-  // Keep top-100 by spend for the creative batch (URL length limit).
+  // Keep top-100 by spend for the creative batch.
   ads.sort(function (a, b) { return b.spend - a.spend; });
   ads = ads.slice(0, 100);
 
-  // Batch creative lookup via /?ids=...
-  const adIds = ads.map(function (a) { return a.adId; }).join(',');
-  const urlCr = 'https://graph.facebook.com/' + v + '/?ids=' + encodeURIComponent(adIds) +
-                '&fields=creative{thumbnail_url,image_url,image_hash,video_id,object_story_spec}' + auth;
-  const respCr = fetchWithRetry_(urlCr, { muteHttpExceptions: true });
-  if (respCr && respCr.getResponseCode() === 200) {
-    const byId = JSON.parse(respCr.getContentText()) || {};
-    ads.forEach(function (a) {
-      const entry = byId[a.adId];
-      if (entry && entry.creative) {
-        a.thumbnail = String(entry.creative.thumbnail_url || entry.creative.image_url || '');
-        a.imageHash = String(entry.creative.image_hash || '');
-        a.videoId   = String(entry.creative.video_id   || '');
+  // Batch creative lookup via /?ids=... Apps Script's UrlFetchApp caps
+  // URLs at ~2KB, and the access token alone is ~200 chars; with the
+  // fields spec + each ad id at ~18 chars we comfortably fit 25 ids per
+  // request. Each chunk is independently try/catched so a single bad
+  // batch (URL malformation, transient API hiccup, one bogus id) doesn't
+  // wipe out the thumbnails for the whole account.
+  const CHUNK = 25;
+  for (let i = 0; i < ads.length; i += CHUNK) {
+    const chunk = ads.slice(i, i + CHUNK);
+    const adIds = chunk.map(function (a) { return a.adId; }).join(',');
+    const urlCr = 'https://graph.facebook.com/' + v + '/?ids=' + encodeURIComponent(adIds) +
+                  '&fields=creative{thumbnail_url,image_url,image_hash,video_id,object_story_spec}' + auth;
+    try {
+      const respCr = fetchWithRetry_(urlCr, { muteHttpExceptions: true });
+      if (respCr && respCr.getResponseCode() === 200) {
+        const byId = JSON.parse(respCr.getContentText()) || {};
+        chunk.forEach(function (a) {
+          const entry = byId[a.adId];
+          if (entry && entry.creative) {
+            a.thumbnail = String(entry.creative.thumbnail_url || entry.creative.image_url || '');
+            a.imageHash = String(entry.creative.image_hash || '');
+            a.videoId   = String(entry.creative.video_id   || '');
+          }
+        });
+      } else {
+        Logger.log('  ads creative lookup ' + actId + ' chunk ' + i + ' HTTP ' +
+                   (respCr ? respCr.getResponseCode() : 'no-response') +
+                   ': ' + (respCr ? respCr.getContentText().substring(0, 200) : ''));
       }
-    });
-  } else {
-    Logger.log('  ads creative lookup ' + actId + ' HTTP ' + (respCr ? respCr.getResponseCode() : 'no-response'));
+    } catch (e) {
+      // UrlFetchApp throws on URL-length violations and a handful of
+      // other malformed-input cases (it's not a normal HTTP error path).
+      // Swallow + log so the rest of the account still gets thumbnails.
+      Logger.log('  ads creative lookup ' + actId + ' chunk ' + i + ' threw: ' + e.message);
+    }
   }
 
   return ads;
@@ -746,6 +788,130 @@ function _detectFatigue_(ads, accountTotals) {
   }).sort(function (a, b) { return b.fatigueScore - a.fatigueScore; });
 }
 
+// ── Per-campaign verdict + specific recommendations ──────
+// Looks at each top campaign and answers the question the operator
+// actually wants: "is this campaign working, and what should I do?"
+//
+// Verdict rules (in order of severity; first match wins):
+//   ❌ Slab        ROAS < 1.5× (with purchases > 5), OR funnel-leak > 40%,
+//                 OR (CTR < baseline×0.5 AND impressions > 5000)
+//   ⚠️ Atenție   Frequency > 3, OR CTR < baseline×0.8, OR ROAS 1.5-2,
+//                 OR funnel-leak > 25%, OR CPM > baseline×1.5
+//   ✅ Performant CTR > baseline×1.2 AND (ROAS > 2 OR no purchase data)
+//                 AND frequency < 3
+//   ◆ Neutru    everything else (data is fine, no strong signal)
+//
+// Each campaign gets 1–3 concrete recommendations grounded in its own
+// numbers — never a generic platitude.
+function _analyzeCampaign_(c, baseline) {
+  const issues = [];
+  const wins   = [];
+  const recs   = [];
+  const hasPurchaseData = c.purchases > 0;
+
+  // Frequency
+  if (c.frequency > 3) {
+    issues.push('freq');
+    recs.push({
+      type: 'fatigue',
+      text: 'Frecvența este ' + c.frequency.toFixed(2) + ' (>3). Audiența vede aceleași anunțuri repetat — pauzează creative-urile vechi și introdu 2-3 variante noi.'
+    });
+  } else if (c.frequency >= 1 && c.frequency < 2) {
+    wins.push('freq-healthy');
+  }
+
+  // CTR vs baseline
+  if (baseline.ctr > 0 && c.impressions >= 5000) {
+    if (c.ctr < baseline.ctr * 0.5) {
+      issues.push('ctr-very-low');
+      recs.push({
+        type: 'creative',
+        text: 'CTR ' + c.ctr.toFixed(2) + '% — sub jumătate din media contului (' + baseline.ctr.toFixed(2) + '%). Creative-ul nu rezonează: schimbă hook-ul video / primul frame al imaginii și copy-ul principal.'
+      });
+    } else if (c.ctr < baseline.ctr * 0.8) {
+      issues.push('ctr-low');
+      recs.push({
+        type: 'creative',
+        text: 'CTR ' + c.ctr.toFixed(2) + '% sub media contului (' + baseline.ctr.toFixed(2) + '%). Testează un hook mai puternic în primele 3 secunde sau un copy cu beneficiu direct.'
+      });
+    } else if (c.ctr > baseline.ctr * 1.2) {
+      wins.push('ctr-high');
+    }
+  }
+
+  // CPM
+  if (baseline.cpm > 0 && c.cpm > baseline.cpm * 1.5 && c.impressions >= 5000) {
+    issues.push('cpm-high');
+    recs.push({
+      type: 'audience',
+      text: 'CPM ' + c.cpm.toFixed(2) + ' este cu peste 50% mai scump ca media contului. Audiența e probabil suprasaturată sau prea îngustă — extinde targeting-ul sau exclude segmentele cu engagement scăzut.'
+    });
+  }
+
+  // ROAS / purchases
+  if (hasPurchaseData) {
+    if (c.roas < 1.5 && c.purchases >= 5) {
+      issues.push('roas-bad');
+      recs.push({
+        type: 'roas',
+        text: 'ROAS ' + c.roas.toFixed(2) + '× — sub pragul de breakeven (~2×). Pauzează campania sau redu bugetul; investește în campanii cu ROAS > 2.5×.'
+      });
+    } else if (c.roas < 2 && c.purchases >= 5) {
+      issues.push('roas-low');
+      recs.push({
+        type: 'roas',
+        text: 'ROAS ' + c.roas.toFixed(2) + '× — marginal profitabil. Optimizează către conversie de valoare mai mare sau retește o audiență warm.'
+      });
+    } else if (c.roas > 3) {
+      wins.push('roas-strong');
+    }
+  }
+
+  // Funnel leak
+  if (c.linkClicks >= 50 && c.funnelLeakPct > 40) {
+    issues.push('funnel-bad');
+    recs.push({
+      type: 'landing',
+      text: c.funnelLeakPct.toFixed(0) + '% din click-uri nu ajung la landing page. Verifică viteza site-ului (LCP < 2.5s), redirect-urile și că Pixel-ul fires <code>PageView</code>.'
+    });
+  } else if (c.linkClicks >= 50 && c.funnelLeakPct > 25) {
+    issues.push('funnel-warn');
+    recs.push({
+      type: 'landing',
+      text: 'Pierdere click→LPV de ' + c.funnelLeakPct.toFixed(0) + '%. Acceptabil pe mobile, dar verifică LCP.'
+    });
+  }
+
+  // Verdict
+  let verdict;
+  if (issues.some(function (x) { return x.indexOf('bad') >= 0 || x === 'ctr-very-low'; })) verdict = 'bad';
+  else if (issues.length >= 1) verdict = 'warn';
+  else if (wins.length >= 2 || (wins.indexOf('ctr-high') >= 0 && (wins.indexOf('roas-strong') >= 0 || !hasPurchaseData))) verdict = 'good';
+  else verdict = 'neutral';
+
+  // No issues → 1 positive note instead of an empty rec list.
+  if (!recs.length) {
+    if (verdict === 'good') {
+      recs.push({
+        type: 'scale',
+        text: 'Performanța este bună' + (wins.indexOf('ctr-high') >= 0 ? ' (CTR peste medie)' : '') + (wins.indexOf('roas-strong') >= 0 ? ' (ROAS > 3×)' : '') + '. Crește bugetul cu 20–30% și monitorizează ca frecvența să rămână sub 3.'
+      });
+    } else {
+      recs.push({
+        type: 'monitor',
+        text: 'Metrici stabile, fără semnale critice. Continuă monitorizarea și pregătește 1-2 creative noi pentru testare A/B în următoarele 2 săptămâni.'
+      });
+    }
+  }
+
+  return {
+    verdict:    verdict,
+    issueCount: issues.length,
+    winCount:   wins.length,
+    recommendations: recs.slice(0, 3)
+  };
+}
+
 // ── Creative library aggregator ───────────────────────────
 // Groups ads by their creative identity — primarily image_hash for
 // static, video_id for video, with name fallback when neither is
@@ -789,6 +955,37 @@ function _groupCreatives_(ads) {
     });
     return g;
   }).sort(function (a, b) { return b.spend - a.spend; });
+}
+
+// Tag each creative-library row with a verdict relative to the account
+// baseline CTR. Called after _groupCreatives_ so the analysis has the
+// summed CTR/spend already. Only creatives with material spend get a
+// strong verdict — small spenders are tagged as 'new' to signal they
+// haven't accumulated enough signal yet for a real call.
+function _annotateCreatives_(library, baselineCtr, totalSpend) {
+  const minSpend = Math.max(50, totalSpend * 0.02);   // 2% of total or 50 units
+  return library.map(function (g) {
+    let verdict = 'neutral', label = 'Monitorizează';
+    if (g.spend < minSpend) {
+      verdict = 'new';
+      label   = 'Insuficient data';
+    } else if (baselineCtr > 0 && g.ctr > baselineCtr * 1.3) {
+      verdict = 'scale';
+      label   = 'Scalează';
+    } else if (baselineCtr > 0 && g.ctr < baselineCtr * 0.6) {
+      verdict = 'replace';
+      label   = 'Înlocuiește';
+    } else if (baselineCtr > 0 && g.ctr < baselineCtr * 0.85) {
+      verdict = 'watch';
+      label   = 'Atenție';
+    }
+    return Object.assign({}, g, {
+      verdict:      verdict,
+      verdictLabel: label,
+      // Human-readable type — no more 🔄 emoji confusion.
+      typeLabel:    g.type === 'video' ? 'Video' : (g.type === 'image' ? 'Imagine' : 'Dinamic')
+    });
+  });
 }
 
 // ── Budget pacing ─────────────────────────────────────────
@@ -981,7 +1178,7 @@ function getAdsData_(client, platform, filters) {
     // Cache key carries a schema version so deploys that change the
     // response shape (or the upstream request) don't serve stale rows
     // from before the change. Bump on every backend schema change.
-    const ck = 'ads_v3_' + (client.id || 'x') + '_' + since + '_' + until + '_' + ids.join(',');
+    const ck = 'ads_v5_' + (client.id || 'x') + '_' + since + '_' + until + '_' + ids.join(',');
     const cached = cache.get(ck);
     if (cached) {
       try {
@@ -998,11 +1195,19 @@ function getAdsData_(client, platform, filters) {
     const perAccount = ids.map(function (actId) {
       const r = _fetchAdAccountInsights_(actId, timeRange, token);
       if (!r.ok) return { accountId: actId, error: r.reason };
-      // Best-effort ad-level + budget data. Both return [] on failure so
-      // a partial-permission account still surfaces totals/trend even
-      // when the granular pulls fail.
-      const ads     = _fetchAdLevelData_(actId, timeRange, token);
-      const budgets = _fetchCampaignBudgets_(actId, token);
+      // Best-effort ad-level + budget data. Both return [] on failure
+      // AND any thrown exception is caught so a transient issue in one
+      // sub-call (rate limit, URL malformation, weird permissions edge)
+      // doesn't cascade into killing getAdsData_ entirely. We already
+      // saw "Invalid argument" from UrlFetchApp on a 40-id batch when
+      // CHUNK was 100 — this catch is the last line of defence even
+      // after the chunking fix.
+      let ads = [];
+      let budgets = [];
+      try { ads     = _fetchAdLevelData_(actId, timeRange, token); }
+      catch (e) { Logger.log('  ads-level ' + actId + ' threw: ' + e.message); }
+      try { budgets = _fetchCampaignBudgets_(actId, token); }
+      catch (e) { Logger.log('  ads-budget ' + actId + ' threw: ' + e.message); }
       return {
         accountId:    actId,
         currency:     r.totals.currency,
@@ -1255,7 +1460,23 @@ function getAdsData_(client, platform, filters) {
       });
     });
     const fatigueAds = _detectFatigue_(allAds, totals);
-    const creativeLibrary = _groupCreatives_(allAds).slice(0, 20);
+    const creativeLibrary = _annotateCreatives_(_groupCreatives_(allAds).slice(0, 20), totals.ctr, totals.spend);
+
+    // ── Per-campaign analysis ─────────────────────────────
+    // Each top-spend campaign gets a verdict + 1-3 specific recs. The
+    // baseline is the account-level totals so a campaign's CTR is
+    // compared against its own account's average, not a universal one.
+    // Top 10 by spend covers more than the top-5 table — operators
+    // need every active campaign judged, not just the biggest spenders.
+    const baseline = { ctr: totals.ctr, cpm: totals.cpm, frequency: totals.frequency };
+    const campaignVerdicts = allCampaigns
+      .slice(0)
+      .sort(function (a, b) { return b.spend - a.spend; })
+      .slice(0, 10)
+      .map(function (c) {
+        const analysis = _analyzeCampaign_(c, baseline);
+        return Object.assign({}, c, analysis);
+      });
 
     // ── Budget pacing across all accounts ─────────────────
     const allBudgets = [];
@@ -1270,13 +1491,14 @@ function getAdsData_(client, platform, filters) {
     // Snapshot is purposefully compact — only the high-signal fields,
     // capped lists — so token use stays bounded when Claude is wired up.
     const recommendations = _generateRecommendations_({
-      period:          { since: since, until: until },
-      totals:          totals,
-      formatBreakdown: formatBreakdown.slice(0, 5),
-      topCampaigns:    topCampaigns,
-      fatigueAds:      fatigueAds.slice(0, 8),
-      creativeLibrary: creativeLibrary.slice(0, 5),
-      budgetPacing:    budgetPacing
+      period:           { since: since, until: until },
+      totals:           totals,
+      formatBreakdown:  formatBreakdown.slice(0, 5),
+      topCampaigns:     topCampaigns,
+      fatigueAds:       fatigueAds.slice(0, 8),
+      creativeLibrary:  creativeLibrary.slice(0, 5),
+      campaignVerdicts: campaignVerdicts.slice(0, 8),
+      budgetPacing:     budgetPacing
     });
 
     // Strip the leading-underscore working fields from perAccount so the
@@ -1300,10 +1522,11 @@ function getAdsData_(client, platform, filters) {
       perAccount:      perAccountClean,
       mixedCurrencies: mixedCurrencies,
       // New in v2.1
-      fatigueAds:      fatigueAds.slice(0, 12),
-      creativeLibrary: creativeLibrary,
-      budgetPacing:    budgetPacing,
-      recommendations: recommendations,
+      fatigueAds:        fatigueAds.slice(0, 12),
+      creativeLibrary:   creativeLibrary,
+      campaignVerdicts:  campaignVerdicts,
+      budgetPacing:      budgetPacing,
+      recommendations:   recommendations,
       // Marker so the UI can show "AI" vs "Heuristic" badge on the recs card.
       recommendationsSource: (recommendations[0] && recommendations[0].source) || 'heuristic'
     };
