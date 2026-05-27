@@ -296,34 +296,204 @@ function _normalizeAdAccountId_(raw) {
   return id;
 }
 
+// Maps Meta's (publisher_platform, platform_position) breakdown pair to
+// the operator-facing format label (Reels / Stories / Feed / Carousel
+// substitutes / Search / Other). Both axes have to be considered because
+// "stream" can mean Reels on IG and Watch on FB, etc.
+function _adsFormatLabel_(publisher, position) {
+  const pub = String(publisher || '').toLowerCase();
+  const pos = String(position  || '').toLowerCase();
+  // Reels positions across platforms.
+  if (pos.indexOf('reels') >= 0)      return 'Reels';
+  // Stories positions.
+  if (pos.indexOf('story') >= 0)      return 'Stories';
+  if (pos === 'story_card')           return 'Stories';
+  // Marketplace / Search / Messenger
+  if (pos.indexOf('marketplace') >= 0)return 'Marketplace';
+  if (pos.indexOf('search') >= 0)     return 'Search';
+  if (pub === 'messenger')            return 'Messenger';
+  // Stream / Watch (in-stream video on FB).
+  if (pos.indexOf('stream') >= 0 || pos.indexOf('watch') >= 0) return 'In-stream video';
+  // Right column (FB desktop).
+  if (pos === 'right_hand_column')    return 'Right column';
+  // Feed-style positions (IG and FB).
+  if (pos.indexOf('feed') >= 0)       return 'Feed';
+  if (pos === 'explore' || pos === 'explore_home') return 'Explore';
+  // Audience Network catch-all.
+  if (pub === 'audience_network')     return 'Audience Network';
+  return pub ? (pub + ' / ' + (pos || 'other')) : 'Other';
+}
+
+// Attribution windows we always request. Each insight metric (purchases /
+// purchase_value / etc.) is returned with both the default value and a
+// per-window breakdown so the frontend can toggle without re-fetching.
+const ADS_ATTRIBUTION_WINDOWS = ['1d_click', '7d_click', '1d_view', '7d_view'];
+
+// Pluck a single action entry by `action_type` from the `actions` /
+// `action_values` / `purchase_roas` arrays Meta returns. Returns 0 (or
+// the requested window's value) when absent.
+function _actionValue_(actions, type, window) {
+  if (!Array.isArray(actions)) return 0;
+  for (let i = 0; i < actions.length; i++) {
+    const a = actions[i];
+    if (!a || a.action_type !== type) continue;
+    if (window && a[window] != null) return Number(a[window]) || 0;
+    return Number(a.value) || 0;
+  }
+  return 0;
+}
+
+// Purchase action types Meta surfaces — `omni_purchase` covers the
+// preferred unified definition; the fb-pixel-specific name appears on
+// older / native-only setups; `purchase` is the catch-all. We sum across
+// all three and rely on Meta to not double-count the same conversion.
+function _purchaseValue_(actions, window) {
+  const types = ['omni_purchase', 'offsite_conversion.fb_pixel_purchase', 'purchase'];
+  let v = 0;
+  types.forEach(function (t) { v += _actionValue_(actions, t, window); });
+  return v;
+}
+function _purchaseCount_(actions, window) {
+  return _purchaseValue_(actions, window);   // same shape, different array
+}
+
 function _fetchAdAccountInsights_(actId, timeRange, token) {
   // Fetch totals + daily series + top campaigns for ONE ad account.
-  // Returns { ok: true, totals, dailySeries, campaigns } or { ok: false, reason }.
+  // Returns { ok: true, totals, dailySeries, campaigns, formatBreakdown }
+  // or { ok: false, reason }.
+  //
+  // Robust path: the *enriched* totals request (with purchase_roas / video
+  // / action arrays / attribution windows) is tried first; if Meta rejects
+  // any of those fields/params for this account (some accounts lack Pixel
+  // perms, some token scopes are narrower), we fall back to the original
+  // baseline fields so the account still contributes its core KPIs.
   const v = metaApiVersion_();
   const auth = '&access_token=' + encodeURIComponent(token);
+  // Attribution windows are optional — JSON-array form per Meta docs.
+  // We do NOT set use_unified_attribution_setting=false anymore; that
+  // flag triggers 400s on accounts whose unified setting is locked.
+  const attr = '&action_attribution_windows=' +
+               encodeURIComponent(JSON.stringify(ADS_ATTRIBUTION_WINDOWS));
 
-  const urlAcct = 'https://graph.facebook.com/' + v + '/' + actId +
-                  '/insights?fields=spend,impressions,reach,clicks,cpm,cpc,ctr,frequency,account_currency' +
-                  '&time_range=' + timeRange + '&level=account' + auth;
-  const respAcct = fetchWithRetry_(urlAcct, { muteHttpExceptions: true });
-  if (!respAcct || respAcct.getResponseCode() !== 200) {
-    Logger.log('  ads totals ' + actId + ' HTTP ' + (respAcct ? respAcct.getResponseCode() : 'no-response') + ': ' +
-               (respAcct ? respAcct.getContentText().substring(0, 300) : ''));
-    return { ok: false, reason: 'api-error' };
+  // Enriched fields: purchase / video / action arrays.
+  // Baseline fields: only the v1 set, guaranteed to work on any account
+  // the token can read at all.
+  const enrichedFields = [
+    'spend', 'impressions', 'reach', 'clicks',
+    'cpm', 'cpc', 'ctr', 'frequency', 'account_currency',
+    'actions', 'action_values', 'purchase_roas',
+    'video_play_actions',
+    'video_3_sec_watched_actions',
+    'video_p25_watched_actions',
+    'video_p50_watched_actions',
+    'video_p75_watched_actions',
+    'video_p100_watched_actions'
+  ].join(',');
+  const baselineFields = 'spend,impressions,reach,clicks,cpm,cpc,ctr,frequency,account_currency';
+
+  function _try_(url) {
+    const r = fetchWithRetry_(url, { muteHttpExceptions: true });
+    if (!r) return { code: -1, body: '' };
+    return { code: r.getResponseCode(), body: r.getContentText() };
   }
-  const acct = ((JSON.parse(respAcct.getContentText()).data) || [])[0] || {};
+
+  // First attempt: enriched + attribution windows.
+  let attemptedEnriched = false, attemptedFallback = false;
+  let url1 = 'https://graph.facebook.com/' + v + '/' + actId +
+             '/insights?fields=' + enrichedFields +
+             '&time_range=' + timeRange + '&level=account' + attr + auth;
+  let r1 = _try_(url1);
+  attemptedEnriched = true;
+  let usedFallback = false;
+  let acctBody = null;
+  if (r1.code === 200) {
+    acctBody = r1.body;
+  } else {
+    Logger.log('  ads totals ' + actId + ' enriched HTTP ' + r1.code + ': ' + (r1.body || '').substring(0, 400));
+    // Fall back to the baseline set — no purchase/video data, but core KPIs still arrive.
+    const url2 = 'https://graph.facebook.com/' + v + '/' + actId +
+                 '/insights?fields=' + baselineFields +
+                 '&time_range=' + timeRange + '&level=account' + auth;
+    const r2 = _try_(url2);
+    attemptedFallback = true;
+    if (r2.code === 200) {
+      acctBody = r2.body;
+      usedFallback = true;
+    } else {
+      Logger.log('  ads totals ' + actId + ' baseline HTTP ' + r2.code + ': ' + (r2.body || '').substring(0, 400));
+      return { ok: false, reason: 'api-error' };
+    }
+  }
+  const acct = ((JSON.parse(acctBody).data) || [])[0] || {};
+
+  // Derived metrics from the action arrays — all default to 0 when the
+  // fallback path was taken (these fields simply aren't present).
+  const videoPlays   = _actionValue_(acct.video_play_actions, 'video_view');
+  const video3s      = _actionValue_(acct.video_3_sec_watched_actions, 'video_view');
+  const videoP25     = _actionValue_(acct.video_p25_watched_actions, 'video_view');
+  const videoP50     = _actionValue_(acct.video_p50_watched_actions, 'video_view');
+  const videoP75     = _actionValue_(acct.video_p75_watched_actions, 'video_view');
+  const videoP100    = _actionValue_(acct.video_p100_watched_actions, 'video_view');
+  const linkClicks   = _actionValue_(acct.actions, 'link_click');
+  const landingViews = _actionValue_(acct.actions, 'landing_page_view');
+  const purchases    = _purchaseCount_(acct.actions);
+  const purchaseValue= _purchaseValue_(acct.action_values);
+  // purchase_roas is its own array, indexed by action type.
+  const roasMeta = _actionValue_(acct.purchase_roas, 'omni_purchase') ||
+                   _actionValue_(acct.purchase_roas, 'offsite_conversion.fb_pixel_purchase') ||
+                   _actionValue_(acct.purchase_roas, 'purchase');
+  const impressions = Number(acct.impressions) || 0;
+
   const totals = {
-    spend:       Number(acct.spend)       || 0,
-    impressions: Number(acct.impressions) || 0,
-    reach:       Number(acct.reach)       || 0,
-    clicks:      Number(acct.clicks)      || 0,
-    cpm:         Number(acct.cpm)         || 0,
-    cpc:         Number(acct.cpc)         || 0,
-    ctr:         Number(acct.ctr)         || 0,
-    frequency:   Number(acct.frequency)   || 0,
-    currency:    String(acct.account_currency || 'USD')
+    spend:        Number(acct.spend)       || 0,
+    impressions:  impressions,
+    reach:        Number(acct.reach)       || 0,
+    clicks:       Number(acct.clicks)      || 0,
+    cpm:          Number(acct.cpm)         || 0,
+    cpc:          Number(acct.cpc)         || 0,
+    ctr:          Number(acct.ctr)         || 0,
+    frequency:    Number(acct.frequency)   || 0,
+    currency:     String(acct.account_currency || 'USD'),
+    // Marker so the aggregator + UI can show "limited data" when an
+    // account had to fall back. Doesn't affect the per-account totals
+    // themselves — they're correct, just a smaller subset.
+    enrichmentFallback: usedFallback,
+    // Purchase / ROAS
+    purchases:    purchases,
+    purchaseValue:purchaseValue,
+    roas:         roasMeta,
+    // Video engagement
+    videoPlays:   videoPlays,
+    video3s:      video3s,
+    videoP25:     videoP25,
+    videoP50:     videoP50,
+    videoP75:     videoP75,
+    videoP100:    videoP100,
+    hookRate:     impressions > 0 ? (video3s / impressions) * 100 : 0,
+    holdRate:     video3s > 0     ? (videoP75 / video3s) * 100    : 0,
+    // Funnel leak
+    linkClicks:   linkClicks,
+    landingPageViews: landingViews,
+    funnelLeakPct: linkClicks > 0 ? Math.max(0, (linkClicks - landingViews) / linkClicks * 100) : 0
   };
 
+  // Per-window purchase / ROAS so the attribution toggle is fed without
+  // a second API call. Each window carries its own purchases / value /
+  // ROAS — the frontend swaps the visible numbers when the toggle moves.
+  // Skipped on the fallback path (those fields aren't present).
+  const attribution = {};
+  if (!usedFallback) {
+    ADS_ATTRIBUTION_WINDOWS.forEach(function (w) {
+      const p   = _purchaseCount_(acct.actions, w);
+      const pv  = _purchaseValue_(acct.action_values, w);
+      const rs  = _actionValue_(acct.purchase_roas, 'omni_purchase', w) ||
+                  _actionValue_(acct.purchase_roas, 'offsite_conversion.fb_pixel_purchase', w) ||
+                  _actionValue_(acct.purchase_roas, 'purchase', w);
+      attribution[w] = { purchases: p, purchaseValue: pv, roas: rs };
+    });
+  }
+
+  // ── Daily series ───────────────────────────────────────
   const urlDay = 'https://graph.facebook.com/' + v + '/' + actId +
                  '/insights?fields=spend,impressions&time_range=' + timeRange +
                  '&time_increment=1&level=account' + auth;
@@ -332,14 +502,18 @@ function _fetchAdAccountInsights_(actId, timeRange, token) {
   if (respDay && respDay.getResponseCode() === 200) {
     dailySeries = (JSON.parse(respDay.getContentText()).data || [])
       .map(function (d) {
+        const imp = Number(d.impressions) || 0;
+        const sp  = Number(d.spend)       || 0;
         return {
           date:        String(d.date_start || ''),
-          spend:       Number(d.spend)       || 0,
-          impressions: Number(d.impressions) || 0
+          spend:       sp,
+          impressions: imp,
+          cpm:         imp > 0 ? (sp / imp) * 1000 : 0
         };
       }).filter(function (d) { return d.date; });
   }
 
+  // ── Top campaigns ──────────────────────────────────────
   const urlCmp = 'https://graph.facebook.com/' + v + '/' + actId +
                  '/insights?fields=campaign_name,spend,impressions,reach,clicks,ctr,cpm' +
                  '&time_range=' + timeRange + '&level=campaign&limit=200' + auth;
@@ -361,7 +535,48 @@ function _fetchAdAccountInsights_(actId, timeRange, token) {
     });
   }
 
-  return { ok: true, totals: totals, dailySeries: dailySeries, campaigns: campaigns };
+  // ── Format breakdown (publisher_platform × platform_position) ──
+  // Lets the UI compare Reels vs Stories vs Feed vs Carousel performance.
+  // Meta returns one row per (publisher, position) combination.
+  // Best-effort: if this account didn't even support the enriched totals,
+  // skip the breakdown entirely (it requests the same actions field).
+  let formatBreakdown = [];
+  if (!usedFallback) {
+    const urlBd = 'https://graph.facebook.com/' + v + '/' + actId +
+                  '/insights?fields=spend,impressions,reach,clicks,ctr,cpm,actions' +
+                  '&time_range=' + timeRange + '&level=account' +
+                  '&breakdowns=publisher_platform,platform_position' + auth;
+    const respBd = fetchWithRetry_(urlBd, { muteHttpExceptions: true });
+    if (respBd && respBd.getResponseCode() === 200) {
+      formatBreakdown = (JSON.parse(respBd.getContentText()).data || []).map(function (r) {
+        const impB = Number(r.impressions) || 0;
+        return {
+          publisher: String(r.publisher_platform || ''),
+          position:  String(r.platform_position  || ''),
+          spend:     Number(r.spend)       || 0,
+          impressions: impB,
+          reach:     Number(r.reach)       || 0,
+          clicks:    Number(r.clicks)      || 0,
+          ctr:       Number(r.ctr)         || 0,
+          cpm:       Number(r.cpm)         || 0,
+          purchases: _purchaseCount_(r.actions),
+          linkClicks: _actionValue_(r.actions, 'link_click')
+        };
+      });
+    } else {
+      Logger.log('  ads breakdown ' + actId + ' HTTP ' + (respBd ? respBd.getResponseCode() : 'no-response') +
+                 ': ' + (respBd ? respBd.getContentText().substring(0, 300) : ''));
+    }
+  }
+
+  return {
+    ok: true,
+    totals: totals,
+    attribution: attribution,
+    dailySeries: dailySeries,
+    campaigns: campaigns,
+    formatBreakdown: formatBreakdown
+  };
 }
 
 function getAdsData_(client, platform, filters) {
@@ -389,7 +604,10 @@ function getAdsData_(client, platform, filters) {
     const timeRange = encodeURIComponent(JSON.stringify({ since: since, until: until }));
 
     const cache = CacheService.getScriptCache();
-    const ck = 'ads_' + (client.id || 'x') + '_' + since + '_' + until + '_' + ids.join(',');
+    // Cache key carries a schema version so deploys that change the
+    // response shape (or the upstream request) don't serve stale rows
+    // from before the change. Bump on every backend schema change.
+    const ck = 'ads_v2_' + (client.id || 'x') + '_' + since + '_' + until + '_' + ids.join(',');
     const cached = cache.get(ck);
     if (cached) {
       try {
@@ -406,7 +624,15 @@ function getAdsData_(client, platform, filters) {
     const perAccount = ids.map(function (actId) {
       const r = _fetchAdAccountInsights_(actId, timeRange, token);
       if (!r.ok) return { accountId: actId, error: r.reason };
-      return { accountId: actId, currency: r.totals.currency, totals: r.totals, _daily: r.dailySeries, _campaigns: r.campaigns };
+      return {
+        accountId:    actId,
+        currency:     r.totals.currency,
+        totals:       r.totals,
+        _daily:       r.dailySeries,
+        _campaigns:   r.campaigns,
+        _attribution: r.attribution,
+        _format:      r.formatBreakdown
+      };
     });
 
     // Surface a hard failure only when EVERY account errored.
@@ -419,18 +645,36 @@ function getAdsData_(client, platform, filters) {
     // ── Aggregation ────────────────────────────────────────
     // Sum the additive metrics; for derived rates we re-derive from the
     // sums (more accurate than averaging Meta's already-rounded values).
-    const agg = { spend: 0, impressions: 0, reach: 0, clicks: 0, frequency_w: 0, frequency_w_div: 0 };
+    const agg = {
+      spend: 0, impressions: 0, reach: 0, clicks: 0,
+      frequency_w: 0, frequency_w_div: 0,
+      // New: purchases + ROAS inputs + video + funnel
+      purchases: 0, purchaseValue: 0,
+      videoPlays: 0, video3s: 0,
+      videoP25: 0, videoP50: 0, videoP75: 0, videoP100: 0,
+      linkClicks: 0, landingViews: 0
+    };
     const currencies = {};
     liveAccounts.forEach(function (a) {
       const t = a.totals;
-      agg.spend       += t.spend;
-      agg.impressions += t.impressions;
-      agg.reach       += t.reach;
-      agg.clicks      += t.clicks;
+      agg.spend         += t.spend;
+      agg.impressions   += t.impressions;
+      agg.reach         += t.reach;
+      agg.clicks        += t.clicks;
       // Frequency is impressions/reach per account; weight by impressions
       // so cross-account averages don't distort small accounts.
       agg.frequency_w     += (Number(t.frequency) || 0) * (Number(t.impressions) || 0);
       agg.frequency_w_div += (Number(t.impressions) || 0);
+      agg.purchases     += Number(t.purchases)    || 0;
+      agg.purchaseValue += Number(t.purchaseValue)|| 0;
+      agg.videoPlays    += Number(t.videoPlays)   || 0;
+      agg.video3s       += Number(t.video3s)      || 0;
+      agg.videoP25      += Number(t.videoP25)     || 0;
+      agg.videoP50      += Number(t.videoP50)     || 0;
+      agg.videoP75      += Number(t.videoP75)     || 0;
+      agg.videoP100     += Number(t.videoP100)    || 0;
+      agg.linkClicks    += Number(t.linkClicks)   || 0;
+      agg.landingViews  += Number(t.landingPageViews) || 0;
       currencies[t.currency] = (currencies[t.currency] || 0) + t.spend;
     });
     // Pick the dominant currency (by spend); flag mixed if more than one.
@@ -451,8 +695,104 @@ function getAdsData_(client, platform, filters) {
       cpc:         agg.clicks      > 0 ? (agg.spend / agg.clicks)             : 0,
       ctr:         agg.impressions > 0 ? (agg.clicks / agg.impressions) * 100 : 0,
       frequency:   agg.frequency_w_div > 0 ? (agg.frequency_w / agg.frequency_w_div) : 0,
-      currency:    dominantCurrency
+      currency:    dominantCurrency,
+      // Purchase / ROAS — derived from the summed purchase value, NOT from
+      // averaging per-account ROAS (which would double-weight tiny accounts).
+      purchases:     agg.purchases,
+      purchaseValue: agg.purchaseValue,
+      roas:          agg.spend > 0 ? agg.purchaseValue / agg.spend : 0,
+      // Video engagement — same re-derivation logic.
+      videoPlays:    agg.videoPlays,
+      video3s:       agg.video3s,
+      videoP25:      agg.videoP25,
+      videoP50:      agg.videoP50,
+      videoP75:      agg.videoP75,
+      videoP100:     agg.videoP100,
+      hookRate:      agg.impressions > 0 ? (agg.video3s / agg.impressions) * 100 : 0,
+      holdRate:      agg.video3s     > 0 ? (agg.videoP75 / agg.video3s) * 100    : 0,
+      // Funnel leak: link clicks that didn't end up in a landing-page view.
+      // Only meaningful when LPV is firing (pixel installed). When LPV is 0
+      // and link clicks are 0, leak is 0 (not -Infinity).
+      linkClicks:        agg.linkClicks,
+      landingPageViews:  agg.landingViews,
+      funnelLeakPct:     agg.linkClicks > 0
+        ? Math.max(0, (agg.linkClicks - agg.landingViews) / agg.linkClicks * 100)
+        : 0
     };
+
+    // Per-window attribution — sum across accounts so the frontend toggle
+    // sees the same per-window numbers regardless of how many ad accounts
+    // the client owns.
+    const attribution = {};
+    ADS_ATTRIBUTION_WINDOWS.forEach(function (w) {
+      let p = 0, pv = 0, sp = 0;
+      liveAccounts.forEach(function (a) {
+        const aw = (a._attribution && a._attribution[w]) || {};
+        p  += Number(aw.purchases)     || 0;
+        pv += Number(aw.purchaseValue) || 0;
+        sp += Number(a.totals.spend)   || 0;
+      });
+      attribution[w] = {
+        purchases:     p,
+        purchaseValue: pv,
+        roas:          sp > 0 ? pv / sp : 0
+      };
+    });
+
+    // ── Blended ROAS ─────────────────────────────────────
+    // Revenue comes from a Script Property `REVENUE_BY_CLIENT` shaped as:
+    //   { "<clientId>": { "yyyy-MM": <revenue-number>, ... }, ... }
+    // The dashboard period is mapped to the months it spans and matching
+    // monthly totals are summed. Partial-month periods get a pro-rated
+    // share (revenue × days-in-period-overlapping-month / days-in-month).
+    let revenue = null, blendedRoas = null;
+    let revenueDetail = { configured: false, months: [], note: '' };
+    try {
+      const revRaw = props_().getProperty('REVENUE_BY_CLIENT');
+      if (revRaw && client.id) {
+        const all = JSON.parse(revRaw);
+        const byMonth = (all && all[client.id]) || null;
+        if (byMonth && typeof byMonth === 'object') {
+          revenueDetail.configured = true;
+          let total = 0;
+          // Iterate every month between since and until inclusive.
+          const start = new Date(since + 'T00:00:00');
+          const end   = new Date(until + 'T00:00:00');
+          let cursor = new Date(start.getFullYear(), start.getMonth(), 1);
+          while (cursor <= end) {
+            const monthKey = Utilities.formatDate(cursor, tz, 'yyyy-MM');
+            const monthRevenue = Number(byMonth[monthKey]) || 0;
+            if (monthRevenue > 0) {
+              const monthStart = new Date(cursor.getFullYear(), cursor.getMonth(), 1);
+              const monthEnd   = new Date(cursor.getFullYear(), cursor.getMonth() + 1, 0);
+              const overlapStart = start > monthStart ? start : monthStart;
+              const overlapEnd   = end   < monthEnd   ? end   : monthEnd;
+              const overlapDays  = Math.max(0, Math.round((overlapEnd - overlapStart) / 86400000) + 1);
+              const monthDays    = monthEnd.getDate();
+              const share        = monthDays > 0 ? overlapDays / monthDays : 0;
+              const portion      = monthRevenue * share;
+              total += portion;
+              revenueDetail.months.push({ month: monthKey, total: monthRevenue, used: portion });
+            } else {
+              revenueDetail.months.push({ month: monthKey, total: 0, used: 0, missing: true });
+            }
+            cursor = new Date(cursor.getFullYear(), cursor.getMonth() + 1, 1);
+          }
+          revenue = total;
+          blendedRoas = agg.spend > 0 ? total / agg.spend : 0;
+        } else {
+          revenueDetail.note = 'No revenue entries for client ' + client.id;
+        }
+      } else {
+        revenueDetail.note = 'REVENUE_BY_CLIENT Script Property not set';
+      }
+    } catch (e) {
+      revenueDetail.note = 'REVENUE_BY_CLIENT parse error: ' + e.message;
+    }
+    if (revenue != null) {
+      totals.revenue     = revenue;
+      totals.blendedRoas = blendedRoas;
+    }
 
     // Daily series — sum by date across accounts. Currencies differ?
     // We still sum the spend numbers in the dominant currency's column,
@@ -466,7 +806,13 @@ function getAdsData_(client, platform, filters) {
         slot.impressions += d.impressions;
       });
     });
-    const dailySeries = Object.keys(dailyByDate).sort().map(function (k) { return dailyByDate[k]; });
+    const dailySeries = Object.keys(dailyByDate).sort().map(function (k) {
+      // Derive CPM per day from the summed spend/impressions so the chart
+      // and the daily CPM trend stay consistent.
+      const d = dailyByDate[k];
+      d.cpm = d.impressions > 0 ? (d.spend / d.impressions) * 1000 : 0;
+      return d;
+    });
 
     // Top campaigns — merge across accounts, sort by spend, top 5. Each
     // entry carries its source account id + currency so the operator can
@@ -480,6 +826,44 @@ function getAdsData_(client, platform, filters) {
       .sort(function (a, b) { return b.spend - a.spend; })
       .slice(0, 5);
 
+    // Format breakdown — merge per (publisher, position) across accounts.
+    // Sum spend/impressions/clicks/purchases; re-derive CTR/CPM/CVR from
+    // the sums for the same reason as the totals block.
+    const fmtKey = function (r) { return (r.publisher || '') + '|' + (r.position || ''); };
+    const fmtAcc = {};
+    liveAccounts.forEach(function (a) {
+      (a._format || []).forEach(function (r) {
+        const k = fmtKey(r);
+        const slot = fmtAcc[k] || (fmtAcc[k] = {
+          publisher: r.publisher, position: r.position,
+          spend: 0, impressions: 0, reach: 0, clicks: 0, purchases: 0, linkClicks: 0
+        });
+        slot.spend       += r.spend;
+        slot.impressions += r.impressions;
+        slot.reach       += r.reach;
+        slot.clicks      += r.clicks;
+        slot.purchases   += r.purchases;
+        slot.linkClicks  += r.linkClicks;
+      });
+    });
+    const formatBreakdown = Object.keys(fmtAcc).map(function (k) {
+      const r = fmtAcc[k];
+      return {
+        publisher:   r.publisher,
+        position:    r.position,
+        format:      _adsFormatLabel_(r.publisher, r.position),
+        spend:       r.spend,
+        impressions: r.impressions,
+        reach:       r.reach,
+        clicks:      r.clicks,
+        purchases:   r.purchases,
+        linkClicks:  r.linkClicks,
+        ctr:         r.impressions > 0 ? (r.clicks / r.impressions) * 100 : 0,
+        cpm:         r.impressions > 0 ? (r.spend / r.impressions) * 1000 : 0,
+        cpa:         r.purchases > 0 ? r.spend / r.purchases : 0
+      };
+    }).sort(function (a, b) { return b.spend - a.spend; });
+
     // Strip the leading-underscore working fields from perAccount so the
     // wire payload is minimal.
     const perAccountClean = perAccount.map(function (a) {
@@ -492,8 +876,12 @@ function getAdsData_(client, platform, filters) {
       adAccountIds:    ids,
       period:          { since: since, until: until },
       totals:          totals,
+      attribution:     attribution,
+      attributionWindows: ADS_ATTRIBUTION_WINDOWS,
+      revenueDetail:   revenueDetail,
       dailySeries:     dailySeries,
       topCampaigns:    topCampaigns,
+      formatBreakdown: formatBreakdown,
       perAccount:      perAccountClean,
       mixedCurrencies: mixedCurrencies
     };

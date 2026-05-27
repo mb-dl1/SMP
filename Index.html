@@ -759,6 +759,15 @@ body.has-client #clientPicker{display:none;}
 .cp-plat.on svg{opacity:1;}
 .cp-plat.off{opacity:.55;}
 .cp-tag-ads{display:inline-block;margin-top:4px;font-size:9px;font-weight:700;letter-spacing:.6px;padding:3px 8px;border-radius:999px;border:1px solid rgba(234,88,12,0.28);background:rgba(234,88,12,0.10);color:#fb923c;align-self:flex-start;}
+.attr-pill{display:inline-flex;flex-direction:column;align-items:flex-start;gap:2px;padding:8px 12px;border-radius:10px;border:1px solid var(--border);background:var(--light);color:var(--sub);cursor:pointer;transition:var(--transition-fast);font-family:'Inter',sans-serif;}
+.attr-pill:hover{border-color:rgba(99,102,241,0.35);color:var(--text);}
+.attr-pill.active{background:linear-gradient(135deg,rgba(99,102,241,0.18),rgba(139,92,246,0.10));border-color:rgba(99,102,241,0.45);color:#a5b4fc;}
+.attr-pill-label{font-size:10px;font-weight:600;letter-spacing:.3px;text-transform:uppercase;}
+.attr-pill-val{font-size:15px;font-weight:800;letter-spacing:-.3px;color:var(--text);}
+.attr-pill.active .attr-pill-val{color:#a5b4fc;}
+.attr-current-label{font-size:10px;font-weight:600;color:var(--sub);margin-left:4px;}
+.kpi-sub{font-size:10px;color:var(--sub);margin-top:4px;letter-spacing:.2px;}
+.kpi-val.pos{color:#34d399;}.kpi-val.neg{color:#fca5a5;}.kpi-val.neu{color:#fbbf24;}
 .cp-empty{padding:48px;text-align:center;color:var(--sub);font-size:13px;line-height:1.75;}
 .cp-empty strong{color:var(--text);}
 .cp-empty code{background:var(--light);padding:2px 6px;border-radius:5px;font-family:'JetBrains Mono',monospace;font-size:11px;color:#a5b4fc;}
@@ -3758,7 +3767,11 @@ function _paintAdsBody(res){
   function pct(v){ return (Number(v)||0).toFixed(2)+'%'; }
 
   // Per-account chips so the operator sees which Ad Accounts contributed.
+  // Accounts on the enrichment-fallback path (no Pixel / no video data
+  // available, or Meta rejected the extra fields) get a "core only" tag
+  // so the operator can see why the ROAS / video cards may be empty.
   var perAccount = res.perAccount || [];
+  var anyFallback = perAccount.some(function(a){ return a.totals && a.totals.enrichmentFallback; });
   var accountsHtml = '';
   if(perAccount.length){
     accountsHtml = '<div class="ads-accounts" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:4px">'+
@@ -3767,10 +3780,23 @@ function _paintAdsBody(res){
           return '<span class="ads-acct-chip err" style="font-size:11px;padding:4px 10px;border-radius:8px;background:rgba(239,68,68,0.10);border:1px solid rgba(239,68,68,0.25);color:#fca5a5">'+_esc(a.accountId)+' · '+_esc(a.error)+'</span>';
         }
         var spend = (a.totals && a.totals.spend) || 0;
+        var fbTag = (a.totals && a.totals.enrichmentFallback)
+          ? '<span style="margin-left:6px;font-size:9px;font-weight:700;padding:2px 6px;border-radius:6px;background:rgba(251,191,36,0.10);border:1px solid rgba(251,191,36,0.30);color:#fbbf24">CORE</span>'
+          : '';
         return '<span class="ads-acct-chip" style="font-size:11px;padding:4px 10px;border-radius:8px;background:var(--light);border:1px solid var(--border);color:var(--sub)">'+
-          _esc(a.accountId)+' · '+_esc(a.currency||'?')+' · '+money(spend, a.currency)+
+          _esc(a.accountId)+' · '+_esc(a.currency||'?')+' · '+money(spend, a.currency)+fbTag+
         '</span>';
       }).join('')+
+    '</div>';
+  }
+  // Soft banner: at least one account couldn't return the enriched
+  // (purchase / video / action) fields. Surface why so the operator
+  // doesn't think the ROAS card is silently broken.
+  var fallbackWarn = '';
+  if(anyFallback){
+    fallbackWarn = '<div class="aud-quality-note quality-flat" style="margin-top:6px">'+
+      '<span class="aud-quality-ico">◆</span>'+
+      '<span>Cel puțin un Ad Account returnează doar metricile de bază (spend / impresii / clicks). ROAS / video / funnel-leak nu sunt disponibile pentru aceste conturi — probabil lipsește permisiunea <code>read_insights</code> avansată sau Pixel-ul nu e legat. Verifică în Meta Business Settings.</span>'+
     '</div>';
   }
 
@@ -3783,7 +3809,7 @@ function _paintAdsBody(res){
     '</div>';
   }
 
-  // KPI strip
+  // ── KPI strip — core 8 metrics ────────────────────────
   var kpis = [
     { label:'Spend',       val: money(t.spend) },
     { label:'Impresii',    val: fmt(t.impressions) },
@@ -3798,8 +3824,125 @@ function _paintAdsBody(res){
     return '<div class="kpi-card"><div class="kpi-accent"></div><div class="kpi-body"><div class="kpi-label">'+_esc(k.label)+'</div><div class="kpi-val">'+k.val+'</div></div></div>';
   }).join('')+'</div>';
 
-  // Daily trend (Spend).
-  var trendHtml = '<div><div class="section-title">📈 Trend Spend zilnic (toate conturile)</div><div class="glass-card" id="adsTrendWrap"><div id="adsTrendSvg"></div></div></div>';
+  // ── ROAS / Attribution strip ───────────────────────────
+  // Renders side-by-side: Meta ROAS (with multi-window toggle) +
+  // Blended ROAS (sheet-fed) + a per-window breakdown chip row.
+  var hasRoas       = (Number(t.purchases) || 0) > 0 || (Number(t.purchaseValue) || 0) > 0;
+  var hasBlended    = t.revenue != null;
+  var attribution   = res.attribution || {};
+  var attrWindows   = res.attributionWindows || ['1d_click','7d_click','1d_view','7d_view'];
+  // Friendly labels.
+  var WLABEL = { '1d_click':'1 zi click', '7d_click':'7 zile click', '1d_view':'1 zi view', '7d_view':'7 zile view' };
+  // Initial window: 7d_click is the default Meta uses for most accounts.
+  var initialWindow = '7d_click';
+  if(!attribution[initialWindow]) initialWindow = attrWindows[0];
+  var initialRow = attribution[initialWindow] || { purchases:t.purchases, purchaseValue:t.purchaseValue, roas:t.roas };
+
+  function pillFor(w, isActive){
+    var v = attribution[w] || {};
+    return '<button type="button" class="attr-pill'+(isActive?' active':'')+'" data-window="'+_esc(w)+'" title="ROAS '+_esc(WLABEL[w]||w)+'">'+
+             '<span class="attr-pill-label">'+_esc(WLABEL[w]||w)+'</span>'+
+             '<span class="attr-pill-val">'+((Number(v.roas)||0).toFixed(2))+'×</span>'+
+           '</button>';
+  }
+
+  var roasHtml = '';
+  if(hasRoas || hasBlended){
+    roasHtml =
+      '<div><div class="section-title">💰 ROAS & atribuire</div>'+
+        '<div class="glass-card" style="padding:18px;display:flex;flex-direction:column;gap:14px">'+
+          '<div class="kpi-grid" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr))">'+
+            '<div class="kpi-card"><div class="kpi-accent"></div><div class="kpi-body">'+
+              '<div class="kpi-label">Meta ROAS <span class="attr-current-label" id="adsAttrLabel">('+_esc(WLABEL[initialWindow]||initialWindow)+')</span></div>'+
+              '<div class="kpi-val" id="adsRoasVal">'+(Number(initialRow.roas)||0).toFixed(2)+'×</div>'+
+              '<div class="kpi-sub" id="adsRoasSub">'+fmt(Number(initialRow.purchases)||0)+' purchases · '+money(Number(initialRow.purchaseValue)||0)+'</div>'+
+            '</div></div>'+
+            (hasBlended
+              ? '<div class="kpi-card"><div class="kpi-accent"></div><div class="kpi-body">'+
+                  '<div class="kpi-label">Blended ROAS</div>'+
+                  '<div class="kpi-val">'+(Number(t.blendedRoas)||0).toFixed(2)+'×</div>'+
+                  '<div class="kpi-sub">Venit total: '+money(t.revenue)+' / Spend: '+money(t.spend)+'</div>'+
+                '</div></div>'
+              : '<div class="kpi-card" style="opacity:.55"><div class="kpi-accent"></div><div class="kpi-body">'+
+                  '<div class="kpi-label">Blended ROAS</div>'+
+                  '<div class="kpi-val">—</div>'+
+                  '<div class="kpi-sub">Adaugă venitul lunar în <code>REVENUE_BY_CLIENT</code></div>'+
+                '</div></div>'
+            )+
+          '</div>'+
+          '<div class="attr-toggle-row" style="display:flex;flex-wrap:wrap;gap:8px">'+
+            attrWindows.map(function(w){ return pillFor(w, w===initialWindow); }).join('')+
+          '</div>'+
+          (hasRoas ? '' : '<div class="empty" style="padding:8px;font-size:11px">Nu există date de purchase pentru perioada selectată. Pentru ROAS Meta este nevoie de Pixel sau CAPI cu eveniment <code>Purchase</code> configurat pe site-ul clientului.</div>')+
+        '</div>'+
+      '</div>';
+  }
+
+  // ── Creative & video engagement strip ──────────────────
+  var hasVideo = (Number(t.video3s) || 0) > 0 || (Number(t.videoPlays) || 0) > 0;
+  var videoHtml = '';
+  if(hasVideo){
+    var p25 = Number(t.videoP25)||0, p50=Number(t.videoP50)||0, p75=Number(t.videoP75)||0, p100=Number(t.videoP100)||0;
+    var v3 = Number(t.video3s)||1;
+    videoHtml =
+      '<div><div class="section-title">🎬 Engagement video</div>'+
+        '<div class="glass-card" style="padding:18px;display:flex;flex-direction:column;gap:14px">'+
+          '<div class="kpi-grid" style="grid-template-columns:repeat(auto-fit,minmax(140px,1fr))">'+
+            '<div class="kpi-card"><div class="kpi-accent"></div><div class="kpi-body">'+
+              '<div class="kpi-label">Hook rate (3s)</div>'+
+              '<div class="kpi-val">'+pct(t.hookRate)+'</div>'+
+              '<div class="kpi-sub">'+fmt(v3)+' / '+fmt(t.impressions)+' impresii</div>'+
+            '</div></div>'+
+            '<div class="kpi-card"><div class="kpi-accent"></div><div class="kpi-body">'+
+              '<div class="kpi-label">Hold rate (75%)</div>'+
+              '<div class="kpi-val">'+pct(t.holdRate)+'</div>'+
+              '<div class="kpi-sub">'+fmt(p75)+' / '+fmt(v3)+' hooks</div>'+
+            '</div></div>'+
+            '<div class="kpi-card"><div class="kpi-accent"></div><div class="kpi-body">'+
+              '<div class="kpi-label">Completări</div>'+
+              '<div class="kpi-val">'+fmt(p100)+'</div>'+
+              '<div class="kpi-sub">'+(v3>0?(p100/v3*100).toFixed(1)+'% după 3s':'-')+'</div>'+
+            '</div></div>'+
+          '</div>'+
+          '<div class="video-funnel" style="display:grid;grid-template-columns:repeat(5,1fr);gap:6px;font-size:11px;color:var(--sub)">'+
+            ['3s','25%','50%','75%','100%'].map(function(label,i){
+              var counts=[v3,p25,p50,p75,p100], cnt=counts[i]||0;
+              var pctV = v3>0 ? Math.max(2, Math.round(cnt/v3*100)) : 0;
+              return '<div style="display:flex;flex-direction:column;gap:4px"><span>'+label+'</span>'+
+                '<div style="height:8px;background:var(--light);border-radius:4px;overflow:hidden"><div style="height:100%;width:'+pctV+'%;background:linear-gradient(90deg,#10b981,#06b6d4)"></div></div>'+
+                '<strong style="color:var(--text)">'+fmt(cnt)+'</strong>'+
+              '</div>';
+            }).join('')+
+          '</div>'+
+        '</div>'+
+      '</div>';
+  }
+
+  // ── Funnel leak card ───────────────────────────────────
+  var hasFunnel = (Number(t.linkClicks) || 0) > 0;
+  var leakHtml = '';
+  if(hasFunnel){
+    var leak = Number(t.funnelLeakPct) || 0;
+    var leakClass = leak > 30 ? 'neg' : (leak > 15 ? 'neu' : 'pos');
+    leakHtml =
+      '<div><div class="section-title">🚪 Funnel leak (click → landing page)</div>'+
+        '<div class="glass-card" style="padding:18px">'+
+          '<div class="kpi-grid" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr))">'+
+            '<div class="kpi-card"><div class="kpi-accent"></div><div class="kpi-body">'+
+              '<div class="kpi-label">Pierderi click→LPV</div>'+
+              '<div class="kpi-val '+leakClass+'">'+pct(leak)+'</div>'+
+              '<div class="kpi-sub">'+fmt(t.linkClicks)+' clicks → '+fmt(t.landingPageViews)+' LPV</div>'+
+            '</div></div>'+
+          '</div>'+
+          (leak > 30 ? '<div class="aud-quality-note quality-down" style="margin-top:12px"><span class="aud-quality-ico">⚠️</span><span>Peste 30% din useri închid pagina înainte să se încarce complet. Verifică viteza site-ului (Core Web Vitals) și asigură-te că Pixel-ul <code>PageView</code> + <code>landing_page_view</code> sunt funcționale.</span></div>'
+                     : leak > 15 ? '<div class="aud-quality-note quality-flat" style="margin-top:12px"><span class="aud-quality-ico">◆</span><span>Pierdere moderată (15–30%) — încadrare normală pentru anunțuri pe mobile. Verifică LCP &lt; 2.5s.</span></div>'
+                     : '')+
+        '</div>'+
+      '</div>';
+  }
+
+  // ── Daily trend (Spend + CPM) ──────────────────────────
+  var trendHtml = '<div><div class="section-title">📈 Trend zilnic (Spend + CPM)</div><div class="glass-card" id="adsTrendWrap"><div id="adsTrendSvg"></div><div id="adsCpmSvg" style="margin-top:14px"></div></div></div>';
 
   // Top campaigns table — now with account label.
   var cmps = res.topCampaigns || [];
@@ -3837,12 +3980,138 @@ function _paintAdsBody(res){
       '</div>';
   }
 
+  // ── Format breakdown (Reels / Stories / Feed / Carousel etc.) ──
+  var fmts = res.formatBreakdown || [];
+  // Re-aggregate by format label so the table shows one row per format,
+  // not one per (publisher, position) pair (which can be very long).
+  var byFormat = {};
+  fmts.forEach(function(r){
+    var k = r.format || 'Other';
+    var slot = byFormat[k] || (byFormat[k] = {
+      format: k, spend:0, impressions:0, reach:0, clicks:0,
+      purchases:0, linkClicks:0
+    });
+    slot.spend       += Number(r.spend)       || 0;
+    slot.impressions += Number(r.impressions) || 0;
+    slot.reach       += Number(r.reach)       || 0;
+    slot.clicks      += Number(r.clicks)      || 0;
+    slot.purchases   += Number(r.purchases)   || 0;
+    slot.linkClicks  += Number(r.linkClicks)  || 0;
+  });
+  var formatRows = Object.keys(byFormat).map(function(k){ return byFormat[k]; })
+                    .sort(function(a,b){ return b.spend - a.spend; });
+
+  var fmtHtml = '';
+  if(formatRows.length){
+    var totalSpend = formatRows.reduce(function(s,r){return s + r.spend;}, 0) || 1;
+    var formatRowsHtml = formatRows.map(function(r,i){
+      var ctr = r.impressions > 0 ? (r.clicks / r.impressions * 100).toFixed(2) + '%' : '-';
+      var cpm = r.impressions > 0 ? money(r.spend / r.impressions * 1000) : '-';
+      var cpa = r.purchases   > 0 ? money(r.spend / r.purchases) : '-';
+      var pctOfSpend = (r.spend / totalSpend * 100).toFixed(1);
+      return '<div class="post-row">'+
+        '<div class="p-rank">'+(i+1)+'</div>'+
+        '<div class="p-main"><div class="p-page">'+_esc(r.format)+'</div><div class="p-desc">'+pctOfSpend+'% din spend</div></div>'+
+        '<div class="p-num big">'+money(r.spend)+'</div>'+
+        '<div class="p-num">'+fmt(r.impressions)+'</div>'+
+        '<div class="p-num">'+fmt(r.clicks)+'</div>'+
+        '<div class="p-num">'+ctr+'</div>'+
+        '<div class="p-num">'+cpm+'</div>'+
+        '<div class="p-num">'+(r.purchases>0 ? fmt(r.purchases) : '-')+'</div>'+
+        '<div class="p-num">'+cpa+'</div>'+
+      '</div>';
+    }).join('');
+    fmtHtml =
+      '<div><div class="section-title">📐 Performanță pe format (Reels / Feed / Stories / ...)</div>'+
+        '<div class="glass-card" style="padding:0;overflow:hidden">'+
+          '<div class="post-hdr">'+
+            '<div>#</div><div>Format</div>'+
+            '<div style="text-align:right">Spend</div>'+
+            '<div style="text-align:right">Impresii</div>'+
+            '<div style="text-align:right">Clicks</div>'+
+            '<div style="text-align:right">CTR</div>'+
+            '<div style="text-align:right">CPM</div>'+
+            '<div style="text-align:right">Purchases</div>'+
+            '<div style="text-align:right">CPA</div>'+
+          '</div>'+
+          formatRowsHtml+
+        '</div>'+
+      '</div>';
+  }
+
   var note = '<div class="empty" style="padding:10px;font-size:11px;line-height:1.65">'+
-             'Sursă: Meta Marketing API · '+perAccount.length+' Ad Account(s) · period <strong>'+_esc(res.period?res.period.since:'?')+' → '+_esc(res.period?res.period.until:'?')+'</strong> · cache 30 min. ROAS / Conversii nu sunt incluse în v1 (necesită Pixel/CAPI configurat per client).'+
+             'Sursă: Meta Marketing API · '+perAccount.length+' Ad Account(s) · period <strong>'+_esc(res.period?res.period.since:'?')+' → '+_esc(res.period?res.period.until:'?')+'</strong> · cache 30 min. ROAS / video / funnel-leak / format depind de Pixel + Conversions API per client.'+
              '</div>';
 
-  body.innerHTML = accountsHtml + mixedWarn + kpiHtml + trendHtml + cmpHtml + note;
+  body.innerHTML =
+    accountsHtml + fallbackWarn + mixedWarn + kpiHtml +
+    roasHtml + videoHtml + leakHtml +
+    trendHtml + fmtHtml + cmpHtml + note;
+
   _renderAdsTrend(res.dailySeries||[]);
+  _renderAdsCpm(res.dailySeries||[]);
+  // Wire the attribution-window toggle.
+  body.querySelectorAll('.attr-pill').forEach(function(btn){
+    btn.addEventListener('click', function(){
+      var w = btn.getAttribute('data-window');
+      var v = attribution[w] || {};
+      body.querySelectorAll('.attr-pill').forEach(function(b){ b.classList.toggle('active', b===btn); });
+      var lbl = document.getElementById('adsAttrLabel');
+      var val = document.getElementById('adsRoasVal');
+      var sub = document.getElementById('adsRoasSub');
+      if(lbl) lbl.textContent = '(' + (WLABEL[w]||w) + ')';
+      if(val) val.textContent = (Number(v.roas)||0).toFixed(2) + '×';
+      if(sub) sub.textContent = fmt(Number(v.purchases)||0) + ' purchases · ' + money(Number(v.purchaseValue)||0);
+    });
+  });
+}
+
+// CPM trend mini-chart (rendered below the Spend trend, reuses #tooltip).
+function _renderAdsCpm(series){
+  var wrap = document.getElementById('adsCpmSvg');
+  if(!wrap) return;
+  if(!series.length){ wrap.innerHTML = ''; return; }
+  var W=720, H=80, PL=44, PR=14, PT=8, PB=18;
+  var gW=W-PL-PR, gH=H-PT-PB, n=series.length;
+  var maxV = Math.max.apply(null, series.map(function(d){return Number(d.cpm)||0;}));
+  if(maxV<1) maxV = 1;
+  var step = n>1 ? gW/(n-1) : 0;
+  var pts = series.map(function(d,i){
+    var v = Number(d.cpm) || 0;
+    return { x: PL + (n>1 ? i*step : gW/2), y: PT + gH - (v/maxV)*gH, v: v, date: d.date };
+  });
+  function smooth(P){
+    if(P.length<2) return 'M'+P[0].x+','+P[0].y;
+    var d = 'M'+P[0].x+','+P[0].y;
+    for(var i=0;i<P.length-1;i++){
+      var mx=(P[i].x+P[i+1].x)/2;
+      d += ' C'+mx+','+P[i].y+' '+mx+','+P[i+1].y+' '+P[i+1].x+','+P[i+1].y;
+    }
+    return d;
+  }
+  var path = smooth(pts);
+  wrap.innerHTML =
+    '<div style="font-size:11px;color:var(--sub);margin-bottom:6px">CPM zilnic</div>'+
+    '<svg viewBox="0 0 '+W+' '+H+'" style="width:100%;height:80px">'+
+      '<path d="'+path+'" fill="none" stroke="#a78bfa" stroke-width="1.6" stroke-linecap="round"/>'+
+      pts.map(function(p){
+        return '<circle cx="'+p.x+'" cy="'+p.y+'" r="2" fill="#a78bfa" data-cpm="'+p.v.toFixed(2)+'" data-date="'+_esc(p.date)+'" class="adscpm-dot" style="cursor:pointer"/>';
+      }).join('')+
+    '</svg>';
+  var tt = document.getElementById('tooltip');
+  if(!tt) return;
+  wrap.querySelectorAll('.adscpm-dot').forEach(function(d){
+    d.addEventListener('mouseenter', function(){
+      tt.textContent='';
+      var s = document.createElement('strong'); s.textContent = d.getAttribute('data-date') || '';
+      tt.appendChild(s);
+      tt.appendChild(document.createElement('br'));
+      tt.appendChild(document.createTextNode('CPM: ' + d.getAttribute('data-cpm')));
+      tt.style.opacity='1';
+    });
+    d.addEventListener('mousemove', function(e){ tt.style.left=(e.clientX+14)+'px'; tt.style.top=(e.clientY-58)+'px'; });
+    d.addEventListener('mouseleave', function(){ tt.style.opacity='0'; });
+  });
 }
 
 function _renderAdsTrend(series){
