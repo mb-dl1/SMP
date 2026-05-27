@@ -361,21 +361,24 @@ function _fetchAdAccountInsights_(actId, timeRange, token) {
   // Fetch totals + daily series + top campaigns for ONE ad account.
   // Returns { ok: true, totals, dailySeries, campaigns, formatBreakdown }
   // or { ok: false, reason }.
+  //
+  // Robust path: the *enriched* totals request (with purchase_roas / video
+  // / action arrays / attribution windows) is tried first; if Meta rejects
+  // any of those fields/params for this account (some accounts lack Pixel
+  // perms, some token scopes are narrower), we fall back to the original
+  // baseline fields so the account still contributes its core KPIs.
   const v = metaApiVersion_();
   const auth = '&access_token=' + encodeURIComponent(token);
-  // Attribution windows: requested once on every call so per-window values
-  // ride along inside the action arrays. The frontend toggle picks which.
+  // Attribution windows are optional — JSON-array form per Meta docs.
+  // We do NOT set use_unified_attribution_setting=false anymore; that
+  // flag triggers 400s on accounts whose unified setting is locked.
   const attr = '&action_attribution_windows=' +
-               encodeURIComponent(JSON.stringify(ADS_ATTRIBUTION_WINDOWS)) +
-               '&use_unified_attribution_setting=false';
+               encodeURIComponent(JSON.stringify(ADS_ATTRIBUTION_WINDOWS));
 
-  // ── Totals (account level) ─────────────────────────────
-  // Includes:
-  //   - base perf (spend, impressions, reach, clicks, cpm, cpc, ctr, frequency)
-  //   - purchase data (purchase_roas + actions/action_values arrays)
-  //   - video engagement (3s, 25/50/75/100% watched, plays)
-  //   - actions array for funnel-leak: link_click vs landing_page_view
-  const baseFields = [
+  // Enriched fields: purchase / video / action arrays.
+  // Baseline fields: only the v1 set, guaranteed to work on any account
+  // the token can read at all.
+  const enrichedFields = [
     'spend', 'impressions', 'reach', 'clicks',
     'cpm', 'cpc', 'ctr', 'frequency', 'account_currency',
     'actions', 'action_values', 'purchase_roas',
@@ -386,19 +389,45 @@ function _fetchAdAccountInsights_(actId, timeRange, token) {
     'video_p75_watched_actions',
     'video_p100_watched_actions'
   ].join(',');
+  const baselineFields = 'spend,impressions,reach,clicks,cpm,cpc,ctr,frequency,account_currency';
 
-  const urlAcct = 'https://graph.facebook.com/' + v + '/' + actId +
-                  '/insights?fields=' + baseFields +
-                  '&time_range=' + timeRange + '&level=account' + attr + auth;
-  const respAcct = fetchWithRetry_(urlAcct, { muteHttpExceptions: true });
-  if (!respAcct || respAcct.getResponseCode() !== 200) {
-    Logger.log('  ads totals ' + actId + ' HTTP ' + (respAcct ? respAcct.getResponseCode() : 'no-response') + ': ' +
-               (respAcct ? respAcct.getContentText().substring(0, 300) : ''));
-    return { ok: false, reason: 'api-error' };
+  function _try_(url) {
+    const r = fetchWithRetry_(url, { muteHttpExceptions: true });
+    if (!r) return { code: -1, body: '' };
+    return { code: r.getResponseCode(), body: r.getContentText() };
   }
-  const acct = ((JSON.parse(respAcct.getContentText()).data) || [])[0] || {};
 
-  // Derived metrics from the action arrays.
+  // First attempt: enriched + attribution windows.
+  let attemptedEnriched = false, attemptedFallback = false;
+  let url1 = 'https://graph.facebook.com/' + v + '/' + actId +
+             '/insights?fields=' + enrichedFields +
+             '&time_range=' + timeRange + '&level=account' + attr + auth;
+  let r1 = _try_(url1);
+  attemptedEnriched = true;
+  let usedFallback = false;
+  let acctBody = null;
+  if (r1.code === 200) {
+    acctBody = r1.body;
+  } else {
+    Logger.log('  ads totals ' + actId + ' enriched HTTP ' + r1.code + ': ' + (r1.body || '').substring(0, 400));
+    // Fall back to the baseline set — no purchase/video data, but core KPIs still arrive.
+    const url2 = 'https://graph.facebook.com/' + v + '/' + actId +
+                 '/insights?fields=' + baselineFields +
+                 '&time_range=' + timeRange + '&level=account' + auth;
+    const r2 = _try_(url2);
+    attemptedFallback = true;
+    if (r2.code === 200) {
+      acctBody = r2.body;
+      usedFallback = true;
+    } else {
+      Logger.log('  ads totals ' + actId + ' baseline HTTP ' + r2.code + ': ' + (r2.body || '').substring(0, 400));
+      return { ok: false, reason: 'api-error' };
+    }
+  }
+  const acct = ((JSON.parse(acctBody).data) || [])[0] || {};
+
+  // Derived metrics from the action arrays — all default to 0 when the
+  // fallback path was taken (these fields simply aren't present).
   const videoPlays   = _actionValue_(acct.video_play_actions, 'video_view');
   const video3s      = _actionValue_(acct.video_3_sec_watched_actions, 'video_view');
   const videoP25     = _actionValue_(acct.video_p25_watched_actions, 'video_view');
@@ -425,6 +454,10 @@ function _fetchAdAccountInsights_(actId, timeRange, token) {
     ctr:          Number(acct.ctr)         || 0,
     frequency:    Number(acct.frequency)   || 0,
     currency:     String(acct.account_currency || 'USD'),
+    // Marker so the aggregator + UI can show "limited data" when an
+    // account had to fall back. Doesn't affect the per-account totals
+    // themselves — they're correct, just a smaller subset.
+    enrichmentFallback: usedFallback,
     // Purchase / ROAS
     purchases:    purchases,
     purchaseValue:purchaseValue,
@@ -447,15 +480,18 @@ function _fetchAdAccountInsights_(actId, timeRange, token) {
   // Per-window purchase / ROAS so the attribution toggle is fed without
   // a second API call. Each window carries its own purchases / value /
   // ROAS — the frontend swaps the visible numbers when the toggle moves.
+  // Skipped on the fallback path (those fields aren't present).
   const attribution = {};
-  ADS_ATTRIBUTION_WINDOWS.forEach(function (w) {
-    const p   = _purchaseCount_(acct.actions, w);
-    const pv  = _purchaseValue_(acct.action_values, w);
-    const rs  = _actionValue_(acct.purchase_roas, 'omni_purchase', w) ||
-                _actionValue_(acct.purchase_roas, 'offsite_conversion.fb_pixel_purchase', w) ||
-                _actionValue_(acct.purchase_roas, 'purchase', w);
-    attribution[w] = { purchases: p, purchaseValue: pv, roas: rs };
-  });
+  if (!usedFallback) {
+    ADS_ATTRIBUTION_WINDOWS.forEach(function (w) {
+      const p   = _purchaseCount_(acct.actions, w);
+      const pv  = _purchaseValue_(acct.action_values, w);
+      const rs  = _actionValue_(acct.purchase_roas, 'omni_purchase', w) ||
+                  _actionValue_(acct.purchase_roas, 'offsite_conversion.fb_pixel_purchase', w) ||
+                  _actionValue_(acct.purchase_roas, 'purchase', w);
+      attribution[w] = { purchases: p, purchaseValue: pv, roas: rs };
+    });
+  }
 
   // ── Daily series ───────────────────────────────────────
   const urlDay = 'https://graph.facebook.com/' + v + '/' + actId +
@@ -502,30 +538,35 @@ function _fetchAdAccountInsights_(actId, timeRange, token) {
   // ── Format breakdown (publisher_platform × platform_position) ──
   // Lets the UI compare Reels vs Stories vs Feed vs Carousel performance.
   // Meta returns one row per (publisher, position) combination.
-  const urlBd = 'https://graph.facebook.com/' + v + '/' + actId +
-                '/insights?fields=spend,impressions,reach,clicks,ctr,cpm,actions' +
-                '&time_range=' + timeRange + '&level=account' +
-                '&breakdowns=publisher_platform,platform_position' + attr + auth;
-  const respBd = fetchWithRetry_(urlBd, { muteHttpExceptions: true });
+  // Best-effort: if this account didn't even support the enriched totals,
+  // skip the breakdown entirely (it requests the same actions field).
   let formatBreakdown = [];
-  if (respBd && respBd.getResponseCode() === 200) {
-    formatBreakdown = (JSON.parse(respBd.getContentText()).data || []).map(function (r) {
-      const impB = Number(r.impressions) || 0;
-      return {
-        publisher: String(r.publisher_platform || ''),
-        position:  String(r.platform_position  || ''),
-        spend:     Number(r.spend)       || 0,
-        impressions: impB,
-        reach:     Number(r.reach)       || 0,
-        clicks:    Number(r.clicks)      || 0,
-        ctr:       Number(r.ctr)         || 0,
-        cpm:       Number(r.cpm)         || 0,
-        purchases: _purchaseCount_(r.actions),
-        linkClicks: _actionValue_(r.actions, 'link_click')
-      };
-    });
-  } else {
-    Logger.log('  ads breakdown ' + actId + ' HTTP ' + (respBd ? respBd.getResponseCode() : 'no-response'));
+  if (!usedFallback) {
+    const urlBd = 'https://graph.facebook.com/' + v + '/' + actId +
+                  '/insights?fields=spend,impressions,reach,clicks,ctr,cpm,actions' +
+                  '&time_range=' + timeRange + '&level=account' +
+                  '&breakdowns=publisher_platform,platform_position' + auth;
+    const respBd = fetchWithRetry_(urlBd, { muteHttpExceptions: true });
+    if (respBd && respBd.getResponseCode() === 200) {
+      formatBreakdown = (JSON.parse(respBd.getContentText()).data || []).map(function (r) {
+        const impB = Number(r.impressions) || 0;
+        return {
+          publisher: String(r.publisher_platform || ''),
+          position:  String(r.platform_position  || ''),
+          spend:     Number(r.spend)       || 0,
+          impressions: impB,
+          reach:     Number(r.reach)       || 0,
+          clicks:    Number(r.clicks)      || 0,
+          ctr:       Number(r.ctr)         || 0,
+          cpm:       Number(r.cpm)         || 0,
+          purchases: _purchaseCount_(r.actions),
+          linkClicks: _actionValue_(r.actions, 'link_click')
+        };
+      });
+    } else {
+      Logger.log('  ads breakdown ' + actId + ' HTTP ' + (respBd ? respBd.getResponseCode() : 'no-response') +
+                 ': ' + (respBd ? respBd.getContentText().substring(0, 300) : ''));
+    }
   }
 
   return {
@@ -563,7 +604,10 @@ function getAdsData_(client, platform, filters) {
     const timeRange = encodeURIComponent(JSON.stringify({ since: since, until: until }));
 
     const cache = CacheService.getScriptCache();
-    const ck = 'ads_' + (client.id || 'x') + '_' + since + '_' + until + '_' + ids.join(',');
+    // Cache key carries a schema version so deploys that change the
+    // response shape (or the upstream request) don't serve stale rows
+    // from before the change. Bump on every backend schema change.
+    const ck = 'ads_v2_' + (client.id || 'x') + '_' + since + '_' + until + '_' + ids.join(',');
     const cached = cache.get(ck);
     if (cached) {
       try {

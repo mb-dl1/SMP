@@ -3767,7 +3767,11 @@ function _paintAdsBody(res){
   function pct(v){ return (Number(v)||0).toFixed(2)+'%'; }
 
   // Per-account chips so the operator sees which Ad Accounts contributed.
+  // Accounts on the enrichment-fallback path (no Pixel / no video data
+  // available, or Meta rejected the extra fields) get a "core only" tag
+  // so the operator can see why the ROAS / video cards may be empty.
   var perAccount = res.perAccount || [];
+  var anyFallback = perAccount.some(function(a){ return a.totals && a.totals.enrichmentFallback; });
   var accountsHtml = '';
   if(perAccount.length){
     accountsHtml = '<div class="ads-accounts" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:4px">'+
@@ -3776,10 +3780,23 @@ function _paintAdsBody(res){
           return '<span class="ads-acct-chip err" style="font-size:11px;padding:4px 10px;border-radius:8px;background:rgba(239,68,68,0.10);border:1px solid rgba(239,68,68,0.25);color:#fca5a5">'+_esc(a.accountId)+' · '+_esc(a.error)+'</span>';
         }
         var spend = (a.totals && a.totals.spend) || 0;
+        var fbTag = (a.totals && a.totals.enrichmentFallback)
+          ? '<span style="margin-left:6px;font-size:9px;font-weight:700;padding:2px 6px;border-radius:6px;background:rgba(251,191,36,0.10);border:1px solid rgba(251,191,36,0.30);color:#fbbf24">CORE</span>'
+          : '';
         return '<span class="ads-acct-chip" style="font-size:11px;padding:4px 10px;border-radius:8px;background:var(--light);border:1px solid var(--border);color:var(--sub)">'+
-          _esc(a.accountId)+' · '+_esc(a.currency||'?')+' · '+money(spend, a.currency)+
+          _esc(a.accountId)+' · '+_esc(a.currency||'?')+' · '+money(spend, a.currency)+fbTag+
         '</span>';
       }).join('')+
+    '</div>';
+  }
+  // Soft banner: at least one account couldn't return the enriched
+  // (purchase / video / action) fields. Surface why so the operator
+  // doesn't think the ROAS card is silently broken.
+  var fallbackWarn = '';
+  if(anyFallback){
+    fallbackWarn = '<div class="aud-quality-note quality-flat" style="margin-top:6px">'+
+      '<span class="aud-quality-ico">◆</span>'+
+      '<span>Cel puțin un Ad Account returnează doar metricile de bază (spend / impresii / clicks). ROAS / video / funnel-leak nu sunt disponibile pentru aceste conturi — probabil lipsește permisiunea <code>read_insights</code> avansată sau Pixel-ul nu e legat. Verifică în Meta Business Settings.</span>'+
     '</div>';
   }
 
@@ -4027,7 +4044,7 @@ function _paintAdsBody(res){
              '</div>';
 
   body.innerHTML =
-    accountsHtml + mixedWarn + kpiHtml +
+    accountsHtml + fallbackWarn + mixedWarn + kpiHtml +
     roasHtml + videoHtml + leakHtml +
     trendHtml + fmtHtml + cmpHtml + note;
 
