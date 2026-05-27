@@ -654,27 +654,45 @@ function _fetchAdLevelData_(actId, timeRange, token) {
 
   if (!ads.length) return [];
 
-  // Keep top-100 by spend for the creative batch (URL length limit).
+  // Keep top-100 by spend for the creative batch.
   ads.sort(function (a, b) { return b.spend - a.spend; });
   ads = ads.slice(0, 100);
 
-  // Batch creative lookup via /?ids=...
-  const adIds = ads.map(function (a) { return a.adId; }).join(',');
-  const urlCr = 'https://graph.facebook.com/' + v + '/?ids=' + encodeURIComponent(adIds) +
-                '&fields=creative{thumbnail_url,image_url,image_hash,video_id,object_story_spec}' + auth;
-  const respCr = fetchWithRetry_(urlCr, { muteHttpExceptions: true });
-  if (respCr && respCr.getResponseCode() === 200) {
-    const byId = JSON.parse(respCr.getContentText()) || {};
-    ads.forEach(function (a) {
-      const entry = byId[a.adId];
-      if (entry && entry.creative) {
-        a.thumbnail = String(entry.creative.thumbnail_url || entry.creative.image_url || '');
-        a.imageHash = String(entry.creative.image_hash || '');
-        a.videoId   = String(entry.creative.video_id   || '');
+  // Batch creative lookup via /?ids=... Apps Script's UrlFetchApp caps
+  // URLs at ~2KB, and the access token alone is ~200 chars; with the
+  // fields spec + each ad id at ~18 chars we comfortably fit 25 ids per
+  // request. Each chunk is independently try/catched so a single bad
+  // batch (URL malformation, transient API hiccup, one bogus id) doesn't
+  // wipe out the thumbnails for the whole account.
+  const CHUNK = 25;
+  for (let i = 0; i < ads.length; i += CHUNK) {
+    const chunk = ads.slice(i, i + CHUNK);
+    const adIds = chunk.map(function (a) { return a.adId; }).join(',');
+    const urlCr = 'https://graph.facebook.com/' + v + '/?ids=' + encodeURIComponent(adIds) +
+                  '&fields=creative{thumbnail_url,image_url,image_hash,video_id,object_story_spec}' + auth;
+    try {
+      const respCr = fetchWithRetry_(urlCr, { muteHttpExceptions: true });
+      if (respCr && respCr.getResponseCode() === 200) {
+        const byId = JSON.parse(respCr.getContentText()) || {};
+        chunk.forEach(function (a) {
+          const entry = byId[a.adId];
+          if (entry && entry.creative) {
+            a.thumbnail = String(entry.creative.thumbnail_url || entry.creative.image_url || '');
+            a.imageHash = String(entry.creative.image_hash || '');
+            a.videoId   = String(entry.creative.video_id   || '');
+          }
+        });
+      } else {
+        Logger.log('  ads creative lookup ' + actId + ' chunk ' + i + ' HTTP ' +
+                   (respCr ? respCr.getResponseCode() : 'no-response') +
+                   ': ' + (respCr ? respCr.getContentText().substring(0, 200) : ''));
       }
-    });
-  } else {
-    Logger.log('  ads creative lookup ' + actId + ' HTTP ' + (respCr ? respCr.getResponseCode() : 'no-response'));
+    } catch (e) {
+      // UrlFetchApp throws on URL-length violations and a handful of
+      // other malformed-input cases (it's not a normal HTTP error path).
+      // Swallow + log so the rest of the account still gets thumbnails.
+      Logger.log('  ads creative lookup ' + actId + ' chunk ' + i + ' threw: ' + e.message);
+    }
   }
 
   return ads;
@@ -981,7 +999,7 @@ function getAdsData_(client, platform, filters) {
     // Cache key carries a schema version so deploys that change the
     // response shape (or the upstream request) don't serve stale rows
     // from before the change. Bump on every backend schema change.
-    const ck = 'ads_v3_' + (client.id || 'x') + '_' + since + '_' + until + '_' + ids.join(',');
+    const ck = 'ads_v4_' + (client.id || 'x') + '_' + since + '_' + until + '_' + ids.join(',');
     const cached = cache.get(ck);
     if (cached) {
       try {
@@ -998,11 +1016,19 @@ function getAdsData_(client, platform, filters) {
     const perAccount = ids.map(function (actId) {
       const r = _fetchAdAccountInsights_(actId, timeRange, token);
       if (!r.ok) return { accountId: actId, error: r.reason };
-      // Best-effort ad-level + budget data. Both return [] on failure so
-      // a partial-permission account still surfaces totals/trend even
-      // when the granular pulls fail.
-      const ads     = _fetchAdLevelData_(actId, timeRange, token);
-      const budgets = _fetchCampaignBudgets_(actId, token);
+      // Best-effort ad-level + budget data. Both return [] on failure
+      // AND any thrown exception is caught so a transient issue in one
+      // sub-call (rate limit, URL malformation, weird permissions edge)
+      // doesn't cascade into killing getAdsData_ entirely. We already
+      // saw "Invalid argument" from UrlFetchApp on a 40-id batch when
+      // CHUNK was 100 — this catch is the last line of defence even
+      // after the chunking fix.
+      let ads = [];
+      let budgets = [];
+      try { ads     = _fetchAdLevelData_(actId, timeRange, token); }
+      catch (e) { Logger.log('  ads-level ' + actId + ' threw: ' + e.message); }
+      try { budgets = _fetchCampaignBudgets_(actId, token); }
+      catch (e) { Logger.log('  ads-budget ' + actId + ' threw: ' + e.message); }
       return {
         accountId:    actId,
         currency:     r.totals.currency,
