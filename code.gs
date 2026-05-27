@@ -608,6 +608,351 @@ function _fetchAdAccountInsights_(actId, timeRange, token) {
   };
 }
 
+// ── Ad-level data + creative metadata ─────────────────────
+// Pulls per-ad insights and merges them with each ad's creative payload
+// (image hash, video id, thumbnail) so the frontend can group identical
+// creatives across campaigns and show thumbnails next to fatigue cards.
+// Two calls per account:
+//   1. /insights?level=ad → per-ad performance (sorted-by-spend top 100)
+//   2. /?ids=<ad_ids>&fields=creative{...} → batch creative lookup
+// Returns [] on any failure so the rest of the module still renders.
+function _fetchAdLevelData_(actId, timeRange, token) {
+  const v = metaApiVersion_();
+  const auth = '&access_token=' + encodeURIComponent(token);
+
+  const insFields = 'ad_id,ad_name,campaign_name,campaign_id,spend,impressions,reach,clicks,ctr,cpm,frequency,actions';
+  const urlIns = 'https://graph.facebook.com/' + v + '/' + actId +
+                 '/insights?fields=' + insFields +
+                 '&time_range=' + timeRange + '&level=ad&limit=200' + auth;
+  const respIns = fetchWithRetry_(urlIns, { muteHttpExceptions: true });
+  if (!respIns || respIns.getResponseCode() !== 200) {
+    Logger.log('  ads-level ' + actId + ' HTTP ' + (respIns ? respIns.getResponseCode() : 'no-response') +
+               ': ' + (respIns ? respIns.getContentText().substring(0, 300) : ''));
+    return [];
+  }
+  let ads = (JSON.parse(respIns.getContentText()).data || []).map(function (a) {
+    return {
+      adId:         String(a.ad_id || ''),
+      adName:       String(a.ad_name || '(unnamed)'),
+      campaignName: String(a.campaign_name || ''),
+      campaignId:   String(a.campaign_id || ''),
+      spend:        Number(a.spend)       || 0,
+      impressions:  Number(a.impressions) || 0,
+      reach:        Number(a.reach)       || 0,
+      clicks:       Number(a.clicks)      || 0,
+      ctr:          Number(a.ctr)         || 0,
+      cpm:          Number(a.cpm)         || 0,
+      frequency:    Number(a.frequency)   || 0,
+      purchases:    _purchaseCount_(a.actions),
+      linkClicks:   _actionValue_(a.actions, 'link_click'),
+      // Filled below from the creative batch fetch.
+      thumbnail:    '',
+      imageHash:    '',
+      videoId:      ''
+    };
+  }).filter(function (a) { return a.adId && a.spend > 0; });
+
+  if (!ads.length) return [];
+
+  // Keep top-100 by spend for the creative batch (URL length limit).
+  ads.sort(function (a, b) { return b.spend - a.spend; });
+  ads = ads.slice(0, 100);
+
+  // Batch creative lookup via /?ids=...
+  const adIds = ads.map(function (a) { return a.adId; }).join(',');
+  const urlCr = 'https://graph.facebook.com/' + v + '/?ids=' + encodeURIComponent(adIds) +
+                '&fields=creative{thumbnail_url,image_url,image_hash,video_id,object_story_spec}' + auth;
+  const respCr = fetchWithRetry_(urlCr, { muteHttpExceptions: true });
+  if (respCr && respCr.getResponseCode() === 200) {
+    const byId = JSON.parse(respCr.getContentText()) || {};
+    ads.forEach(function (a) {
+      const entry = byId[a.adId];
+      if (entry && entry.creative) {
+        a.thumbnail = String(entry.creative.thumbnail_url || entry.creative.image_url || '');
+        a.imageHash = String(entry.creative.image_hash || '');
+        a.videoId   = String(entry.creative.video_id   || '');
+      }
+    });
+  } else {
+    Logger.log('  ads creative lookup ' + actId + ' HTTP ' + (respCr ? respCr.getResponseCode() : 'no-response'));
+  }
+
+  return ads;
+}
+
+// ── Campaign budgets (for pacing card) ────────────────────
+// Pulls daily_budget / lifetime_budget / status for active campaigns so
+// the frontend can compare actual MTD spend against the linear-pace
+// target ("you're at 65% spend with 70% of the month elapsed → on pace").
+// Best-effort: returns [] on any error. CBO campaigns store the budget
+// at adset level — those show as 0 daily_budget; we just skip them.
+function _fetchCampaignBudgets_(actId, token) {
+  const v = metaApiVersion_();
+  const auth = '&access_token=' + encodeURIComponent(token);
+  const url = 'https://graph.facebook.com/' + v + '/' + actId +
+              '/campaigns?fields=id,name,status,objective,daily_budget,lifetime_budget,budget_remaining' +
+              '&limit=200&effective_status=' + encodeURIComponent('["ACTIVE","PAUSED"]') + auth;
+  const resp = fetchWithRetry_(url, { muteHttpExceptions: true });
+  if (!resp || resp.getResponseCode() !== 200) {
+    Logger.log('  ads budgets ' + actId + ' HTTP ' + (resp ? resp.getResponseCode() : 'no-response'));
+    return [];
+  }
+  return (JSON.parse(resp.getContentText()).data || []).map(function (c) {
+    // Meta returns budgets in account-currency MINOR units (cents). The
+    // /100 conversion brings them to whole-currency for comparison.
+    const daily    = (Number(c.daily_budget)    || 0) / 100;
+    const lifetime = (Number(c.lifetime_budget) || 0) / 100;
+    const remain   = (Number(c.budget_remaining)|| 0) / 100;
+    return {
+      id:        String(c.id   || ''),
+      name:      String(c.name || ''),
+      status:    String(c.status || ''),
+      objective: String(c.objective || ''),
+      dailyBudget:    daily,
+      lifetimeBudget: lifetime,
+      budgetRemaining: remain
+    };
+  });
+}
+
+// ── Ad fatigue detector ───────────────────────────────────
+// Flags ads where frequency is high AND CTR is low — both relative to
+// the account-wide baseline so we don't false-positive on inherently
+// low-CTR objectives (awareness vs conversion). An ad must have at
+// least 1000 impressions to qualify (small ads are too noisy).
+function _detectFatigue_(ads, accountTotals) {
+  const baseline = {
+    frequency: Math.max(1.5, Number(accountTotals.frequency) || 0),
+    ctr:       Math.max(0.4, Number(accountTotals.ctr) || 0)
+  };
+  return ads.filter(function (a) {
+    if (a.impressions < 1000) return false;
+    // Fatigue signal: freq > max(3, baseline×1.5) AND ctr < baseline×0.6.
+    const freqThresh = Math.max(3, baseline.frequency * 1.5);
+    const ctrThresh  = baseline.ctr * 0.6;
+    return a.frequency >= freqThresh && a.ctr <= ctrThresh;
+  }).map(function (a) {
+    // Wasted-spend proxy: assume the ad would have performed at baseline
+    // CTR if not fatigued; the delta in expected clicks at baseline CPC
+    // approximates "money on table". Conservative — caps at total spend.
+    const expectedClicks = a.impressions * (baseline.ctr / 100);
+    const lostClicks     = Math.max(0, expectedClicks - a.clicks);
+    const cpcBaseline    = a.clicks > 0 ? a.spend / a.clicks : 0;
+    const wastedSpend    = Math.min(a.spend, lostClicks * cpcBaseline * 0.5);
+    return Object.assign({}, a, {
+      fatigueScore:  (a.frequency / freqThresh) * (ctrThresh / Math.max(a.ctr, 0.05)),
+      wastedSpend:   wastedSpend
+    });
+  }).sort(function (a, b) { return b.fatigueScore - a.fatigueScore; });
+}
+
+// ── Creative library aggregator ───────────────────────────
+// Groups ads by their creative identity — primarily image_hash for
+// static, video_id for video, with name fallback when neither is
+// available (rare, usually means a dynamic/catalog creative). Returns
+// rows sorted by total spend across all occurrences, with the best CTR
+// across uses called out so the operator can see which creative wins
+// regardless of which campaign hosts it.
+function _groupCreatives_(ads) {
+  const groups = {};
+  ads.forEach(function (a) {
+    let key;
+    if (a.videoId)        key = 'v:' + a.videoId;
+    else if (a.imageHash) key = 'i:' + a.imageHash;
+    else                  key = 'n:' + a.adName;
+    const g = groups[key] || (groups[key] = {
+      key: key,
+      type: a.videoId ? 'video' : (a.imageHash ? 'image' : 'dynamic'),
+      thumbnail: a.thumbnail,
+      name: a.adName,
+      adCount: 0,
+      campaigns: {},
+      spend: 0, impressions: 0, clicks: 0, purchases: 0,
+      bestCtr: 0, bestCtrCampaign: ''
+    });
+    g.adCount     += 1;
+    g.spend       += a.spend;
+    g.impressions += a.impressions;
+    g.clicks      += a.clicks;
+    g.purchases   += a.purchases;
+    if (a.thumbnail && !g.thumbnail) g.thumbnail = a.thumbnail;
+    if (a.campaignName) g.campaigns[a.campaignName] = (g.campaigns[a.campaignName] || 0) + a.spend;
+    if (a.ctr > g.bestCtr) { g.bestCtr = a.ctr; g.bestCtrCampaign = a.campaignName; }
+  });
+  return Object.keys(groups).map(function (k) {
+    const g = groups[k];
+    g.ctr      = g.impressions > 0 ? (g.clicks / g.impressions) * 100 : 0;
+    g.cpm      = g.impressions > 0 ? (g.spend  / g.impressions) * 1000 : 0;
+    g.cpa      = g.purchases   > 0 ? g.spend / g.purchases : 0;
+    g.campaignList = Object.keys(g.campaigns).sort(function (a, b) {
+      return g.campaigns[b] - g.campaigns[a];
+    });
+    return g;
+  }).sort(function (a, b) { return b.spend - a.spend; });
+}
+
+// ── Budget pacing ─────────────────────────────────────────
+// For each campaign with a daily budget, compares the actual spend
+// within the selected period against the linear target
+// (daily_budget × days_in_period). Status thresholds:
+//   under   <85% of target  · likely won't spend the budget
+//   on-pace 85–115%
+//   over   >115%            · spending faster than budget allows
+// Pacing only renders for active campaigns with a non-zero daily budget
+// — CBO campaigns and lifetime-budget campaigns show their actual spend
+// without a pacing verdict.
+function _computePacing_(budgets, campaignSpend, since, until) {
+  const daysInPeriod = Math.max(1, Math.round((new Date(until) - new Date(since)) / 86400000) + 1);
+  // Index spend by name (campaign insights don't include id reliably).
+  const spendByName = {};
+  campaignSpend.forEach(function (c) { spendByName[c.name] = (spendByName[c.name] || 0) + c.spend; });
+  return budgets.filter(function (b) { return b.status === 'ACTIVE' && b.dailyBudget > 0; })
+    .map(function (b) {
+      const actual = Number(spendByName[b.name]) || 0;
+      const target = b.dailyBudget * daysInPeriod;
+      const ratio  = target > 0 ? actual / target : 0;
+      let verdict;
+      if (ratio < 0.85)      verdict = 'under';
+      else if (ratio > 1.15) verdict = 'over';
+      else                   verdict = 'on';
+      return {
+        id:           b.id,
+        name:         b.name,
+        objective:    b.objective,
+        dailyBudget:  b.dailyBudget,
+        targetSpend:  target,
+        actualSpend:  actual,
+        ratio:        ratio,
+        verdict:      verdict,
+        daysInPeriod: daysInPeriod
+      };
+    }).sort(function (a, b) { return b.actualSpend - a.actualSpend; });
+}
+
+// ── Recommendations ──────────────────────────────────────
+// Generates 3-5 prioritized recommendations. With ANTHROPIC_API_KEY
+// set, sends a structured snapshot to Claude and parses a JSON array
+// back. Without the key, falls back to deterministic local heuristics
+// — same shape, no LLM cost. The frontend renders both identically.
+function _generateRecommendations_(snapshot) {
+  const apiKey = props_().getProperty('ANTHROPIC_API_KEY');
+  if (!apiKey) return _heuristicRecommendations_(snapshot);
+  try {
+    const sys = 'You are a senior Meta Ads strategist analysing a client\'s 30-day performance snapshot. ' +
+                'Output strictly a JSON array of 3 to 5 recommendations, each shaped: ' +
+                '{"priority":"high"|"med"|"low","title":"<short Romanian title>","body":"<2-4 sentence Romanian explanation>","evidence":"<the specific metric / number that triggered this>"}. ' +
+                'Reference actual numbers from the snapshot. No prose outside the JSON array.';
+    const payload = {
+      model: 'claude-opus-4-7',
+      max_tokens: 2000,
+      system: sys,
+      messages: [{ role: 'user', content: 'Snapshot:\n' + JSON.stringify(snapshot, null, 2) }]
+    };
+    const resp = UrlFetchApp.fetch('https://api.anthropic.com/v1/messages', {
+      method: 'post',
+      contentType: 'application/json',
+      headers: { 'x-api-key': apiKey, 'anthropic-version': '2023-06-01' },
+      payload: JSON.stringify(payload),
+      muteHttpExceptions: true
+    });
+    if (resp.getResponseCode() !== 200) {
+      Logger.log('Anthropic API HTTP ' + resp.getResponseCode() + ': ' + resp.getContentText().substring(0, 400));
+      return _heuristicRecommendations_(snapshot);
+    }
+    const parsed = JSON.parse(resp.getContentText());
+    const text = (parsed.content || []).map(function (c) { return c.text || ''; }).join('');
+    const match = text.match(/\[[\s\S]*\]/);
+    if (!match) return _heuristicRecommendations_(snapshot);
+    const recs = JSON.parse(match[0]);
+    return Array.isArray(recs) ? recs.slice(0, 5).map(function (r) {
+      return {
+        priority: String(r.priority || 'med').toLowerCase(),
+        title:    String(r.title    || '(no title)'),
+        body:     String(r.body     || ''),
+        evidence: String(r.evidence || ''),
+        source:   'ai'
+      };
+    }) : _heuristicRecommendations_(snapshot);
+  } catch (e) {
+    Logger.log('Anthropic call failed: ' + e.message);
+    return _heuristicRecommendations_(snapshot);
+  }
+}
+
+function _heuristicRecommendations_(snapshot) {
+  const t = snapshot.totals || {};
+  const recs = [];
+  const push = function (priority, title, body, evidence) {
+    recs.push({ priority: priority, title: title, body: body, evidence: evidence, source: 'heuristic' });
+  };
+  if (t.frequency > 3) {
+    push('high', 'Frecvență prea mare — refresh creative',
+      'Frecvența medie este ' + (t.frequency || 0).toFixed(2) + ' (>3). Audiența vede aceleași anunțuri repetat, CPM va crește și CTR va scădea. Rotește creative-urile sau extinde audiența.',
+      'Frequency: ' + (t.frequency || 0).toFixed(2));
+  }
+  if (t.funnelLeakPct > 30) {
+    push('high', 'Pierdere mare click → landing page',
+      (t.funnelLeakPct || 0).toFixed(0) + '% din click-uri nu ajung la landing page. Cauze probabile: site lent (LCP > 3s), redirect-uri, pop-up-uri intruzive. Verifică Core Web Vitals.',
+      'Funnel leak: ' + (t.funnelLeakPct || 0).toFixed(1) + '%');
+  }
+  if (t.roas != null && t.purchases > 0 && t.roas < 2) {
+    push('high', 'ROAS sub 2× — nerentabil',
+      'ROAS-ul Meta este ' + (t.roas || 0).toFixed(2) + '×. Sub 2× rar acoperă marja. Pauză campanii cu ROAS < 1.5×, dublează bugetul pe cele cu ROAS > 3×.',
+      'Meta ROAS: ' + (t.roas || 0).toFixed(2) + '×');
+  }
+  if (t.video3s > 0 && t.hookRate < 25) {
+    push('med', 'Hook rate scăzut (<25%)',
+      'Doar ' + (t.hookRate || 0).toFixed(1) + '% din vizualizări trec de 3 secunde. Testează intro mai vizual, text overlay în primele frame-uri, întrebare directă către viewer.',
+      'Hook rate: ' + (t.hookRate || 0).toFixed(1) + '%');
+  }
+  if (t.video3s > 0 && t.holdRate < 15) {
+    push('med', 'Hold rate scăzut (<15%)',
+      'Numai ' + (t.holdRate || 0).toFixed(1) + '% din viewerii care văd 3s ajung la 75%. Scurtează durata, varietate mai mare în scene, ritm mai alert.',
+      'Hold rate: ' + (t.holdRate || 0).toFixed(1) + '%');
+  }
+  if (t.ctr < 1.0 && t.impressions > 10000) {
+    push('med', 'CTR sub 1% — creative slab',
+      'Cu CTR de ' + (t.ctr || 0).toFixed(2) + '% pe ' + (Number(t.impressions)||0).toLocaleString('ro-RO') + ' impresii, creative-urile nu captează atenția. Testează: hook video mai puternic, copy direct cu beneficiu clar, CTA explicit.',
+      'CTR: ' + (t.ctr || 0).toFixed(2) + '%');
+  }
+  const fa = snapshot.fatigueAds || [];
+  if (fa.length > 0) {
+    push('high', fa.length + ' anunț(uri) cu fatigue',
+      'Există ' + fa.length + ' anunț(uri) cu frecvență mare și CTR sub jumătate din media contului. Pauză-le și înlocuiește cu variante noi. Spend "irosit" estimat: ' +
+      fa.reduce(function (s, a) { return s + (a.wastedSpend || 0); }, 0).toFixed(0) + ' ' + (t.currency || ''),
+      fa.slice(0, 3).map(function (a) { return a.adName; }).join(' · '));
+  }
+  const pacing = (snapshot.budgetPacing || []).filter(function (p) { return p.verdict !== 'on'; });
+  if (pacing.length > 0) {
+    const under = pacing.filter(function (p) { return p.verdict === 'under'; });
+    const over  = pacing.filter(function (p) { return p.verdict === 'over';  });
+    if (over.length > 0) {
+      push('med', 'Campanii peste pace',
+        over.length + ' campanie/campanii cheltuie peste 115% din pace-ul liniar — ajustează bugetele dacă bugetul lunar e fix.',
+        over.slice(0, 3).map(function (p) { return p.name + ' (' + (p.ratio * 100).toFixed(0) + '%)'; }).join(' · '));
+    }
+    if (under.length > 0) {
+      push('low', 'Campanii sub pace',
+        under.length + ' campanie/campanii sub 85% din pace — verifică audiența, sumarul de licitație sau pauzează dacă nu mai sunt prioritare.',
+        under.slice(0, 3).map(function (p) { return p.name + ' (' + (p.ratio * 100).toFixed(0) + '%)'; }).join(' · '));
+    }
+  }
+  if (t.blendedRoas != null && t.roas != null && t.blendedRoas > 0 && t.roas > 0) {
+    const gap = t.blendedRoas - t.roas;
+    if (gap > 1) {
+      push('low', 'Atribuire sub-raportată',
+        'Blended ROAS (' + t.blendedRoas.toFixed(2) + '×) este mult peste Meta ROAS (' + t.roas.toFixed(2) + '×). Diferența probabil vine de la conversii ne-atribuite de Pixel (iOS 14.5+, AdBlock). Investește în CAPI server-side pentru atribuire corectă.',
+        'Gap: ' + gap.toFixed(2) + '×');
+    }
+  }
+  if (!recs.length) {
+    push('low', 'Performanță în limite normale',
+      'Nu am identificat semnale critice în datele curente. Continuă monitorizarea și testează creative noi periodic pentru a evita ad fatigue înainte să apară.',
+      '—');
+  }
+  return recs.slice(0, 6);
+}
+
 function getAdsData_(client, platform, filters) {
   const empty = { configured: false, totals: null, dailySeries: [], topCampaigns: [], perAccount: [] };
   try {
@@ -636,7 +981,7 @@ function getAdsData_(client, platform, filters) {
     // Cache key carries a schema version so deploys that change the
     // response shape (or the upstream request) don't serve stale rows
     // from before the change. Bump on every backend schema change.
-    const ck = 'ads_v2_' + (client.id || 'x') + '_' + since + '_' + until + '_' + ids.join(',');
+    const ck = 'ads_v3_' + (client.id || 'x') + '_' + since + '_' + until + '_' + ids.join(',');
     const cached = cache.get(ck);
     if (cached) {
       try {
@@ -653,6 +998,11 @@ function getAdsData_(client, platform, filters) {
     const perAccount = ids.map(function (actId) {
       const r = _fetchAdAccountInsights_(actId, timeRange, token);
       if (!r.ok) return { accountId: actId, error: r.reason };
+      // Best-effort ad-level + budget data. Both return [] on failure so
+      // a partial-permission account still surfaces totals/trend even
+      // when the granular pulls fail.
+      const ads     = _fetchAdLevelData_(actId, timeRange, token);
+      const budgets = _fetchCampaignBudgets_(actId, token);
       return {
         accountId:    actId,
         currency:     r.totals.currency,
@@ -660,7 +1010,9 @@ function getAdsData_(client, platform, filters) {
         _daily:       r.dailySeries,
         _campaigns:   r.campaigns,
         _attribution: r.attribution,
-        _format:      r.formatBreakdown
+        _format:      r.formatBreakdown,
+        _ads:         ads,
+        _budgets:     budgets
       };
     });
 
@@ -893,6 +1245,40 @@ function getAdsData_(client, platform, filters) {
       };
     }).sort(function (a, b) { return b.spend - a.spend; });
 
+    // ── Cross-account ad-level merge ──────────────────────
+    // Each ad's `accountId` rides along so the UI can disambiguate
+    // identical ad names across accounts.
+    const allAds = [];
+    liveAccounts.forEach(function (a) {
+      (a._ads || []).forEach(function (ad) {
+        allAds.push(Object.assign({}, ad, { accountId: a.accountId, currency: a.currency }));
+      });
+    });
+    const fatigueAds = _detectFatigue_(allAds, totals);
+    const creativeLibrary = _groupCreatives_(allAds).slice(0, 20);
+
+    // ── Budget pacing across all accounts ─────────────────
+    const allBudgets = [];
+    liveAccounts.forEach(function (a) {
+      (a._budgets || []).forEach(function (b) {
+        allBudgets.push(Object.assign({}, b, { accountId: a.accountId, currency: a.currency }));
+      });
+    });
+    const budgetPacing = _computePacing_(allBudgets, allCampaigns, since, until);
+
+    // ── AI recommendations (or heuristic fallback) ────────
+    // Snapshot is purposefully compact — only the high-signal fields,
+    // capped lists — so token use stays bounded when Claude is wired up.
+    const recommendations = _generateRecommendations_({
+      period:          { since: since, until: until },
+      totals:          totals,
+      formatBreakdown: formatBreakdown.slice(0, 5),
+      topCampaigns:    topCampaigns,
+      fatigueAds:      fatigueAds.slice(0, 8),
+      creativeLibrary: creativeLibrary.slice(0, 5),
+      budgetPacing:    budgetPacing
+    });
+
     // Strip the leading-underscore working fields from perAccount so the
     // wire payload is minimal.
     const perAccountClean = perAccount.map(function (a) {
@@ -912,7 +1298,14 @@ function getAdsData_(client, platform, filters) {
       topCampaigns:    topCampaigns,
       formatBreakdown: formatBreakdown,
       perAccount:      perAccountClean,
-      mixedCurrencies: mixedCurrencies
+      mixedCurrencies: mixedCurrencies,
+      // New in v2.1
+      fatigueAds:      fatigueAds.slice(0, 12),
+      creativeLibrary: creativeLibrary,
+      budgetPacing:    budgetPacing,
+      recommendations: recommendations,
+      // Marker so the UI can show "AI" vs "Heuristic" badge on the recs card.
+      recommendationsSource: (recommendations[0] && recommendations[0].source) || 'heuristic'
     };
     try { cache.put(ck, JSON.stringify(out), 1800); } catch (_) { /* skip on size cap */ }
     return out;
