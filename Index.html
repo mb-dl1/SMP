@@ -794,21 +794,45 @@ body.has-client #clientPicker{display:none;}
 .ai-cost-list{margin:0;padding-left:18px;font-size:11.5px;line-height:1.7;color:var(--sub);}
 .ai-cost-list li{margin-bottom:2px;}
 .ai-cost-list code{background:var(--light);padding:1px 5px;border-radius:4px;font-size:10.5px;color:#c4b5fd;}
+/* Module header row — title + Export button side by side */
+.ads-header-row{display:flex;justify-content:space-between;align-items:center;gap:14px;}
+.ads-export-btn{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;font-size:11.5px;font-weight:600;border-radius:8px;}
+/* Section helper note (small grey explainer under section titles) */
+.cl-help, .ca-help{font-size:11.5px;color:var(--sub);margin:-4px 0 10px 0;line-height:1.55;font-style:italic;opacity:.85;}
 /* Creative Library grid */
 .cl-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px;}
 .cl-card{background:rgba(255,255,255,.03);border:1px solid var(--border);border-radius:12px;overflow:hidden;display:flex;flex-direction:column;transition:var(--transition-fast);}
 .cl-card:hover{border-color:rgba(99,102,241,.35);transform:translateY(-2px);}
-.cl-thumb{aspect-ratio:1.4;background:var(--light);display:flex;align-items:center;justify-content:center;font-size:32px;overflow:hidden;}
+.cl-thumb{aspect-ratio:1.4;background:var(--light);display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--sub);font-weight:600;letter-spacing:.5px;text-transform:uppercase;overflow:hidden;}
 .cl-thumb img{width:100%;height:100%;object-fit:cover;display:block;}
 .cl-thumb-noimg{color:var(--sub);}
+.cl-verdict{display:inline-block;font-size:10px;font-weight:700;letter-spacing:.3px;padding:3px 8px;border-radius:6px;align-self:flex-start;}
+.cl-type{display:inline-block;font-size:9px;font-weight:700;letter-spacing:.6px;padding:2px 6px;border-radius:5px;background:var(--light);color:var(--sub);border:1px solid var(--border);text-transform:uppercase;margin-right:4px;vertical-align:middle;}
 .cl-meta{padding:12px 14px;display:flex;flex-direction:column;gap:8px;}
-.cl-name{font-size:12px;font-weight:600;color:var(--text);overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;}
+.cl-name{font-size:12px;font-weight:600;color:var(--text);overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.4;}
 .cl-stats{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;font-size:11px;}
 .cl-stats div{display:flex;flex-direction:column;}
 .cl-stats span{color:var(--sub);font-size:10px;}
 .cl-stats strong{color:var(--text);font-weight:700;}
 .cl-camps{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px;}
 .cl-camp-pill{font-size:9px;padding:2px 6px;border-radius:5px;background:var(--light);color:var(--sub);border:1px solid var(--border);max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+/* Campaign Analysis grid */
+.ca-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(380px,1fr));gap:14px;}
+.ca-card{background:rgba(255,255,255,.03);border:1px solid var(--border);border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:12px;transition:var(--transition-fast);}
+.ca-card:hover{border-color:rgba(99,102,241,.35);}
+.ca-head{display:flex;flex-direction:column;gap:6px;}
+.ca-verdict-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
+.ca-verdict{font-size:10.5px;font-weight:700;letter-spacing:.3px;padding:4px 10px;border-radius:6px;display:inline-block;}
+.ca-name{font-size:14px;font-weight:700;color:var(--text);overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.35;}
+.ca-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px 14px;padding:10px 0;border-top:1px dashed var(--border);border-bottom:1px dashed var(--border);}
+.ca-stats div{display:flex;flex-direction:column;gap:2px;}
+.ca-stats span{font-size:10px;color:var(--sub);letter-spacing:.3px;text-transform:uppercase;}
+.ca-stats strong{font-size:13px;color:var(--text);font-weight:700;}
+.ca-recs{display:flex;flex-direction:column;gap:8px;}
+.ca-rec{display:flex;gap:10px;align-items:flex-start;font-size:12px;color:var(--sub);line-height:1.55;}
+.ca-rec-ico{flex-shrink:0;font-size:14px;line-height:1.4;}
+.ca-rec-text{flex:1;}
+.ca-rec-text code{background:var(--light);padding:1px 5px;border-radius:4px;font-size:11px;color:#c4b5fd;}
 /* Print mode for Export PDF */
 @media print {
   body.ads-printing nav,
@@ -3760,7 +3784,10 @@ function renderAdsModule(){
   }
   main.innerHTML =
     '<div class="ads-wrap" style="padding:18px 0;display:flex;flex-direction:column;gap:18px">'+
-      '<div class="section-title">📢 Meta Ads <span class="aud-loading" id="adsLoading">(se încarcă...)</span></div>'+
+      '<div class="section-title ads-header-row">'+
+        '<span>📢 Meta Ads <span class="aud-loading" id="adsLoading">(se încarcă...)</span></span>'+
+        '<button class="bw-btn ads-export-btn" id="adsPrintBtn" type="button" title="Exportă raport PDF (deschide dialogul de print al browser-ului)"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v8H6z"/></svg> Export PDF</button>'+
+      '</div>'+
       '<div id="adsBody"><div class="empty" style="padding:24px">Se încarcă datele Marketing API...</div></div>'+
     '</div>';
   var myReq = ++_adsReqId;
@@ -4242,22 +4269,35 @@ function _paintAdsBody(res){
       '</div>';
   }
 
-  // ── Creative Library ───────────────────────────────────
+  // ── Top creative — ce să scalezi, ce să înlocuiești ───
+  // Same creative (identical image/video) reused across campaigns is
+  // grouped into one row with summed spend / CTR / impressions, then
+  // tagged with a verdict so the operator can decide at a glance.
   var cl = res.creativeLibrary || [];
   var clHtml = '';
   if(cl.length){
+    // Verdict palette mirrors the campaign-analysis card so the language
+    // is consistent across the module.
+    var clVerdict = {
+      scale:   { label:'✅ Scalează',          col:'#10b981' },
+      watch:   { label:'⚠️ Atenție',          col:'#f59e0b' },
+      replace: { label:'❌ Înlocuiește',       col:'#ef4444' },
+      neutral: { label:'◆ Performanță medie', col:'#6b7280' },
+      new:     { label:'◯ Date insuficiente', col:'#6b7280' }
+    };
     var cards = cl.slice(0,12).map(function(g){
-      var typeIco = g.type==='video' ? '🎬' : (g.type==='image' ? '🖼' : '🔄');
+      var v = clVerdict[g.verdict] || clVerdict.neutral;
       var thumb = g.thumbnail
-        ? '<div class="cl-thumb"><img src="'+_esc(g.thumbnail)+'" onerror="this.parentNode.innerHTML=\''+typeIco+'\'"></div>'
-        : '<div class="cl-thumb cl-thumb-noimg">'+typeIco+'</div>';
+        ? '<div class="cl-thumb"><img src="'+_esc(g.thumbnail)+'" onerror="this.parentNode.classList.add(\'cl-thumb-noimg\');this.replaceWith(document.createTextNode(\''+(g.typeLabel||'Creative')+'\'))"></div>'
+        : '<div class="cl-thumb cl-thumb-noimg">'+_esc(g.typeLabel||'Creative')+'</div>';
       var camps = (g.campaignList||[]).slice(0,3).map(function(c){
         return '<span class="cl-camp-pill">'+_esc(c)+'</span>';
       }).join('');
       return '<div class="cl-card">'+
         thumb+
         '<div class="cl-meta">'+
-          '<div class="cl-name">'+typeIco+' '+_esc(g.name||'(unnamed)')+'</div>'+
+          '<div class="cl-verdict" style="background:'+v.col+'22;color:'+v.col+';border:1px solid '+v.col+'55">'+v.label+'</div>'+
+          '<div class="cl-name" title="'+_esc(g.name||'(unnamed)')+'"><span class="cl-type">'+_esc(g.typeLabel||'')+'</span> '+_esc(g.name||'(unnamed)')+'</div>'+
           '<div class="cl-stats">'+
             '<div><span>Spend</span><strong>'+money(g.spend)+'</strong></div>'+
             '<div><span>CTR</span><strong>'+pct(g.ctr)+'</strong></div>'+
@@ -4269,8 +4309,63 @@ function _paintAdsBody(res){
       '</div>';
     }).join('');
     clHtml =
-      '<div><div class="section-title">🎨 Bibliotecă creative (grupate cross-campanii)</div>'+
+      '<div><div class="section-title">🎨 Top creative — ce să scalezi vs. ce să înlocuiești</div>'+
+        '<div class="cl-help">Aceleași imagini / video-uri rulează adesea în mai multe campanii. Vedem aici performanța lor agregată — un verdict per creative, nu per anunț.</div>'+
         '<div class="cl-grid">'+cards+'</div>'+
+      '</div>';
+  }
+
+  // ── Analiza campaniilor (verdict + recomandări specifice) ─
+  // For every top-spend campaign: a verdict colour-tag and 1-3 specific
+  // recommendations grounded in THAT campaign's actual numbers. This is
+  // the section that answers "is this working, and what should I do?"
+  var cv = res.campaignVerdicts || [];
+  var campaignAnalysisHtml = '';
+  if(cv.length){
+    var verdictDef = {
+      good:    { label:'✅ Performant', col:'#10b981', sub:'CTR peste medie' + (cv.some(function(x){return x.purchases>0;}) ? ' / ROAS bun' : '') + ', frecvență sănătoasă' },
+      neutral: { label:'◆ Stabil',     col:'#6b7280', sub:'Metrici în limite normale, fără semnale critice' },
+      warn:    { label:'⚠️ Atenție',   col:'#f59e0b', sub:'Una sau mai multe metrici sub prag' },
+      bad:     { label:'❌ Slab',      col:'#ef4444', sub:'Metrici critice — necesită intervenție urgentă' }
+    };
+    var recIcon = {
+      fatigue:'🔥', creative:'🎨', audience:'🎯', roas:'💰',
+      landing:'🚪', scale:'🚀', monitor:'👁'
+    };
+    campaignAnalysisHtml =
+      '<div><div class="section-title">🎯 Analiza campaniilor — verdict & recomandări</div>'+
+        '<div class="ca-help">Pentru fiecare campanie activă: ce funcționează, ce nu, și ce să faci concret în săptămâna asta.</div>'+
+        '<div class="ca-grid">'+
+          cv.map(function(c){
+            var v = verdictDef[c.verdict] || verdictDef.neutral;
+            var hasPurchases = c.purchases > 0;
+            var roasCell = hasPurchases
+              ? '<div><span>ROAS</span><strong>'+(Number(c.roas)||0).toFixed(2)+'×</strong></div>'
+              : '<div><span>Purchases</span><strong>—</strong></div>';
+            return '<div class="ca-card" style="border-left:4px solid '+v.col+'">'+
+              '<div class="ca-head">'+
+                '<div class="ca-verdict-row">'+
+                  '<span class="ca-verdict" style="background:'+v.col+'22;color:'+v.col+';border:1px solid '+v.col+'55">'+v.label+'</span>'+
+                  (c.accountId ? '<span class="bw-pill" style="font-size:9px;margin-left:6px;opacity:.7">'+_esc(c.accountId)+'</span>' : '')+
+                '</div>'+
+                '<div class="ca-name" title="'+_esc(c.name)+'">'+_esc(c.name)+'</div>'+
+              '</div>'+
+              '<div class="ca-stats">'+
+                '<div><span>Spend</span><strong>'+money(c.spend, c.accountCurrency)+'</strong></div>'+
+                '<div><span>Impresii</span><strong>'+fmt(c.impressions)+'</strong></div>'+
+                '<div><span>CTR</span><strong>'+pct(c.ctr)+'</strong></div>'+
+                '<div><span>CPM</span><strong>'+money(c.cpm, c.accountCurrency)+'</strong></div>'+
+                '<div><span>Freq</span><strong>'+(Number(c.frequency)||0).toFixed(2)+'</strong></div>'+
+                roasCell+
+              '</div>'+
+              '<div class="ca-recs">'+
+                (c.recommendations||[]).map(function(r){
+                  return '<div class="ca-rec"><span class="ca-rec-ico">'+(recIcon[r.type]||'•')+'</span><span class="ca-rec-text">'+_esc(r.text).replace(/&lt;code&gt;/g,'<code>').replace(/&lt;\/code&gt;/g,'</code>')+'</span></div>';
+                }).join('')+
+              '</div>'+
+            '</div>';
+          }).join('')+
+        '</div>'+
       '</div>';
   }
 
@@ -4307,23 +4402,23 @@ function _paintAdsBody(res){
       '</div>';
   }
 
-  // ── Export PDF button (uses browser print dialog) ─────
-  var pdfBtnHtml = '<div style="display:flex;justify-content:flex-end;margin:6px 0 14px 0"><button class="bw-btn" id="adsPrintBtn" type="button" style="padding:8px 14px;font-size:12px"><span>📄</span> Export PDF</button></div>';
-
   body.innerHTML =
-    pdfBtnHtml +
     accountsHtml + fallbackWarn + mixedWarn + kpiHtml +
     recsHtml +
     roasHtml + videoHtml + leakHtml +
     trendHtml + fmtHtml +
+    campaignAnalysisHtml +
     fatigueHtml + clHtml + bpHtml +
     cmpHtml + note;
 
   var printBtn = document.getElementById('adsPrintBtn');
-  if(printBtn) printBtn.addEventListener('click', function(){
-    document.body.classList.add('ads-printing');
-    setTimeout(function(){ window.print(); setTimeout(function(){ document.body.classList.remove('ads-printing'); }, 400); }, 100);
-  });
+  if(printBtn && !printBtn._wired){
+    printBtn._wired = true;
+    printBtn.addEventListener('click', function(){
+      document.body.classList.add('ads-printing');
+      setTimeout(function(){ window.print(); setTimeout(function(){ document.body.classList.remove('ads-printing'); }, 400); }, 100);
+    });
+  }
 
   _renderAdsTrend(res.dailySeries||[]);
   _renderAdsCpm(res.dailySeries||[]);
