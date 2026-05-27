@@ -119,18 +119,47 @@ function findUser_(username) {
 function createOrUpdateUser() {
   const USERNAME = 'admin';        // ← edit me
   const PASSWORD = 'change-me';    // ← edit me, then click Run
-  setUserPassword_(USERNAME, PASSWORD);
+  setUserPassword_(USERNAME, PASSWORD, 'root', ['*']);
 }
 
-function setUserPassword_(username, plaintext) {
+// Mint (or rotate) a tester account scoped to a specific client. The
+// tester can log into the dashboard and see ONLY this client's data —
+// the requireClientAccess_ guard refuses anything else. Edit the four
+// constants below, hit Run, then paste the printed JSON block into the
+// USERS Script Property (the helper merges with existing users so you
+// don't lose your admin account).
+function createTesterUser() {
+  const USERNAME  = 'ttm-tester';   // ← edit me
+  const PASSWORD  = 'change-me';    // ← edit me
+  const CLIENT_ID = 'ttm';          // ← must match the client id in the CLIENTS property
+  setUserPassword_(USERNAME, PASSWORD, 'tester', [CLIENT_ID]);
+}
+
+function setUserPassword_(username, plaintext, role, clientIds) {
   const salt = Utilities.getUuid().replace(/-/g, '');
   const hash = hashPw_(plaintext, salt);
-  const entry = { username: username, salt: salt, hash: hash, role: 'root', clientIds: ['*'] };
+  const entry = {
+    username:  username,
+    salt:      salt,
+    hash:      hash,
+    role:      role || 'root',
+    clientIds: Array.isArray(clientIds) && clientIds.length ? clientIds : ['*']
+  };
+  // Merge with the existing USERS array (case-insensitive replace on
+  // matching username) so rotating a password or adding a new account
+  // doesn't blow away the rest of the table.
+  const existing = loadUsers_();
+  const norm = String(username).toLowerCase();
+  const merged = existing.filter(function (u) {
+    return u && String(u.username || '').toLowerCase() !== norm;
+  });
+  merged.push(entry);
   Logger.log(
     'Paste the BLOCK BELOW (it is wrapped in [ ... ] — the USERS Script\n' +
-    'Property MUST be a JSON array, even for one user) into Project\n' +
-    'Settings → Script Properties → USERS, then redeploy as a new version.\n\n' +
-    JSON.stringify([entry], null, 2)
+    'Property MUST be a JSON array) into Project Settings → Script\n' +
+    'Properties → USERS, then redeploy as a new version.\n\n' +
+    'User: ' + username + '  ·  role: ' + entry.role + '  ·  clientIds: ' + JSON.stringify(entry.clientIds) + '\n\n' +
+    JSON.stringify(merged, null, 2)
   );
   return entry;
 }
