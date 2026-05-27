@@ -772,6 +772,26 @@ body.has-client #clientPicker{display:none;}
 .rec-src{display:inline-block;font-size:9px;font-weight:700;letter-spacing:.5px;padding:3px 8px;border-radius:999px;margin-left:8px;vertical-align:middle;}
 .rec-src-ai{background:linear-gradient(135deg,rgba(167,139,250,.18),rgba(99,102,241,.10));color:#c4b5fd;border:1px solid rgba(167,139,250,.35);}
 .rec-src-h{background:rgba(251,191,36,.10);color:#fbbf24;border:1px solid rgba(251,191,36,.30);}
+.rec-src-locked{background:rgba(107,114,128,.10);color:#9ca3af;border:1px solid rgba(107,114,128,.30);}
+/* AI Recommendations card */
+.ai-card{padding:18px;display:flex;flex-direction:column;gap:12px;}
+.ai-key-banner{display:flex;gap:14px;padding:14px 16px;background:linear-gradient(135deg,rgba(99,102,241,.08),rgba(139,92,246,.04));border:1px dashed rgba(167,139,250,.35);border-radius:10px;align-items:flex-start;}
+.ai-key-icon{font-size:28px;line-height:1;}
+.ai-key-text{flex:1;}
+.ai-key-title{font-size:13px;font-weight:700;color:var(--text);margin-bottom:4px;}
+.ai-key-body{font-size:12px;color:var(--sub);line-height:1.55;}
+.rec-section-label{font-size:11px;color:var(--sub);font-weight:600;letter-spacing:.3px;margin:4px 0 2px 0;}
+.rec-row{display:grid;grid-template-columns:90px 1fr;gap:14px;padding:12px;background:var(--light);border-radius:10px;border-left:3px solid #6b7280;}
+.rec-row-placeholder{opacity:.65;border-style:dashed !important;background:transparent !important;}
+.rec-prio{font-size:9px;font-weight:800;letter-spacing:.6px;align-self:start;}
+.rec-title{font-weight:700;color:var(--text);font-size:14px;margin-bottom:4px;}
+.rec-body{color:var(--sub);font-size:12.5px;line-height:1.55;}
+.rec-evidence{margin-top:6px;font-size:10px;color:var(--sub);font-family:monospace;opacity:.75;}
+.ai-cost-notes{margin-top:10px;padding:14px 16px;border-top:1px dashed var(--border);background:rgba(255,255,255,.02);border-radius:8px;}
+.ai-cost-title{font-size:11px;font-weight:700;color:var(--sub);text-transform:uppercase;letter-spacing:.6px;margin-bottom:8px;}
+.ai-cost-list{margin:0;padding-left:18px;font-size:11.5px;line-height:1.7;color:var(--sub);}
+.ai-cost-list li{margin-bottom:2px;}
+.ai-cost-list code{background:var(--light);padding:1px 5px;border-radius:4px;font-size:10.5px;color:#c4b5fd;}
 /* Creative Library grid */
 .cl-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px;}
 .cl-card{background:rgba(255,255,255,.03);border:1px solid var(--border);border-radius:12px;overflow:hidden;display:flex;flex-direction:column;transition:var(--transition-fast);}
@@ -3755,17 +3775,104 @@ function renderAdsModule(){
     .getAdsForClient(_token(), ACTIVE_CLIENT, ACTIVE_PLATFORM, f);
 }
 
+// Render the always-visible AI Recommendations card. `mode` is one of:
+//   'ai'        - Claude generated recs (recs array provided)
+//   'heuristic' - rule-based recs (recs array provided, no API key)
+//   'no-data'   - rendered even when the module has no data, as a
+//                 placeholder + cost notes
+// Always ends with a fixed cost-notes block so the operator can see
+// what enabling Claude actually costs before committing.
+function _adsRecsCard(mode, recs){
+  function _esc2(s){ return _esc(String(s||'')); }
+  var prioColor = { high:'#ef4444', med:'#f59e0b', low:'#10b981' };
+  var prioLabel = { high:'PRIORITATE MARE', med:'MEDIE', low:'INFO' };
+  var badge;
+  if(mode === 'ai')        badge = '<span class="rec-src rec-src-ai">🧠 AI · Claude</span>';
+  else if(mode === 'heuristic') badge = '<span class="rec-src rec-src-h">⚙ Heuristic · fără API key</span>';
+  else                     badge = '<span class="rec-src rec-src-locked">🔒 Așteaptă API key</span>';
+
+  // Lead block — only when no API key (heuristic or no-data). Explains
+  // what unlocks when the key is added.
+  var keyBanner = '';
+  if(mode !== 'ai'){
+    keyBanner =
+      '<div class="ai-key-banner">'+
+        '<div class="ai-key-icon">🧠</div>'+
+        '<div class="ai-key-text">'+
+          '<div class="ai-key-title">Așteaptă <code>ANTHROPIC_API_KEY</code></div>'+
+          '<div class="ai-key-body">'+
+            'Adaugă cheia în <strong>Project Settings → Script Properties → ANTHROPIC_API_KEY</strong> și recomandările vor fi generate de Claude pe baza datelor reale. Nu necesită redeploy.'+
+          '</div>'+
+        '</div>'+
+      '</div>';
+  }
+
+  // Recs themselves — when present.
+  var recRows = '';
+  if(recs && recs.length){
+    recRows = recs.map(function(r){
+      var p = String(r.priority||'med').toLowerCase();
+      var col = prioColor[p] || '#6b7280';
+      return '<div class="rec-row" style="border-left-color:'+col+'">'+
+        '<div class="rec-prio" style="color:'+col+'">'+(prioLabel[p]||p.toUpperCase())+'</div>'+
+        '<div>'+
+          '<div class="rec-title">'+_esc2(r.title)+'</div>'+
+          '<div class="rec-body">'+_esc2(r.body)+'</div>'+
+          (r.evidence ? '<div class="rec-evidence">📊 '+_esc2(r.evidence)+'</div>' : '')+
+        '</div>'+
+      '</div>';
+    }).join('');
+    if(mode === 'heuristic'){
+      recRows = '<div class="rec-section-label">Între timp — analiză heuristică pe baza datelor:</div>' + recRows;
+    }
+  } else if(mode === 'no-data'){
+    recRows =
+      '<div class="rec-row rec-row-placeholder">'+
+        '<div class="rec-prio" style="color:#6b7280">EXEMPLU</div>'+
+        '<div>'+
+          '<div class="rec-title">Aici vor apărea recomandări specifice clientului</div>'+
+          '<div class="rec-body">Ex: „Frecvența pe campania <em>BlackFriday-Cold</em> este 4.2, CTR a scăzut sub 0.8% în ultimele 7 zile — pauză-o și testează 3 variante noi cu hook diferit."</div>'+
+        '</div>'+
+      '</div>';
+  }
+
+  // Cost notes — always present, expandable later.
+  var costNotes =
+    '<div class="ai-cost-notes">'+
+      '<div class="ai-cost-title">📊 Cost estimat (Anthropic API)</div>'+
+      '<ul class="ai-cost-list">'+
+        '<li><strong>~1.5k input tokens</strong> per dashboard load (snapshot compact: totaluri + top-N capate)</li>'+
+        '<li><strong>~500–1000 output tokens</strong> per răspuns (3–5 recomandări)</li>'+
+        '<li><strong>Cache server-side 30 min</strong> per (client × perioadă × conturi) — un singur apel chiar dacă re-deschizi tab-ul</li>'+
+        '<li>Model: <code>claude-opus-4-7</code></li>'+
+        '<li>Estimare practică: sub <strong>$0.05 / client / zi</strong> chiar la utilizare intensă</li>'+
+        '<li>Fără cheie configurată, modulul rulează în mod heuristic — aceleași reguli, fără cost LLM</li>'+
+      '</ul>'+
+    '</div>';
+
+  return '<div><div class="section-title">💡 Recomandări '+badge+'</div>'+
+    '<div class="glass-card ai-card">'+
+      keyBanner+
+      recRows+
+      costNotes+
+    '</div>'+
+  '</div>';
+}
+
 function _paintAdsBody(res){
   var body = document.getElementById('adsBody');
   var load = document.getElementById('adsLoading');
   if(load) load.style.display = 'none';
   if(!body) return;
+
+  // ── No-data branch: render a banner + the AI rec placeholder so the
+  // section is still there to talk about / preview / prepare.
   if(!res || res.configured === false){
     var msg, hint;
     switch(res && res.reason){
       case 'no-ad-account':
         msg  = 'Acest client nu are <code>adAccountIds</code> configurat.';
-        hint = 'Rulează <code>listAdAccounts()</code> în editor pentru a obține sugestii și adaugă <code>"adAccountIds": ["act_&lt;id&gt;", ...]</code> în intrarea clientului din proprietatea <code>CLIENTS</code>.';
+        hint = 'Rulează <code>listAdAccounts()</code> în editor pentru sugestii, apoi adaugă <code>"adAccountIds": ["act_&lt;id&gt;", ...]</code> în intrarea clientului din proprietatea <code>CLIENTS</code>.';
         break;
       case 'no-token':
         msg  = 'Token-ul Meta nu este setat în Script Properties.';
@@ -3776,19 +3883,28 @@ function _paintAdsBody(res){
         hint = 'Verifică în Meta Business Settings că System User-ul are acces la fiecare Ad Account (rol <strong>Analyst</strong>) și că token-ul are scope-ul <code>ads_read</code>.';
         break;
       case 'rpc-error':
-        msg  = 'Eroare la apelul backend.';
-        hint = '';
+        msg  = 'Eroare la apelul backend (frontend RPC wrapper).';
+        hint = 'Deschide <strong>Apps Script → Executions</strong> și caută ultima rulare <code>getAdsForClient</code> — log-ul va arăta excepția exactă.';
+        break;
+      case 'exception':
+        msg  = 'Backend-ul a aruncat o excepție în <code>getAdsData_</code>.';
+        hint = (res && res.error)
+          ? 'Mesaj: <code>'+_esc(res.error)+'</code>. Deschide Apps Script → Executions pentru stack trace.'
+          : 'Deschide <strong>Apps Script → Executions</strong> și caută ultima rulare <code>getAdsForClient</code>.';
         break;
       default:
-        msg  = 'Modulul Ads nu este disponibil momentan.';
-        hint = '';
+        msg  = 'Modulul Ads nu returnează date pentru acest client / perioadă.';
+        hint = res && res.reason
+          ? 'Reason: <code>'+_esc(res.reason)+'</code>. Verifică log-urile Apps Script.'
+          : 'Verifică log-urile Apps Script pentru detalii.';
     }
     body.innerHTML =
-      '<div class="mod-empty">'+
+      '<div class="mod-empty" style="margin-bottom:18px;padding:24px">'+
         '<div class="mod-empty-icon">📢</div>'+
-        '<div class="mod-empty-title">Meta Ads</div>'+
+        '<div class="mod-empty-title">Meta Ads — fără date</div>'+
         '<div class="mod-empty-sub">'+msg+(hint?'<br><br>'+hint:'')+'</div>'+
-      '</div>';
+      '</div>'+
+      _adsRecsCard('no-data', null);
     return;
   }
 
@@ -4077,39 +4193,13 @@ function _paintAdsBody(res){
              'Sursă: Meta Marketing API · '+perAccount.length+' Ad Account(s) · period <strong>'+_esc(res.period?res.period.since:'?')+' → '+_esc(res.period?res.period.until:'?')+'</strong> · cache 30 min. ROAS / video / funnel-leak / format depind de Pixel + Conversions API per client.'+
              '</div>';
 
-  // ── AI Recommendations card (top of the page) ──────────
-  // Source badge: AI when Claude generated, Heuristic when Script
-  // Property ANTHROPIC_API_KEY is unset (or the call failed).
+  // ── AI Recommendations card (always rendered) ──────────
+  // Source can be 'ai' (Claude generated, key set) or 'heuristic' (rule-
+  // based fallback). Either way the card renders with the recs + cost
+  // notes block; in heuristic mode it also shows the "add API key" banner.
   var recs = res.recommendations || [];
   var recsSource = res.recommendationsSource || 'heuristic';
-  var recsHtml = '';
-  if(recs.length){
-    var badgeAi = (recsSource === 'ai')
-      ? '<span class="rec-src rec-src-ai">🧠 AI</span>'
-      : '<span class="rec-src rec-src-h">⚙ Heuristic</span>';
-    var prioColor = { high:'#ef4444', med:'#f59e0b', low:'#10b981' };
-    var prioLabel = { high:'PRIORITATE MARE', med:'MEDIE', low:'INFO' };
-    recsHtml =
-      '<div><div class="section-title">💡 Recomandări '+badgeAi+'</div>'+
-        '<div class="glass-card" style="padding:18px;display:flex;flex-direction:column;gap:10px">'+
-          recs.map(function(r){
-            var p = String(r.priority||'med').toLowerCase();
-            var col = prioColor[p] || '#6b7280';
-            return '<div class="rec-row" style="display:grid;grid-template-columns:90px 1fr;gap:14px;padding:12px;background:var(--light);border-radius:10px;border-left:3px solid '+col+'">'+
-              '<div style="font-size:9px;font-weight:800;letter-spacing:.6px;color:'+col+';align-self:start">'+(prioLabel[p]||p.toUpperCase())+'</div>'+
-              '<div>'+
-                '<div style="font-weight:700;color:var(--text);font-size:14px;margin-bottom:4px">'+_esc(r.title||'')+'</div>'+
-                '<div style="color:var(--sub);font-size:12.5px;line-height:1.55">'+_esc(r.body||'')+'</div>'+
-                (r.evidence ? '<div style="margin-top:6px;font-size:10px;color:var(--sub);font-family:monospace;opacity:.75">📊 '+_esc(r.evidence)+'</div>' : '')+
-              '</div>'+
-            '</div>';
-          }).join('')+
-          (recsSource==='heuristic'
-            ? '<div class="empty" style="padding:8px;font-size:11px;margin-top:4px">Heuristic mode. Adaugă <code>ANTHROPIC_API_KEY</code> în Script Properties pentru recomandări generate de Claude (analiza datelor + context business).</div>'
-            : '')+
-        '</div>'+
-      '</div>';
-  }
+  var recsHtml = _adsRecsCard(recsSource, recs);
 
   // ── Ad Fatigue card ────────────────────────────────────
   var fa = res.fatigueAds || [];
