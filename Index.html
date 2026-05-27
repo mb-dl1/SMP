@@ -746,7 +746,7 @@ body.has-client #clientPicker{display:none;}
 .cp-title{font-size:18px;font-weight:800;color:var(--text);letter-spacing:-.3px;}
 .cp-sub{font-size:12px;color:var(--sub);margin-top:6px;}
 .cp-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px;}
-.cp-card{background:var(--card);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid var(--card-b);border-radius:var(--radius-lg);padding:20px;cursor:pointer;transition:var(--transition-fast);display:flex;flex-direction:column;gap:10px;position:relative;animation:fadeInUp2 0.4s cubic-bezier(0.4,0,0.2,1) both;}
+.cp-card{background:var(--card);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid var(--card-b);border-radius:var(--radius-lg);padding:20px;cursor:pointer;transition:var(--transition-fast);display:flex;flex-direction:column;gap:10px;position:relative;min-height:120px;animation:fadeInUp2 0.4s cubic-bezier(0.4,0,0.2,1) both;}
 .cp-card:hover{transform:translateY(-3px);border-color:rgba(99,102,241,0.35);box-shadow:0 12px 32px rgba(99,102,241,0.18);}
 .cp-name{font-size:14px;font-weight:700;color:var(--text);}
 .cp-status{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;display:inline-flex;align-items:center;gap:6px;margin-top:auto;}
@@ -794,11 +794,10 @@ body.has-client #clientPicker{display:none;}
 .ai-cost-list{margin:0;padding-left:18px;font-size:11.5px;line-height:1.7;color:var(--sub);}
 .ai-cost-list li{margin-bottom:2px;}
 .ai-cost-list code{background:var(--light);padding:1px 5px;border-radius:4px;font-size:10.5px;color:#c4b5fd;}
-/* Module header row — title + Export button side by side */
-.ads-header-row{display:flex;justify-content:space-between;align-items:center;gap:14px;}
-.ads-export-btn{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;font-size:11.5px;font-weight:600;border-radius:8px;}
+/* Ads body wrapper for consistent inter-section spacing */
+.ads-body-flex{display:flex;flex-direction:column;gap:20px;}
 /* Section helper note (small grey explainer under section titles) */
-.cl-help, .ca-help{font-size:11.5px;color:var(--sub);margin:-4px 0 10px 0;line-height:1.55;font-style:italic;opacity:.85;}
+.cl-help, .ca-help{font-size:11.5px;color:var(--sub);margin:-6px 0 8px 0;line-height:1.55;font-style:italic;opacity:.85;}
 /* Creative Library grid */
 .cl-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px;}
 .cl-card{background:rgba(255,255,255,.03);border:1px solid var(--border);border-radius:12px;overflow:hidden;display:flex;flex-direction:column;transition:var(--transition-fast);}
@@ -833,21 +832,6 @@ body.has-client #clientPicker{display:none;}
 .ca-rec-ico{flex-shrink:0;font-size:14px;line-height:1.4;}
 .ca-rec-text{flex:1;}
 .ca-rec-text code{background:var(--light);padding:1px 5px;border-radius:4px;font-size:11px;color:#c4b5fd;}
-/* Print mode for Export PDF */
-@media print {
-  body.ads-printing nav,
-  body.ads-printing .sidebar,
-  body.ads-printing .header-bar,
-  body.ads-printing .pillstrip,
-  body.ads-printing #adsPrintBtn,
-  body.ads-printing .ads-accounts { display:none !important; }
-  body.ads-printing .glass-card { break-inside:avoid; box-shadow:none !important; border:1px solid #ccc !important; background:#fff !important; color:#222 !important; }
-  body.ads-printing .section-title { page-break-after:avoid; }
-  body.ads-printing { background:#fff !important; color:#222 !important; }
-  body.ads-printing .kpi-card,
-  body.ads-printing .rec-row,
-  body.ads-printing .cl-card { background:#fff !important; color:#222 !important; }
-}
 .cp-empty{padding:48px;text-align:center;color:var(--sub);font-size:13px;line-height:1.75;}
 .cp-empty strong{color:var(--text);}
 .cp-empty code{background:var(--light);padding:2px 6px;border-radius:5px;font-family:'JetBrains Mono',monospace;font-size:11px;color:#a5b4fc;}
@@ -1349,7 +1333,7 @@ body.module-no-filters .filters{display:none;}
       <button class="icon-btn" id="btnExportCSV" title="Deschide modulul Reports pentru export"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>Export CSV</button>
       <a class="social-btn social-btn-wa creator-btn" href="https://wa.me/40752026257" target="_blank" rel="noopener" title="Contact creator pe WhatsApp: +40 752 026 257" aria-label="Contact creator pe WhatsApp"><svg viewBox="0 0 24 24"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg></a>
       <a class="social-btn social-btn-li creator-btn" href="https://www.linkedin.com/in/bataguimihaiflavian/" target="_blank" rel="noopener" title="Contact creator pe LinkedIn" aria-label="Contact creator pe LinkedIn"><svg viewBox="0 0 24 24"><path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 0 1-2.063-2.065 2.062 2.062 0 0 1 2.063-2.063 2.062 2.062 0 0 1 2.063 2.063 2.062 2.062 0 0 1-2.063 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/></svg></a>
-      <a class="social-btn social-btn-bmc creator-btn" href="https://buymeacoffee.com/flavian" target="_blank" rel="noopener" title="Buy me a coffee — susține dezvoltarea" aria-label="Buy me a coffee"><svg viewBox="0 0 24 24"><path d="M20.216 6.415l-.132-.666c-.119-.598-.388-1.163-1.001-1.379-.197-.069-.42-.098-.57-.241-.152-.143-.196-.366-.231-.572-.065-.378-.125-.756-.192-1.133-.057-.325-.102-.69-.25-.987-.195-.4-.597-.634-.996-.788a5.723 5.723 0 0 0-.626-.194c-1-.263-2.05-.36-3.077-.416a25.834 25.834 0 0 0-3.7.062c-.915.083-1.88.184-2.75.5-.318.116-.646.256-.888.501-.297.302-.393.77-.177 1.146.154.267.415.456.692.58.36.162.737.284 1.123.366 1.075.238 2.189.331 3.287.37 1.218.05 2.437.01 3.65-.118.299-.033.598-.073.896-.119.352-.054.578-.513.474-.834-.124-.383-.457-.531-.834-.473-.466.074-.96.108-1.382.146-1.177.08-2.358.082-3.536.006a22.228 22.228 0 0 1-1.157-.107c-.086-.01-.18-.025-.258-.036-.243-.036-.484-.08-.724-.13-.111-.027-.111-.185 0-.212h.005c.277-.06.557-.108.838-.147h.002c.131-.009.263-.032.394-.048a25.076 25.076 0 0 1 3.426-.12c.674.019 1.347.067 2.017.144l.228.031c.267.04.533.088.798.145.392.085.895.113 1.07.542.055.137.08.288.111.431l.319 1.484a.237.237 0 0 1-.199.284h-.003c-.037.006-.075.01-.112.015a36.704 36.704 0 0 1-4.743.295 37.059 37.059 0 0 1-4.699-.304c-.14-.017-.293-.042-.417-.06-.326-.048-.649-.108-.973-.161-.393-.065-.768-.032-1.123.161-.29.16-.527.404-.675.701-.154.316-.199.66-.267 1-.069.34-.176.707-.135 1.056.087.753.613 1.365 1.37 1.502a39.69 39.69 0 0 0 11.343.376.483.483 0 0 1 .535.53l-.071.697-1.018 9.907c-.041.41-.047.832-.125 1.237-.122.637-.553 1.028-1.182 1.171-.577.131-1.165.2-1.756.205-.656.004-1.31-.025-1.966-.022-.699.004-1.556-.06-2.095-.58-.475-.458-.54-1.174-.605-1.793l-.731-7.013-.322-3.094c-.037-.351-.286-.695-.678-.678-.336.015-.718.3-.678.679l.228 2.185.949 9.112c.147 1.344 1.174 2.068 2.446 2.272.742.12 1.503.144 2.257.156.966.016 1.942.053 2.892-.122 1.408-.258 2.465-1.198 2.616-2.657.34-3.332.683-6.663 1.024-9.995l.215-2.087a.484.484 0 0 1 .39-.426c.402-.078.787-.212 1.074-.518.455-.488.546-1.124.385-1.766zm-1.478.772c-.145.137-.363.201-.578.233-2.416.359-4.866.54-7.308.46-1.748-.06-3.477-.254-5.207-.498-.17-.024-.353-.055-.47-.18-.22-.236-.111-.71-.054-.995.052-.26.152-.609.463-.646.484-.057 1.046.148 1.526.22.577.088 1.156.159 1.737.212 2.48.226 5.002.19 7.472-.14.45-.06.899-.13 1.345-.21.399-.072.84-.206 1.08.206.166.281.188.657.162.974a.544.544 0 0 1-.169.364zm-6.159 3.9c-.862.37-1.84.788-3.109.788a5.884 5.884 0 0 1-1.569-.217l.877 9.004c.065.78.717 1.38 1.5 1.38 0 0 1.243.065 1.658.065.447 0 1.786-.065 1.786-.065.783 0 1.434-.6 1.499-1.38l.94-9.95a3.996 3.996 0 0 0-1.322-.238c-.826 0-1.491.284-2.26.613z"/></svg></a>
+      <a class="social-btn social-btn-bmc creator-btn" href="https://buymeacoffee.com/supportsmp" target="_blank" rel="noopener" title="Buy me a coffee" aria-label="Buy me a coffee"><svg viewBox="0 0 24 24"><path d="M20.216 6.415l-.132-.666c-.119-.598-.388-1.163-1.001-1.379-.197-.069-.42-.098-.57-.241-.152-.143-.196-.366-.231-.572-.065-.378-.125-.756-.192-1.133-.057-.325-.102-.69-.25-.987-.195-.4-.597-.634-.996-.788a5.723 5.723 0 0 0-.626-.194c-1-.263-2.05-.36-3.077-.416a25.834 25.834 0 0 0-3.7.062c-.915.083-1.88.184-2.75.5-.318.116-.646.256-.888.501-.297.302-.393.77-.177 1.146.154.267.415.456.692.58.36.162.737.284 1.123.366 1.075.238 2.189.331 3.287.37 1.218.05 2.437.01 3.65-.118.299-.033.598-.073.896-.119.352-.054.578-.513.474-.834-.124-.383-.457-.531-.834-.473-.466.074-.96.108-1.382.146-1.177.08-2.358.082-3.536.006a22.228 22.228 0 0 1-1.157-.107c-.086-.01-.18-.025-.258-.036-.243-.036-.484-.08-.724-.13-.111-.027-.111-.185 0-.212h.005c.277-.06.557-.108.838-.147h.002c.131-.009.263-.032.394-.048a25.076 25.076 0 0 1 3.426-.12c.674.019 1.347.067 2.017.144l.228.031c.267.04.533.088.798.145.392.085.895.113 1.07.542.055.137.08.288.111.431l.319 1.484a.237.237 0 0 1-.199.284h-.003c-.037.006-.075.01-.112.015a36.704 36.704 0 0 1-4.743.295 37.059 37.059 0 0 1-4.699-.304c-.14-.017-.293-.042-.417-.06-.326-.048-.649-.108-.973-.161-.393-.065-.768-.032-1.123.161-.29.16-.527.404-.675.701-.154.316-.199.66-.267 1-.069.34-.176.707-.135 1.056.087.753.613 1.365 1.37 1.502a39.69 39.69 0 0 0 11.343.376.483.483 0 0 1 .535.53l-.071.697-1.018 9.907c-.041.41-.047.832-.125 1.237-.122.637-.553 1.028-1.182 1.171-.577.131-1.165.2-1.756.205-.656.004-1.31-.025-1.966-.022-.699.004-1.556-.06-2.095-.58-.475-.458-.54-1.174-.605-1.793l-.731-7.013-.322-3.094c-.037-.351-.286-.695-.678-.678-.336.015-.718.3-.678.679l.228 2.185.949 9.112c.147 1.344 1.174 2.068 2.446 2.272.742.12 1.503.144 2.257.156.966.016 1.942.053 2.892-.122 1.408-.258 2.465-1.198 2.616-2.657.34-3.332.683-6.663 1.024-9.995l.215-2.087a.484.484 0 0 1 .39-.426c.402-.078.787-.212 1.074-.518.455-.488.546-1.124.385-1.766zm-1.478.772c-.145.137-.363.201-.578.233-2.416.359-4.866.54-7.308.46-1.748-.06-3.477-.254-5.207-.498-.17-.024-.353-.055-.47-.18-.22-.236-.111-.71-.054-.995.052-.26.152-.609.463-.646.484-.057 1.046.148 1.526.22.577.088 1.156.159 1.737.212 2.48.226 5.002.19 7.472-.14.45-.06.899-.13 1.345-.21.399-.072.84-.206 1.08.206.166.281.188.657.162.974a.544.544 0 0 1-.169.364zm-6.159 3.9c-.862.37-1.84.788-3.109.788a5.884 5.884 0 0 1-1.569-.217l.877 9.004c.065.78.717 1.38 1.5 1.38 0 0 1.243.065 1.658.065.447 0 1.786-.065 1.786-.065.783 0 1.434-.6 1.499-1.38l.94-9.95a3.996 3.996 0 0 0-1.322-.238c-.826 0-1.491.284-2.26.613z"/></svg></a>
       <button class="bug-btn" id="btnBugReport" title="Raportează un bug" aria-label="Raportează un bug">
         <svg viewBox="0 0 24 24"><path d="M8 2l1.88 1.88"/><path d="M14.12 3.88L16 2"/><path d="M9 7.13v-1a3.003 3.003 0 0 1 6 0v1"/><path d="M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6z"/><path d="M12 20v-9"/><path d="M6.53 9C4.6 8.8 3 7.1 3 5"/><path d="M6 13H2"/><path d="M3 21c0-2.1 1.7-3.9 3.8-4"/><path d="M20.97 5c0 2.1-1.6 3.8-3.5 4"/><path d="M22 13h-4"/><path d="M17.2 17c2.1.1 3.8 1.9 3.8 4"/></svg>
       </button>
@@ -1465,11 +1449,11 @@ function fmt(n){if(!n||isNaN(n))return'0';return Number(n).toLocaleString('ro-RO
 function getFilters(){var ds=document.getElementById('dateStart').value||'';var de=document.getElementById('dateEnd').value||'';return{dateStart:ds,dateEnd:de};}
 
 /* ── RANGE CALENDAR PICKER (redesigned) ──
-   - Dual-month view + preset sidebar
-   - Draft state: clicks don't fire loadData until user presses Apply (or picks a preset)
-   - Type DD/MM/YYYY - DD/MM/YYYY directly into the field
-   - Future dates beyond DB_LAST_DATE are disabled
-   - Range persisted per client via localStorage
+  - Dual-month view + preset sidebar
+  - Draft state: clicks don't fire loadData until user presses Apply (or picks a preset)
+  - Type DD/MM/YYYY - DD/MM/YYYY directly into the field
+  - Future dates beyond DB_LAST_DATE are disabled
+  - Range persisted per client via localStorage
 */
 (function(){
   var MN_RO=['Ianuarie','Februarie','Martie','Aprilie','Mai','Iunie','Iulie','August','Septembrie','Octombrie','Noiembrie','Decembrie'];
@@ -1964,14 +1948,14 @@ function getFilters(){var ds=document.getElementById('dateStart').value||'';var 
 function _token(){return localStorage.getItem('dash_token')||'';}
 
 // Fire-and-forget UI event audit. The backend whitelists `action`, so an
-// unknown string is silently dropped — but to avoid noise, only call this
+// unknown string is silently dropped - but to avoid noise, only call this
 // for discrete user actions (clicks, state changes), never for hover /
 // mousemove / keystroke events.
 function _audit(action, details){
   try {
     if(typeof google === 'undefined' || !google.script || !google.script.run) return;
     var token = _token();
-    if(!token) return;          // not logged in yet — skip silently
+    if(!token) return;          // not logged in yet - skip silently
     var ctx = {
       client:   window.ACTIVE_CLIENT || '',
       platform: window.ACTIVE_PLATFORM || '',
@@ -1982,7 +1966,7 @@ function _audit(action, details){
     };
     google.script.run
       .withSuccessHandler(function(){})
-      .withFailureHandler(function(){})    // silent on failure — audit is best-effort
+      .withFailureHandler(function(){})    // silent on failure - audit is best-effort
       .logUiEvent(token, action, details == null ? '' : String(details), ctx);
   } catch(_) {}
 }
@@ -2053,7 +2037,7 @@ var MODULES=[
   {id:'integrations',label:'Integrations',icon:'<svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>', badge:'Soon'}
 ];
 // Ads has its own dedicated endpoint (getAdsForClient) so it stays out
-// of getDashboardData but still loads live data — not a STATIC module.
+// of getDashboardData but still loads live data - not a STATIC module.
 var STATIC_MODULES={goals:1,reports:1,integrations:1};
 
 function renderModuleTabs(){
@@ -2078,7 +2062,7 @@ function selectModule(id){
   if(STATIC_MODULES[id]){renderActiveModule(null);}
   else if(id==='ads'){
     // Ads has its own Marketing-API endpoint and doesn't ride on
-    // getDashboardData — render directly; the renderer kicks off its
+    // getDashboardData - render directly; the renderer kicks off its
     // own RPC against the dashboard's current date filters.
     renderActiveModule(null);
   }
@@ -2153,7 +2137,7 @@ function renderClientPicker(){
       return (sources.fb && sources.fb[k]) || (sources.ig && sources.ig[k]);
     });
     var adsOnlyChip = (!anyOrganic && (sources.fb && sources.fb.ads))
-      ? '<span class="cp-tag-ads" title="Doar Ads — niciun export de conținut sau follower data pentru acest client">Ads only</span>'
+      ? '<span class="cp-tag-ads" title="Doar Ads - niciun export de conținut sau follower data pentru acest client">Ads only</span>'
       : '';
     return '<div class="cp-card" data-client-id="'+_esc(c.id)+'">'+
              '<div class="cp-name">'+_esc(c.name)+'</div>'+
@@ -2242,7 +2226,7 @@ function loadData(){
     console.warn('[loadData] aborted - no ACTIVE_CLIENT');
     return;
   }
-  // Ads module has its own endpoint — don't fetch the full dashboard
+  // Ads module has its own endpoint - don't fetch the full dashboard
   // payload when the operator is on Ads and just adjusts dates.
   if(ACTIVE_MODULE==='ads'){
     renderAdsModule();
@@ -2394,7 +2378,7 @@ function _repositionDbPopover(){
   pop.style.top = (r.bottom + 8) + 'px';
   pop.style.left = left + 'px';
 }
-// Throttle reposition via requestAnimationFrame — scroll-capture fires
+// Throttle reposition via requestAnimationFrame - scroll-capture fires
 // for every nested scroller, and the popover only cares about the final
 // position per frame.
 var _reposRaf = 0;
@@ -2557,7 +2541,7 @@ function renderCadence(c){
 
 function renderContentModule(data){
   var isIg=data.platform==='ig';
-  // Top 10 by Reach — column 6 is "Clicks" for FB and "Saves" for IG.
+  // Top 10 by Reach - column 6 is "Clicks" for FB and "Saves" for IG.
   var top10Html=data.top10.map(function(p,i){
     var midMetric = isIg
       ? (p.saves?fmt(p.saves):'-')
@@ -3060,7 +3044,7 @@ function renderHeatmap(byHour, targetId){
       var n=parseInt(cell.getAttribute('data-count'),10);
       var a=parseInt(cell.getAttribute('data-avg'),10);
       // textContent path: WD lookup is bounded, but n/a/fmt come from
-      // sheet-derived numbers — keep all inputs typed numeric and write
+      // sheet-derived numbers - keep all inputs typed numeric and write
       // through the DOM rather than innerHTML.
       tt.textContent='';
       var strong=document.createElement('strong');
@@ -3143,7 +3127,7 @@ function renderAudienceModule(data){
     renderTopList(demo.topCities||[],'demoCities',false);
   }
   if(hasHour){
-    // Render straight into the audience module's container — no more
+    // Render straight into the audience module's container - no more
     // id-swap trick that left orphaned listeners on the renamed wrap.
     renderHeatmap(byHour, 'audHeatmapWrap');
   }
@@ -3179,7 +3163,7 @@ function _audKpiCards(h){
       tfSub='sursă: tab competitors (self row)';
     } else { tfSub=''; }
   } else {
-    tf='—';
+    tf=' - ';
     tfSub='Conectează Meta Graph API (fbPageId în CLIENTS) pentru numărul live, sau adaugă "Followers | 89800" în tab-ul audience.';
   }
 
@@ -3193,16 +3177,16 @@ function _audKpiCards(h){
 
   // MoM
   var mom = h.momGrowthPct;
-  var momStr = (mom!=null) ? ((mom>=0?'+':'')+mom+'%') : '—';
+  var momStr = (mom!=null) ? ((mom>=0?'+':'')+mom+'%') : ' - ';
   var momCls = mom==null?'':(mom>=0?'pos':'neg');
   var momSub = mom==null ? 'necesită >60 zile de date fl' : 'ultimele 30 zile vs cele dinainte';
 
-  // ER per follower — only honest when totalFollowers is absolute (audience
+  // ER per follower - only honest when totalFollowers is absolute (audience
   // tab or competitors self row). If source is fl-cumulative we don't show
   // a number (it would be wildly wrong, e.g. 800%).
   var hasAbsoluteFollowers = (h.totalFollowersSource==='audience-tab' || h.totalFollowersSource==='self-comp');
   var er = hasAbsoluteFollowers ? h.erPerFollower : null;
-  var erStr = (er!=null) ? er.toFixed(2)+'%' : '—';
+  var erStr = (er!=null) ? er.toFixed(2)+'%' : ' - ';
   var erSub = (er!=null)
     ? 'engagement / total followers (period)'
     : 'necesită un număr absolut de followers (Total followers KPI)';
@@ -3213,7 +3197,7 @@ function _audKpiCards(h){
   var qLabel = q==null?'':(q>=70?'BUN':(q>=40?'MEDIU':'SLAB'));
   var qStr = (q!=null)
     ? q+'/100 <span class="aud-q-pill q-'+qCls+'">'+qLabel+'</span>'
-    : '—';
+    : ' - ';
   var qSub = h.qualityTrend==='up'?'engagement crește odată cu audiența':(h.qualityTrend==='down'?'engagement în scădere':'stabil');
 
   return card('Total followers', tf, tfSub, '', tfBadge)+
@@ -3289,7 +3273,7 @@ function _loadAudienceCrossPlatform(){
         var isActive=r.platform===current;
         var color=palette[r.platform]||'#a5b4fc';
         var label=labels[r.platform]||r.platform;
-        // No-data state — keep the card visible but make it clear no
+        // No-data state - keep the card visible but make it clear no
         // audience metrics are tracked yet for that platform.
         if(!r.hasData){
           return '<div class="aud-cross-card empty '+(isActive?'active':'')+'" data-platform="'+r.platform+'">'+
@@ -3307,7 +3291,7 @@ function _loadAudienceCrossPlatform(){
                       : (r.totalFollowersSource==='audience-tab' ? ' <span class="aud-live-pill aud-live-manual">MANUAL</span>' : '');
         return '<div class="aud-cross-card '+(isActive?'active':'')+'" data-platform="'+r.platform+'">'+
           '<div class="aud-cross-head"><span class="aud-cross-dot" style="background:'+color+'"></span><strong>'+label+'</strong>'+(isActive?' <span class="aud-cross-tag">activ</span>':'')+'</div>'+
-          '<div class="aud-cross-row"><span>Followers'+liveBadge+'</span><strong>'+(r.totalFollowers?fmt(r.totalFollowers):'—')+'</strong></div>'+
+          '<div class="aud-cross-row"><span>Followers'+liveBadge+'</span><strong>'+(r.totalFollowers?fmt(r.totalFollowers):' - ')+'</strong></div>'+
           '<div class="aud-cross-track"><div class="aud-cross-fill" style="width:'+fPct+'%;background:'+color+'"></div></div>'+
           '<div class="aud-cross-row"><span>Net growth (tot)</span><strong class="'+arrowCls+'">'+arrow+' '+fmt(Math.abs(r.netGrowth||0))+'</strong></div>'+
           '<div class="aud-cross-track"><div class="aud-cross-fill" style="width:'+nPct+'%;background:'+color+';opacity:.6"></div></div>'+
@@ -3468,7 +3452,7 @@ function renderCompetitorsModule(data){
     '</div>';
   }).join('');
 
-  // Three rankings — followers, posts/week, growth velocity (new follows).
+  // Three rankings - followers, posts/week, growth velocity (new follows).
   function rankingBars(metric, formatter){
     var max=Math.max.apply(null, entries.map(function(e){return e[metric]||0;}))||1;
     return entries.slice().sort(function(a,b){return (b[metric]||0)-(a[metric]||0);}).map(function(e){
@@ -3488,7 +3472,7 @@ function renderCompetitorsModule(data){
     ? rankingBars('newFollows', function(v){return v>0?'+'+fmt(v):'-';})
     : '';
 
-  // Auto-insight — scale / growth / cadence. No engagement.
+  // Auto-insight - scale / growth / cadence. No engagement.
   var insight='';
   var selfEntry=entries.find(function(e){return e.isSelf;});
   var competitorEntries=entries.filter(function(e){return !e.isSelf;});
@@ -3547,7 +3531,7 @@ function renderCompetitorsModule(data){
   _wireCompetitorsForm();
 }
 
-// Inline form panel — the operator types competitor data here and the
+// Inline form panel - the operator types competitor data here and the
 // dashboard appends it to the <slug>-<plat>-competitors tab via the
 // addCompetitorSnapshot endpoint.
 function _competitorsHelp(plat, tabName){
@@ -3629,7 +3613,7 @@ function _wireCompetitorsForm(){
         console.error('[Competitors] write failed', err);
         msg.className='cm-form-msg err';
         var detail = err && err.message ? err.message : (typeof err === 'string' ? err : JSON.stringify(err));
-        // textContent (not innerHTML) — backend error text can contain markup.
+        // textContent (not innerHTML) - backend error text can contain markup.
         msg.textContent='Eroare la salvare: '+detail+'  ·  Dacă apare "Method not found" - redeploy Apps Script.';
         btn.disabled=false; btn.textContent='Adaugă snapshot';
       })
@@ -3701,7 +3685,7 @@ function _wireCompetitorsDatePicker(){
     }
   });
   // Remove any previously bound outside-click handler before adding a
-  // fresh one — wiring this picker on every Competitors render used to
+  // fresh one - wiring this picker on every Competitors render used to
   // pile up anonymous listeners that the GC could never reach.
   if(window._cmDocClickHandler){
     document.removeEventListener('click', window._cmDocClickHandler);
@@ -3771,7 +3755,7 @@ function buildCompetitorTrend_(cd){
          '<div class="cm-trend-legend">'+legend.join('')+'</div>';
 }
 
-// Tracks the latest Ads in-flight request — stale callbacks (after the
+// Tracks the latest Ads in-flight request - stale callbacks (after the
 // operator switches client or date range fast) must not overwrite a
 // newer payload.
 var _adsReqId = 0;
@@ -3784,10 +3768,7 @@ function renderAdsModule(){
   }
   main.innerHTML =
     '<div class="ads-wrap" style="padding:18px 0;display:flex;flex-direction:column;gap:18px">'+
-      '<div class="section-title ads-header-row">'+
-        '<span>📢 Meta Ads <span class="aud-loading" id="adsLoading">(se încarcă...)</span></span>'+
-        '<button class="bw-btn ads-export-btn" id="adsPrintBtn" type="button" title="Exportă raport PDF (deschide dialogul de print al browser-ului)"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v8H6z"/></svg> Export PDF</button>'+
-      '</div>'+
+      '<div class="section-title">📢 Meta Ads <span class="aud-loading" id="adsLoading">(se încarcă...)</span></div>'+
       '<div id="adsBody"><div class="empty" style="padding:24px">Se încarcă datele Marketing API...</div></div>'+
     '</div>';
   var myReq = ++_adsReqId;
@@ -3806,9 +3787,9 @@ function renderAdsModule(){
 }
 
 // Render the always-visible AI Recommendations card. `mode` is one of:
-//   'ai'        - Claude generated recs (recs array provided)
+//   'ai'       - Claude generated recs (recs array provided)
 //   'heuristic' - rule-based recs (recs array provided, no API key)
-//   'no-data'   - rendered even when the module has no data, as a
+//   'no-data'  - rendered even when the module has no data, as a
 //                 placeholder + cost notes
 // Always ends with a fixed cost-notes block so the operator can see
 // what enabling Claude actually costs before committing.
@@ -3821,7 +3802,7 @@ function _adsRecsCard(mode, recs){
   else if(mode === 'heuristic') badge = '<span class="rec-src rec-src-h">⚙ Heuristic · fără API key</span>';
   else                     badge = '<span class="rec-src rec-src-locked">🔒 Așteaptă API key</span>';
 
-  // Lead block — only when no API key (heuristic or no-data). Explains
+  // Lead block - only when no API key (heuristic or no-data). Explains
   // what unlocks when the key is added.
   var keyBanner = '';
   if(mode !== 'ai'){
@@ -3837,7 +3818,7 @@ function _adsRecsCard(mode, recs){
       '</div>';
   }
 
-  // Recs themselves — when present.
+  // Recs themselves - when present.
   var recRows = '';
   if(recs && recs.length){
     recRows = recs.map(function(r){
@@ -3853,7 +3834,7 @@ function _adsRecsCard(mode, recs){
       '</div>';
     }).join('');
     if(mode === 'heuristic'){
-      recRows = '<div class="rec-section-label">Între timp — analiză heuristică pe baza datelor:</div>' + recRows;
+      recRows = '<div class="rec-section-label">Între timp - analiză heuristică pe baza datelor:</div>' + recRows;
     }
   } else if(mode === 'no-data'){
     recRows =
@@ -3861,22 +3842,22 @@ function _adsRecsCard(mode, recs){
         '<div class="rec-prio" style="color:#6b7280">EXEMPLU</div>'+
         '<div>'+
           '<div class="rec-title">Aici vor apărea recomandări specifice clientului</div>'+
-          '<div class="rec-body">Ex: „Frecvența pe campania <em>BlackFriday-Cold</em> este 4.2, CTR a scăzut sub 0.8% în ultimele 7 zile — pauză-o și testează 3 variante noi cu hook diferit."</div>'+
+          '<div class="rec-body">Ex: „Frecvența pe campania <em>BlackFriday-Cold</em> este 4.2, CTR a scăzut sub 0.8% în ultimele 7 zile - pauză-o și testează 3 variante noi cu hook diferit."</div>'+
         '</div>'+
       '</div>';
   }
 
-  // Cost notes — always present, expandable later.
+  // Cost notes - always present, expandable later.
   var costNotes =
     '<div class="ai-cost-notes">'+
       '<div class="ai-cost-title">📊 Cost estimat (Anthropic API)</div>'+
       '<ul class="ai-cost-list">'+
         '<li><strong>~1.5k input tokens</strong> per dashboard load (snapshot compact: totaluri + top-N capate)</li>'+
         '<li><strong>~500–1000 output tokens</strong> per răspuns (3–5 recomandări)</li>'+
-        '<li><strong>Cache server-side 30 min</strong> per (client × perioadă × conturi) — un singur apel chiar dacă re-deschizi tab-ul</li>'+
+        '<li><strong>Cache server-side 30 min</strong> per (client × perioadă × conturi) - un singur apel chiar dacă re-deschizi tab-ul</li>'+
         '<li>Model: <code>claude-opus-4-7</code></li>'+
         '<li>Estimare practică: sub <strong>$0.05 / client / zi</strong> chiar la utilizare intensă</li>'+
-        '<li>Fără cheie configurată, modulul rulează în mod heuristic — aceleași reguli, fără cost LLM</li>'+
+        '<li>Fără cheie configurată, modulul rulează în mod heuristic - aceleași reguli, fără cost LLM</li>'+
       '</ul>'+
     '</div>';
 
@@ -3914,7 +3895,7 @@ function _paintAdsBody(res){
         break;
       case 'rpc-error':
         msg  = 'Eroare la apelul backend (frontend RPC wrapper).';
-        hint = 'Deschide <strong>Apps Script → Executions</strong> și caută ultima rulare <code>getAdsForClient</code> — log-ul va arăta excepția exactă.';
+        hint = 'Deschide <strong>Apps Script → Executions</strong> și caută ultima rulare <code>getAdsForClient</code> - log-ul va arăta excepția exactă.';
         break;
       case 'exception':
         msg  = 'Backend-ul a aruncat o excepție în <code>getAdsData_</code>.';
@@ -3931,7 +3912,7 @@ function _paintAdsBody(res){
     body.innerHTML =
       '<div class="mod-empty" style="margin-bottom:18px;padding:24px">'+
         '<div class="mod-empty-icon">📢</div>'+
-        '<div class="mod-empty-title">Meta Ads — fără date</div>'+
+        '<div class="mod-empty-title">Meta Ads - fără date</div>'+
         '<div class="mod-empty-sub">'+msg+(hint?'<br><br>'+hint:'')+'</div>'+
       '</div>'+
       _adsRecsCard('no-data', null);
@@ -3976,7 +3957,7 @@ function _paintAdsBody(res){
   if(anyFallback){
     fallbackWarn = '<div class="aud-quality-note quality-flat" style="margin-top:6px">'+
       '<span class="aud-quality-ico">◆</span>'+
-      '<span>Cel puțin un Ad Account returnează doar metricile de bază (spend / impresii / clicks). ROAS / video / funnel-leak nu sunt disponibile pentru aceste conturi — probabil lipsește permisiunea <code>read_insights</code> avansată sau Pixel-ul nu e legat. Verifică în Meta Business Settings.</span>'+
+      '<span>Cel puțin un Ad Account returnează doar metricile de bază (spend / impresii / clicks). ROAS / video / funnel-leak nu sunt disponibile pentru aceste conturi - probabil lipsește permisiunea <code>read_insights</code> avansată sau Pixel-ul nu e legat. Verifică în Meta Business Settings.</span>'+
     '</div>';
   }
 
@@ -3985,11 +3966,11 @@ function _paintAdsBody(res){
   if(res.mixedCurrencies){
     mixedWarn = '<div class="aud-quality-note quality-down" style="margin-top:6px">'+
       '<span class="aud-quality-ico">⚠️</span>'+
-      '<span>Conturile clientului au monede diferite. Totalurile sunt în <strong>'+_esc(cur)+'</strong> (moneda cu cel mai mare spend), dar valorile ne-convertite din celelalte conturi sunt însumate în această coloană — interpretează cu prudență sau separă-le în conturi cu aceeași monedă.</span>'+
+      '<span>Conturile clientului au monede diferite. Totalurile sunt în <strong>'+_esc(cur)+'</strong> (moneda cu cel mai mare spend), dar valorile ne-convertite din celelalte conturi sunt însumate în această coloană - interpretează cu prudență sau separă-le în conturi cu aceeași monedă.</span>'+
     '</div>';
   }
 
-  // ── KPI strip — core 8 metrics ────────────────────────
+  // ── KPI strip - core 8 metrics ────────────────────────
   var kpis = [
     { label:'Spend',       val: money(t.spend) },
     { label:'Impresii',    val: fmt(t.impressions) },
@@ -4045,7 +4026,7 @@ function _paintAdsBody(res){
                 '</div></div>'
               : '<div class="kpi-card" style="opacity:.55"><div class="kpi-accent"></div><div class="kpi-body">'+
                   '<div class="kpi-label">Blended ROAS</div>'+
-                  '<div class="kpi-val">—</div>'+
+                  '<div class="kpi-val"> - </div>'+
                   '<div class="kpi-sub">Adaugă venitul lunar în <code>REVENUE_BY_CLIENT</code></div>'+
                 '</div></div>'
             )+
@@ -4115,7 +4096,7 @@ function _paintAdsBody(res){
             '</div></div>'+
           '</div>'+
           (leak > 30 ? '<div class="aud-quality-note quality-down" style="margin-top:12px"><span class="aud-quality-ico">⚠️</span><span>Peste 30% din useri închid pagina înainte să se încarce complet. Verifică viteza site-ului (Core Web Vitals) și asigură-te că Pixel-ul <code>PageView</code> + <code>landing_page_view</code> sunt funcționale.</span></div>'
-                     : leak > 15 ? '<div class="aud-quality-note quality-flat" style="margin-top:12px"><span class="aud-quality-ico">◆</span><span>Pierdere moderată (15–30%) — încadrare normală pentru anunțuri pe mobile. Verifică LCP &lt; 2.5s.</span></div>'
+                     : leak > 15 ? '<div class="aud-quality-note quality-flat" style="margin-top:12px"><span class="aud-quality-ico">◆</span><span>Pierdere moderată (15–30%) - încadrare normală pentru anunțuri pe mobile. Verifică LCP &lt; 2.5s.</span></div>'
                      : '')+
         '</div>'+
       '</div>';
@@ -4124,7 +4105,7 @@ function _paintAdsBody(res){
   // ── Daily trend (Spend + CPM) ──────────────────────────
   var trendHtml = '<div><div class="section-title">📈 Trend zilnic (Spend + CPM)</div><div class="glass-card" id="adsTrendWrap"><div id="adsTrendSvg"></div><div id="adsCpmSvg" style="margin-top:14px"></div></div></div>';
 
-  // Top campaigns table — now with account label.
+  // Top campaigns table - now with account label.
   var cmps = res.topCampaigns || [];
   var cmpHtml;
   if(!cmps.length){
@@ -4269,7 +4250,7 @@ function _paintAdsBody(res){
       '</div>';
   }
 
-  // ── Top creative — ce să scalezi, ce să înlocuiești ───
+  // ── Top creative - ce să scalezi, ce să înlocuiești ───
   // Same creative (identical image/video) reused across campaigns is
   // grouped into one row with summed spend / CTR / impressions, then
   // tagged with a verdict so the operator can decide at a glance.
@@ -4309,8 +4290,8 @@ function _paintAdsBody(res){
       '</div>';
     }).join('');
     clHtml =
-      '<div><div class="section-title">🎨 Top creative — ce să scalezi vs. ce să înlocuiești</div>'+
-        '<div class="cl-help">Aceleași imagini / video-uri rulează adesea în mai multe campanii. Vedem aici performanța lor agregată — un verdict per creative, nu per anunț.</div>'+
+      '<div><div class="section-title">🎨 Top creative - ce să scalezi vs. ce să înlocuiești</div>'+
+        '<div class="cl-help">Aceleași imagini / video-uri rulează adesea în mai multe campanii. Vedem aici performanța lor agregată - un verdict per creative, nu per anunț.</div>'+
         '<div class="cl-grid">'+cards+'</div>'+
       '</div>';
   }
@@ -4326,14 +4307,14 @@ function _paintAdsBody(res){
       good:    { label:'✅ Performant', col:'#10b981', sub:'CTR peste medie' + (cv.some(function(x){return x.purchases>0;}) ? ' / ROAS bun' : '') + ', frecvență sănătoasă' },
       neutral: { label:'◆ Stabil',     col:'#6b7280', sub:'Metrici în limite normale, fără semnale critice' },
       warn:    { label:'⚠️ Atenție',   col:'#f59e0b', sub:'Una sau mai multe metrici sub prag' },
-      bad:     { label:'❌ Slab',      col:'#ef4444', sub:'Metrici critice — necesită intervenție urgentă' }
+      bad:     { label:'❌ Slab',      col:'#ef4444', sub:'Metrici critice - necesită intervenție urgentă' }
     };
     var recIcon = {
       fatigue:'🔥', creative:'🎨', audience:'🎯', roas:'💰',
       landing:'🚪', scale:'🚀', monitor:'👁'
     };
     campaignAnalysisHtml =
-      '<div><div class="section-title">🎯 Analiza campaniilor — verdict & recomandări</div>'+
+      '<div><div class="section-title">🎯 Analiza campaniilor - verdict & recomandări</div>'+
         '<div class="ca-help">Pentru fiecare campanie activă: ce funcționează, ce nu, și ce să faci concret în săptămâna asta.</div>'+
         '<div class="ca-grid">'+
           cv.map(function(c){
@@ -4341,7 +4322,7 @@ function _paintAdsBody(res){
             var hasPurchases = c.purchases > 0;
             var roasCell = hasPurchases
               ? '<div><span>ROAS</span><strong>'+(Number(c.roas)||0).toFixed(2)+'×</strong></div>'
-              : '<div><span>Purchases</span><strong>—</strong></div>';
+              : '<div><span>Purchases</span><strong> - </strong></div>';
             return '<div class="ca-card" style="border-left:4px solid '+v.col+'">'+
               '<div class="ca-head">'+
                 '<div class="ca-verdict-row">'+
@@ -4402,23 +4383,19 @@ function _paintAdsBody(res){
       '</div>';
   }
 
+  // Wrap every section in a flex column with consistent 18px gap so
+  // sections never butt up against each other and helper notes don't
+  // float into the previous card.
   body.innerHTML =
-    accountsHtml + fallbackWarn + mixedWarn + kpiHtml +
-    recsHtml +
-    roasHtml + videoHtml + leakHtml +
-    trendHtml + fmtHtml +
-    campaignAnalysisHtml +
-    fatigueHtml + clHtml + bpHtml +
-    cmpHtml + note;
-
-  var printBtn = document.getElementById('adsPrintBtn');
-  if(printBtn && !printBtn._wired){
-    printBtn._wired = true;
-    printBtn.addEventListener('click', function(){
-      document.body.classList.add('ads-printing');
-      setTimeout(function(){ window.print(); setTimeout(function(){ document.body.classList.remove('ads-printing'); }, 400); }, 100);
-    });
-  }
+    '<div class="ads-body-flex">'+
+      accountsHtml + fallbackWarn + mixedWarn + kpiHtml +
+      recsHtml +
+      roasHtml + videoHtml + leakHtml +
+      trendHtml + fmtHtml +
+      campaignAnalysisHtml +
+      fatigueHtml + clHtml + bpHtml +
+      cmpHtml + note +
+    '</div>';
 
   _renderAdsTrend(res.dailySeries||[]);
   _renderAdsCpm(res.dailySeries||[]);
@@ -5025,7 +5002,7 @@ document.getElementById('btnLogout').addEventListener('click', function(){
   }
 });
 
-// Sidebar platform switch — clicking a non-disabled FB or IG nav-item
+// Sidebar platform switch - clicking a non-disabled FB or IG nav-item
 // switches the active platform for the current client.
 ['tab-facebook','tab-instagram'].forEach(function(id){
   var el=document.getElementById(id);
@@ -5075,7 +5052,7 @@ function _showToast(msg, kind){
   var t=document.getElementById('toast');
   if(!t)return;
   t.className='toast '+(kind||'')+' show';
-  // textContent (not innerHTML) — toast messages frequently carry
+  // textContent (not innerHTML) - toast messages frequently carry
   // backend error text that can contain HTML / script.
   t.textContent=String(msg==null?'':msg);
   setTimeout(function(){t.classList.remove('show');},3200);

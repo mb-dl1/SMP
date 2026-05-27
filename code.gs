@@ -49,10 +49,10 @@ function contentDbTab_(platform) {
 // Header aliases for the raw portfolio export tabs. First match wins,
 // case-insensitive, exact-cell match. FB and IG share internal keys where
 // the metric is semantically the same.
-//  - `data` prefers "Publish time" (has the hour, needed for the heatmap)
+// - `data` prefers "Publish time" (has the hour, needed for the heatmap)
 //    over the date-only "Date" column.
-//  - `pagina` resolves to "Page name" on FB, "Account username" on IG.
-//  - `pageId` is the per-row page identifier used to filter the shared tab.
+// - `pagina` resolves to "Page name" on FB, "Account username" on IG.
+// - `pageId` is the per-row page identifier used to filter the shared tab.
 const COL_ALIASES = {
   pagina:     ['page name', 'account username', 'account name', 'page', 'pagina'],
   pageId:     ['page id', 'account id'],
@@ -85,9 +85,9 @@ const SESSION_DAYS          = 30;
 //
 // Each entry:
 //   { username, salt, hash, role, clientIds }
-//     salt      - random hex (16 bytes), per user
-//     hash      - hashPw_(plaintext, salt) — salted, iterated SHA-256
-//     role      - 'root' (full admin); extend as needed
+//     salt     - random hex (16 bytes), per user
+//     hash     - hashPw_(plaintext, salt) - salted, iterated SHA-256
+//     role     - 'root' (full admin); extend as needed
 //     clientIds - ['*'] for all clients, or an explicit list to scope access
 //
 // To rotate a password run `setUserPassword_('username','newPassword')`
@@ -113,7 +113,7 @@ function findUser_(username) {
 
 // Editor-runnable wrapper. Apps Script's Run dropdown hides functions
 // ending in "_" (the trailing-underscore convention is for private
-// helpers) and the Run button can't pass arguments either — so to create
+// helpers) and the Run button can't pass arguments either - so to create
 // or rotate a user, EDIT the two constants below, hit Run, then copy the
 // JSON array the execution log prints into the USERS Script Property.
 function createOrUpdateUser() {
@@ -123,7 +123,7 @@ function createOrUpdateUser() {
 }
 
 // Mint (or rotate) a tester account scoped to a specific client. The
-// tester can log into the dashboard and see ONLY this client's data —
+// tester can log into the dashboard and see ONLY this client's data - 
 // the requireClientAccess_ guard refuses anything else. Edit the four
 // constants below, hit Run, then paste the printed JSON block into the
 // USERS Script Property (the helper merges with existing users so you
@@ -155,7 +155,7 @@ function setUserPassword_(username, plaintext, role, clientIds) {
   });
   merged.push(entry);
   Logger.log(
-    'Paste the BLOCK BELOW (it is wrapped in [ ... ] — the USERS Script\n' +
+    'Paste the BLOCK BELOW (it is wrapped in [ ... ] - the USERS Script\n' +
     'Property MUST be a JSON array) into Project Settings → Script\n' +
     'Properties → USERS, then redeploy as a new version.\n\n' +
     'User: ' + username + '  ·  role: ' + entry.role + '  ·  clientIds: ' + JSON.stringify(entry.clientIds) + '\n\n' +
@@ -192,7 +192,7 @@ function checkUserSetup(username, plaintext) {
   Logger.log('✅ Matched USERS entry for "' + username + '".');
   if (plaintext == null) return;
   const ok = verifyUserPassword_(u, plaintext);
-  Logger.log(ok ? '✅ Password matches — login should work.' : '❌ Password does NOT match. Re-run setUserPassword_(' + JSON.stringify(username) + ', "...") and replace the USERS entry.');
+  Logger.log(ok ? '✅ Password matches - login should work.' : '❌ Password does NOT match. Re-run setUserPassword_(' + JSON.stringify(username) + ', "...") and replace the USERS entry.');
 }
 
 // ── MAIN SHEET / CLIENTS ───────────────────────────────
@@ -249,7 +249,7 @@ function contentFilterId_(client, platform) {
   return normalizePlatform_(platform) === 'ig' ? client.igExportId : client.fbExportId;
 }
 
-// ── META GRAPH API — LIVE FOLLOWER COUNTS ──────────────
+// ── META GRAPH API - LIVE FOLLOWER COUNTS ──────────────
 // Calls the Meta Graph API with the Business system-user token stored in
 // Script Properties (PROP.metaSystemToken). Returns the live follower count
 // for a client's page (fb) or IG business account (ig), or null when the
@@ -294,13 +294,13 @@ function getLiveFollowers_(client, platform) {
   }
 }
 
-// ── META MARKETING API — ADS INSIGHTS ──────────────────
+// ── META MARKETING API - ADS INSIGHTS ──────────────────
 // Reads paid-campaign performance from the Marketing API for a client.
 // Requires:
-//   - `META_SYSTEM_TOKEN` with `ads_read` scope
-//   - the System User assigned to each Ad Account (Business Settings →
+//  - `META_SYSTEM_TOKEN` with `ads_read` scope
+//  - the System User assigned to each Ad Account (Business Settings →
 //     Asset access) with at least the "Analyst" role
-//   - the client's `adAccountIds` in CLIENTS (array of "act_<numeric-id>");
+//  - the client's `adAccountIds` in CLIENTS (array of "act_<numeric-id>");
 //     the legacy singular `adAccountId` field is still accepted as a
 //     one-element fallback so older configs keep working.
 //
@@ -372,7 +372,7 @@ function _actionValue_(actions, type, window) {
   return 0;
 }
 
-// Purchase action types Meta surfaces — `omni_purchase` covers the
+// Purchase action types Meta surfaces - `omni_purchase` covers the
 // preferred unified definition; the fb-pixel-specific name appears on
 // older / native-only setups; `purchase` is the catch-all. We sum across
 // all three and rely on Meta to not double-count the same conversion.
@@ -398,7 +398,7 @@ function _fetchAdAccountInsights_(actId, timeRange, token) {
   // baseline fields so the account still contributes its core KPIs.
   const v = metaApiVersion_();
   const auth = '&access_token=' + encodeURIComponent(token);
-  // Attribution windows are optional — JSON-array form per Meta docs.
+  // Attribution windows are optional - JSON-array form per Meta docs.
   // We do NOT set use_unified_attribution_setting=false anymore; that
   // flag triggers 400s on accounts whose unified setting is locked.
   const attr = '&action_attribution_windows=' +
@@ -439,7 +439,7 @@ function _fetchAdAccountInsights_(actId, timeRange, token) {
     acctBody = r1.body;
   } else {
     Logger.log('  ads totals ' + actId + ' enriched HTTP ' + r1.code + ': ' + (r1.body || '').substring(0, 400));
-    // Fall back to the baseline set — no purchase/video data, but core KPIs still arrive.
+    // Fall back to the baseline set - no purchase/video data, but core KPIs still arrive.
     const url2 = 'https://graph.facebook.com/' + v + '/' + actId +
                  '/insights?fields=' + baselineFields +
                  '&time_range=' + timeRange + '&level=account' + auth;
@@ -455,7 +455,7 @@ function _fetchAdAccountInsights_(actId, timeRange, token) {
   }
   const acct = ((JSON.parse(acctBody).data) || [])[0] || {};
 
-  // Derived metrics from the action arrays — all default to 0 when the
+  // Derived metrics from the action arrays - all default to 0 when the
   // fallback path was taken (these fields simply aren't present).
   const videoPlays   = _actionValue_(acct.video_play_actions, 'video_view');
   const video3s      = _actionValue_(acct.video_3_sec_watched_actions, 'video_view');
@@ -485,7 +485,7 @@ function _fetchAdAccountInsights_(actId, timeRange, token) {
     currency:     String(acct.account_currency || 'USD'),
     // Marker so the aggregator + UI can show "limited data" when an
     // account had to fall back. Doesn't affect the per-account totals
-    // themselves — they're correct, just a smaller subset.
+    // themselves - they're correct, just a smaller subset.
     enrichmentFallback: usedFallback,
     // Purchase / ROAS
     purchases:    purchases,
@@ -508,7 +508,7 @@ function _fetchAdAccountInsights_(actId, timeRange, token) {
 
   // Per-window purchase / ROAS so the attribution toggle is fed without
   // a second API call. Each window carries its own purchases / value /
-  // ROAS — the frontend swaps the visible numbers when the toggle moves.
+  // ROAS - the frontend swaps the visible numbers when the toggle moves.
   // Skipped on the fallback path (those fields aren't present).
   const attribution = {};
   if (!usedFallback) {
@@ -546,7 +546,7 @@ function _fetchAdAccountInsights_(actId, timeRange, token) {
   // Campaign-level fields mirror the account-level enrichment so per-
   // campaign verdicts (Performant / Atenție / Slab) can be derived
   // from frequency + actions in addition to the basic perf metrics.
-  // attr (attribution windows) is intentionally NOT included here —
+  // attr (attribution windows) is intentionally NOT included here - 
   // it tends to inflate per-campaign error rates on accounts whose
   // BM-level attribution is locked.
   const cmpFields = !usedFallback
@@ -727,7 +727,7 @@ function _fetchAdLevelData_(actId, timeRange, token) {
 // the frontend can compare actual MTD spend against the linear-pace
 // target ("you're at 65% spend with 70% of the month elapsed → on pace").
 // Best-effort: returns [] on any error. CBO campaigns store the budget
-// at adset level — those show as 0 daily_budget; we just skip them.
+// at adset level - those show as 0 daily_budget; we just skip them.
 function _fetchCampaignBudgets_(actId, token) {
   const v = metaApiVersion_();
   const auth = '&access_token=' + encodeURIComponent(token);
@@ -758,7 +758,7 @@ function _fetchCampaignBudgets_(actId, token) {
 }
 
 // ── Ad fatigue detector ───────────────────────────────────
-// Flags ads where frequency is high AND CTR is low — both relative to
+// Flags ads where frequency is high AND CTR is low - both relative to
 // the account-wide baseline so we don't false-positive on inherently
 // low-CTR objectives (awareness vs conversion). An ad must have at
 // least 1000 impressions to qualify (small ads are too noisy).
@@ -776,7 +776,7 @@ function _detectFatigue_(ads, accountTotals) {
   }).map(function (a) {
     // Wasted-spend proxy: assume the ad would have performed at baseline
     // CTR if not fatigued; the delta in expected clicks at baseline CPC
-    // approximates "money on table". Conservative — caps at total spend.
+    // approximates "money on table". Conservative - caps at total spend.
     const expectedClicks = a.impressions * (baseline.ctr / 100);
     const lostClicks     = Math.max(0, expectedClicks - a.clicks);
     const cpcBaseline    = a.clicks > 0 ? a.spend / a.clicks : 0;
@@ -802,7 +802,7 @@ function _detectFatigue_(ads, accountTotals) {
 //   ◆ Neutru    everything else (data is fine, no strong signal)
 //
 // Each campaign gets 1–3 concrete recommendations grounded in its own
-// numbers — never a generic platitude.
+// numbers - never a generic platitude.
 function _analyzeCampaign_(c, baseline) {
   const issues = [];
   const wins   = [];
@@ -814,7 +814,7 @@ function _analyzeCampaign_(c, baseline) {
     issues.push('freq');
     recs.push({
       type: 'fatigue',
-      text: 'Frecvența este ' + c.frequency.toFixed(2) + ' (>3). Audiența vede aceleași anunțuri repetat — pauzează creative-urile vechi și introdu 2-3 variante noi.'
+      text: 'Frecvența este ' + c.frequency.toFixed(2) + ' (>3). Audiența vede aceleași anunțuri repetat - pauzează creative-urile vechi și introdu 2-3 variante noi.'
     });
   } else if (c.frequency >= 1 && c.frequency < 2) {
     wins.push('freq-healthy');
@@ -826,7 +826,7 @@ function _analyzeCampaign_(c, baseline) {
       issues.push('ctr-very-low');
       recs.push({
         type: 'creative',
-        text: 'CTR ' + c.ctr.toFixed(2) + '% — sub jumătate din media contului (' + baseline.ctr.toFixed(2) + '%). Creative-ul nu rezonează: schimbă hook-ul video / primul frame al imaginii și copy-ul principal.'
+        text: 'CTR ' + c.ctr.toFixed(2) + '% - sub jumătate din media contului (' + baseline.ctr.toFixed(2) + '%). Creative-ul nu rezonează: schimbă hook-ul video / primul frame al imaginii și copy-ul principal.'
       });
     } else if (c.ctr < baseline.ctr * 0.8) {
       issues.push('ctr-low');
@@ -844,7 +844,7 @@ function _analyzeCampaign_(c, baseline) {
     issues.push('cpm-high');
     recs.push({
       type: 'audience',
-      text: 'CPM ' + c.cpm.toFixed(2) + ' este cu peste 50% mai scump ca media contului. Audiența e probabil suprasaturată sau prea îngustă — extinde targeting-ul sau exclude segmentele cu engagement scăzut.'
+      text: 'CPM ' + c.cpm.toFixed(2) + ' este cu peste 50% mai scump ca media contului. Audiența e probabil suprasaturată sau prea îngustă - extinde targeting-ul sau exclude segmentele cu engagement scăzut.'
     });
   }
 
@@ -854,13 +854,13 @@ function _analyzeCampaign_(c, baseline) {
       issues.push('roas-bad');
       recs.push({
         type: 'roas',
-        text: 'ROAS ' + c.roas.toFixed(2) + '× — sub pragul de breakeven (~2×). Pauzează campania sau redu bugetul; investește în campanii cu ROAS > 2.5×.'
+        text: 'ROAS ' + c.roas.toFixed(2) + '× - sub pragul de breakeven (~2×). Pauzează campania sau redu bugetul; investește în campanii cu ROAS > 2.5×.'
       });
     } else if (c.roas < 2 && c.purchases >= 5) {
       issues.push('roas-low');
       recs.push({
         type: 'roas',
-        text: 'ROAS ' + c.roas.toFixed(2) + '× — marginal profitabil. Optimizează către conversie de valoare mai mare sau retește o audiență warm.'
+        text: 'ROAS ' + c.roas.toFixed(2) + '× - marginal profitabil. Optimizează către conversie de valoare mai mare sau retește o audiență warm.'
       });
     } else if (c.roas > 3) {
       wins.push('roas-strong');
@@ -913,7 +913,7 @@ function _analyzeCampaign_(c, baseline) {
 }
 
 // ── Creative library aggregator ───────────────────────────
-// Groups ads by their creative identity — primarily image_hash for
+// Groups ads by their creative identity - primarily image_hash for
 // static, video_id for video, with name fallback when neither is
 // available (rare, usually means a dynamic/catalog creative). Returns
 // rows sorted by total spend across all occurrences, with the best CTR
@@ -960,7 +960,7 @@ function _groupCreatives_(ads) {
 // Tag each creative-library row with a verdict relative to the account
 // baseline CTR. Called after _groupCreatives_ so the analysis has the
 // summed CTR/spend already. Only creatives with material spend get a
-// strong verdict — small spenders are tagged as 'new' to signal they
+// strong verdict - small spenders are tagged as 'new' to signal they
 // haven't accumulated enough signal yet for a real call.
 function _annotateCreatives_(library, baselineCtr, totalSpend) {
   const minSpend = Math.max(50, totalSpend * 0.02);   // 2% of total or 50 units
@@ -982,7 +982,7 @@ function _annotateCreatives_(library, baselineCtr, totalSpend) {
     return Object.assign({}, g, {
       verdict:      verdict,
       verdictLabel: label,
-      // Human-readable type — no more 🔄 emoji confusion.
+      // Human-readable type - no more 🔄 emoji confusion.
       typeLabel:    g.type === 'video' ? 'Video' : (g.type === 'image' ? 'Imagine' : 'Dinamic')
     });
   });
@@ -996,7 +996,7 @@ function _annotateCreatives_(library, baselineCtr, totalSpend) {
 //   on-pace 85–115%
 //   over   >115%            · spending faster than budget allows
 // Pacing only renders for active campaigns with a non-zero daily budget
-// — CBO campaigns and lifetime-budget campaigns show their actual spend
+// - CBO campaigns and lifetime-budget campaigns show their actual spend
 // without a pacing verdict.
 function _computePacing_(budgets, campaignSpend, since, until) {
   const daysInPeriod = Math.max(1, Math.round((new Date(until) - new Date(since)) / 86400000) + 1);
@@ -1030,7 +1030,7 @@ function _computePacing_(budgets, campaignSpend, since, until) {
 // Generates 3-5 prioritized recommendations. With ANTHROPIC_API_KEY
 // set, sends a structured snapshot to Claude and parses a JSON array
 // back. Without the key, falls back to deterministic local heuristics
-// — same shape, no LLM cost. The frontend renders both identically.
+// - same shape, no LLM cost. The frontend renders both identically.
 function _generateRecommendations_(snapshot) {
   const apiKey = props_().getProperty('ANTHROPIC_API_KEY');
   if (!apiKey) return _heuristicRecommendations_(snapshot);
@@ -1083,7 +1083,7 @@ function _heuristicRecommendations_(snapshot) {
     recs.push({ priority: priority, title: title, body: body, evidence: evidence, source: 'heuristic' });
   };
   if (t.frequency > 3) {
-    push('high', 'Frecvență prea mare — refresh creative',
+    push('high', 'Frecvență prea mare - refresh creative',
       'Frecvența medie este ' + (t.frequency || 0).toFixed(2) + ' (>3). Audiența vede aceleași anunțuri repetat, CPM va crește și CTR va scădea. Rotește creative-urile sau extinde audiența.',
       'Frequency: ' + (t.frequency || 0).toFixed(2));
   }
@@ -1093,7 +1093,7 @@ function _heuristicRecommendations_(snapshot) {
       'Funnel leak: ' + (t.funnelLeakPct || 0).toFixed(1) + '%');
   }
   if (t.roas != null && t.purchases > 0 && t.roas < 2) {
-    push('high', 'ROAS sub 2× — nerentabil',
+    push('high', 'ROAS sub 2× - nerentabil',
       'ROAS-ul Meta este ' + (t.roas || 0).toFixed(2) + '×. Sub 2× rar acoperă marja. Pauză campanii cu ROAS < 1.5×, dublează bugetul pe cele cu ROAS > 3×.',
       'Meta ROAS: ' + (t.roas || 0).toFixed(2) + '×');
   }
@@ -1108,7 +1108,7 @@ function _heuristicRecommendations_(snapshot) {
       'Hold rate: ' + (t.holdRate || 0).toFixed(1) + '%');
   }
   if (t.ctr < 1.0 && t.impressions > 10000) {
-    push('med', 'CTR sub 1% — creative slab',
+    push('med', 'CTR sub 1% - creative slab',
       'Cu CTR de ' + (t.ctr || 0).toFixed(2) + '% pe ' + (Number(t.impressions)||0).toLocaleString('ro-RO') + ' impresii, creative-urile nu captează atenția. Testează: hook video mai puternic, copy direct cu beneficiu clar, CTA explicit.',
       'CTR: ' + (t.ctr || 0).toFixed(2) + '%');
   }
@@ -1125,12 +1125,12 @@ function _heuristicRecommendations_(snapshot) {
     const over  = pacing.filter(function (p) { return p.verdict === 'over';  });
     if (over.length > 0) {
       push('med', 'Campanii peste pace',
-        over.length + ' campanie/campanii cheltuie peste 115% din pace-ul liniar — ajustează bugetele dacă bugetul lunar e fix.',
+        over.length + ' campanie/campanii cheltuie peste 115% din pace-ul liniar - ajustează bugetele dacă bugetul lunar e fix.',
         over.slice(0, 3).map(function (p) { return p.name + ' (' + (p.ratio * 100).toFixed(0) + '%)'; }).join(' · '));
     }
     if (under.length > 0) {
       push('low', 'Campanii sub pace',
-        under.length + ' campanie/campanii sub 85% din pace — verifică audiența, sumarul de licitație sau pauzează dacă nu mai sunt prioritare.',
+        under.length + ' campanie/campanii sub 85% din pace - verifică audiența, sumarul de licitație sau pauzează dacă nu mai sunt prioritare.',
         under.slice(0, 3).map(function (p) { return p.name + ' (' + (p.ratio * 100).toFixed(0) + '%)'; }).join(' · '));
     }
   }
@@ -1145,7 +1145,7 @@ function _heuristicRecommendations_(snapshot) {
   if (!recs.length) {
     push('low', 'Performanță în limite normale',
       'Nu am identificat semnale critice în datele curente. Continuă monitorizarea și testează creative noi periodic pentru a evita ad fatigue înainte să apară.',
-      '—');
+      ' - ');
   }
   return recs.slice(0, 6);
 }
@@ -1200,7 +1200,7 @@ function getAdsData_(client, platform, filters) {
       // sub-call (rate limit, URL malformation, weird permissions edge)
       // doesn't cascade into killing getAdsData_ entirely. We already
       // saw "Invalid argument" from UrlFetchApp on a 40-id batch when
-      // CHUNK was 100 — this catch is the last line of defence even
+      // CHUNK was 100 - this catch is the last line of defence even
       // after the chunking fix.
       let ads = [];
       let budgets = [];
@@ -1282,12 +1282,12 @@ function getAdsData_(client, platform, filters) {
       ctr:         agg.impressions > 0 ? (agg.clicks / agg.impressions) * 100 : 0,
       frequency:   agg.frequency_w_div > 0 ? (agg.frequency_w / agg.frequency_w_div) : 0,
       currency:    dominantCurrency,
-      // Purchase / ROAS — derived from the summed purchase value, NOT from
+      // Purchase / ROAS - derived from the summed purchase value, NOT from
       // averaging per-account ROAS (which would double-weight tiny accounts).
       purchases:     agg.purchases,
       purchaseValue: agg.purchaseValue,
       roas:          agg.spend > 0 ? agg.purchaseValue / agg.spend : 0,
-      // Video engagement — same re-derivation logic.
+      // Video engagement - same re-derivation logic.
       videoPlays:    agg.videoPlays,
       video3s:       agg.video3s,
       videoP25:      agg.videoP25,
@@ -1306,7 +1306,7 @@ function getAdsData_(client, platform, filters) {
         : 0
     };
 
-    // Per-window attribution — sum across accounts so the frontend toggle
+    // Per-window attribution - sum across accounts so the frontend toggle
     // sees the same per-window numbers regardless of how many ad accounts
     // the client owns.
     const attribution = {};
@@ -1380,7 +1380,7 @@ function getAdsData_(client, platform, filters) {
       totals.blendedRoas = blendedRoas;
     }
 
-    // Daily series — sum by date across accounts. Currencies differ?
+    // Daily series - sum by date across accounts. Currencies differ?
     // We still sum the spend numbers in the dominant currency's column,
     // but the UI surfaces a "mixed currencies" warning so the operator
     // knows the chart is approximate.
@@ -1400,7 +1400,7 @@ function getAdsData_(client, platform, filters) {
       return d;
     });
 
-    // Top campaigns — merge across accounts, sort by spend, top 5. Each
+    // Top campaigns - merge across accounts, sort by spend, top 5. Each
     // entry carries its source account id + currency so the operator can
     // disambiguate identical campaign names across accounts and read the
     // amount in the right currency.
@@ -1412,7 +1412,7 @@ function getAdsData_(client, platform, filters) {
       .sort(function (a, b) { return b.spend - a.spend; })
       .slice(0, 5);
 
-    // Format breakdown — merge per (publisher, position) across accounts.
+    // Format breakdown - merge per (publisher, position) across accounts.
     // Sum spend/impressions/clicks/purchases; re-derive CTR/CPM/CVR from
     // the sums for the same reason as the totals block.
     const fmtKey = function (r) { return (r.publisher || '') + '|' + (r.position || ''); };
@@ -1466,7 +1466,7 @@ function getAdsData_(client, platform, filters) {
     // Each top-spend campaign gets a verdict + 1-3 specific recs. The
     // baseline is the account-level totals so a campaign's CTR is
     // compared against its own account's average, not a universal one.
-    // Top 10 by spend covers more than the top-5 table — operators
+    // Top 10 by spend covers more than the top-5 table - operators
     // need every active campaign judged, not just the biggest spenders.
     const baseline = { ctr: totals.ctr, cpm: totals.cpm, frequency: totals.frequency };
     const campaignVerdicts = allCampaigns
@@ -1488,8 +1488,8 @@ function getAdsData_(client, platform, filters) {
     const budgetPacing = _computePacing_(allBudgets, allCampaigns, since, until);
 
     // ── AI recommendations (or heuristic fallback) ────────
-    // Snapshot is purposefully compact — only the high-signal fields,
-    // capped lists — so token use stays bounded when Claude is wired up.
+    // Snapshot is purposefully compact - only the high-signal fields,
+    // capped lists - so token use stays bounded when Claude is wired up.
     const recommendations = _generateRecommendations_({
       period:           { since: since, until: until },
       totals:           totals,
@@ -1584,7 +1584,7 @@ function testAds() {
 function listAdAccounts() {
   const token = props_().getProperty(PROP.metaSystemToken);
   if (!token) { Logger.log('❌ META_SYSTEM_TOKEN not set in Script Properties.'); return; }
-  // Skip `business{name}` — it requires the `business_management` scope
+  // Skip `business{name}` - it requires the `business_management` scope
   // which the analytics token shouldn't need. The Ad Account `name` field
   // alone is enough to match clients in the cross-reference below.
   let url = 'https://graph.facebook.com/' + metaApiVersion_() +
@@ -1635,12 +1635,12 @@ function listAdAccounts() {
   };
   const clients = getClientsConfig_();
   if (!clients.length) {
-    Logger.log('\n(CLIENTS Script Property is empty — nothing to match against.)');
+    Logger.log('\n(CLIENTS Script Property is empty - nothing to match against.)');
     return accounts;
   }
   Logger.log('\n=== Suggested adAccountIds per client ===');
   Logger.log('Paste each suggested line into the matching CLIENTS entry,');
-  Logger.log('then save. Verify the matches — name-based heuristic is fallible.\n');
+  Logger.log('then save. Verify the matches - name-based heuristic is fallible.\n');
   clients.forEach(function (c) {
     const cName = norm(c.name);
     const cId   = norm(c.id);
@@ -1657,7 +1657,7 @@ function listAdAccounts() {
       return shared >= 2;
     });
     if (!matches.length) {
-      Logger.log('  ⚠️  ' + c.id + '  (' + c.name + ') — no obvious match. Pick manually from the list above and add:');
+      Logger.log('  ⚠️  ' + c.id + '  (' + c.name + ') - no obvious match. Pick manually from the list above and add:');
       Logger.log('       "adAccountIds": ["act_<id>"]');
     } else {
       Logger.log('  ✅ ' + c.id + '  (' + c.name + '):');
@@ -1690,7 +1690,7 @@ function checkAdsSetupAll() {
   Logger.log('Run listAdAccounts() to discover Ad Account ids and get paste-ready suggestions.');
 }
 
-// Organic vs paid reach from the Facebook Page Insights API. FB only — IG
+// Organic vs paid reach from the Facebook Page Insights API. FB only - IG
 // doesn't expose an equivalent organic/paid split at the account level.
 // Returns { organic, paid, total, organicPct, paidPct } or null. Cached 30m.
 function getOrganicPaidReach_(client, platform) {
@@ -1717,7 +1717,7 @@ function getOrganicPaidReach_(client, platform) {
     const series = JSON.parse(resp.getContentText()).data || [];
     let organic = 0, paid = 0;
     series.forEach(function (m) {
-      // Insights returns daily snapshots — sort by end_time so the
+      // Insights returns daily snapshots - sort by end_time so the
       // "latest" pick is correct regardless of server-side ordering.
       const vals = (m.values || []).slice().sort(function (a, b) {
         return new Date(a.end_time || 0) - new Date(b.end_time || 0);
@@ -1754,7 +1754,7 @@ function testMetaConnection(clientId) {
   Logger.log('IG live followers: ' + getLiveFollowers_(c, 'ig'));
 }
 
-// Editor helper with NO arguments — the Apps Script Run button can't pass
+// Editor helper with NO arguments - the Apps Script Run button can't pass
 // parameters, so edit PAGE_ID below, click Run, and read the raw Graph API
 // response in the execution log. Confirms the token + page work before any
 // CLIENTS config is touched.
@@ -1947,7 +1947,7 @@ function syncFollowerGrowth() {
       }
     });
   });
-  Logger.log('syncFollowerGrowth done — synced=' + synced + ' skipped=' + skipped + ' failed=' + failed);
+  Logger.log('syncFollowerGrowth done - synced=' + synced + ' skipped=' + skipped + ' failed=' + failed);
 }
 
 // Run once from the editor to install the daily sync trigger (~04:00).
@@ -2029,7 +2029,7 @@ function testAudience() {
   const haveToken = !!props_().getProperty(PROP.metaSystemToken);
   Logger.log('  META_SYSTEM_TOKEN set: ' + (haveToken ? 'yes' : 'NO'));
   const apiId = plat === 'ig' ? client.igBusinessId : client.fbPageId;
-  Logger.log('  Graph API id (' + plat + '): ' + (apiId || '∅ none — add fbPageId/igBusinessId to CLIENTS'));
+  Logger.log('  Graph API id (' + plat + '): ' + (apiId || '∅ none - add fbPageId/igBusinessId to CLIENTS'));
   if (haveToken && apiId) {
     const live = getLiveFollowers_(client, plat);
     Logger.log('  live followers: ' + (live == null ? '∅ null (call failed or page returned no count)' : live));
@@ -2059,7 +2059,7 @@ function testContent() {
     const tabName = contentDbTab_(plat);
     Logger.log('=== ' + plat.toUpperCase() + ' === tab: ' + tabName);
     const sheet = getMainSs_().getSheetByName(tabName);
-    if (!sheet) { Logger.log('  TAB MISSING — create it and paste the portfolio export.'); return; }
+    if (!sheet) { Logger.log('  TAB MISSING - create it and paste the portfolio export.'); return; }
     const lr = sheet.getLastRow(), lc = sheet.getLastColumn();
     Logger.log('  rows=' + lr + ' cols=' + lc);
     if (lr < 1) { Logger.log('  TAB EMPTY.'); return; }
@@ -2068,7 +2068,7 @@ function testContent() {
     Logger.log('  header row index=' + hdr.headerIdx + ' | page-id col=' + hdr.pidCol);
     if (hdr.headerIdx >= 0) Logger.log('  header: ' + JSON.stringify(probe[hdr.headerIdx]));
     const fid = String(contentFilterId_(client, plat) || '').trim();
-    Logger.log('  client filter id (' + plat + ')=' + (fid || '(EMPTY — add it to CLIENTS)'));
+    Logger.log('  client filter id (' + plat + ')=' + (fid || '(EMPTY - add it to CLIENTS)'));
     if (hdr.pidCol >= 0 && lr > hdr.headerIdx + 1) {
       const vals = sheet.getRange(hdr.headerIdx + 2, hdr.pidCol + 1, lr - hdr.headerIdx - 1, 1).getValues();
       const counts = {};
@@ -2076,13 +2076,13 @@ function testContent() {
       Logger.log('  distinct page IDs in tab: ' + JSON.stringify(counts));
       Logger.log('  >>> rows matching this client: ' + (counts[fid] || 0));
     } else {
-      Logger.log('  NO page-id column found — header row not detected correctly.');
+      Logger.log('  NO page-id column found - header row not detected correctly.');
     }
   });
 }
 
 // Dumps every distinct "<Page ID> = <Page name>" pair from both shared
-// content tabs. Run from the editor, paste the log — it's the mapping
+// content tabs. Run from the editor, paste the log - it's the mapping
 // needed to fill fbExportId / igExportId in the CLIENTS config.
 function dumpPortfolioPages() {
   PLATFORMS.forEach(plat => {
@@ -2135,7 +2135,7 @@ function _findContentHeader_(matrix) {
 //
 // The full `getRange().getValues()` of the shared tab is cached in
 // CacheService for 60 seconds and shared across all clients on the same
-// platform — concurrent dashboard requests don't re-read the entire
+// platform - concurrent dashboard requests don't re-read the entire
 // portfolio export.
 const _contentMatrixMem = {};
 function _readContentMatrix_(plat) {
@@ -2320,7 +2320,7 @@ function getClients(token) {
     idsByPlatform[p] = ids;
   });
 
-  // Single read of every sheet name in the workbook — used below to test
+  // Single read of every sheet name in the workbook - used below to test
   // whether a client has per-client follower / audience / competitors tabs.
   // O(1) lookups per client instead of one getSheetByName call per check.
   const tabNames = new Set();
@@ -2365,7 +2365,7 @@ function getClients(token) {
       const fbHasAud = cands.some(x => audienceClientIds.fb.has(x));
       const igHasAud = cands.some(x => audienceClientIds.ig.has(x));
 
-      // Per-source signals — what data sources we actually have for each
+      // Per-source signals - what data sources we actually have for each
       // platform. The UI can light up the platform dot whenever ANY of
       // these is true.
       const fbSources = {
@@ -2402,12 +2402,12 @@ function getClients(token) {
 // then run this from the editor to verify nothing is missing.
 //
 // Requirements have shifted with the current code:
-//   - MAIN_SHEET_ID, USERS  (mandatory)
-//   - META_SYSTEM_TOKEN     (warning if missing — live API features off)
-//   - ADMIN_EMAIL           (warning if missing — bug-report mails off)
-//   - CLIENTS               (warning if missing — picker empty)
+//  - MAIN_SHEET_ID, USERS  (mandatory)
+//  - META_SYSTEM_TOKEN     (warning if missing - live API features off)
+//  - ADMIN_EMAIL           (warning if missing - bug-report mails off)
+//  - CLIENTS               (warning if missing - picker empty)
 // The legacy ROOT_PW_HASH / GUEST_PW_HASH are no longer used by checkLogin
-// — the USERS array supersedes them — so this no longer fails when they
+// - the USERS array supersedes them - so this no longer fails when they
 // are absent.
 function checkSetup() {
   const required = [PROP.mainSheetId];
@@ -2422,7 +2422,7 @@ function checkSetup() {
   // creating the first user. Surface as a clear warning.
   const usersRaw = props_().getProperty('USERS');
   if (!usersRaw) {
-    Logger.log('⚠️ USERS Script Property not set — nobody can log in. Run createOrUpdateUser to mint the first account.');
+    Logger.log('⚠️ USERS Script Property not set - nobody can log in. Run createOrUpdateUser to mint the first account.');
   } else {
     try {
       const u = JSON.parse(usersRaw);
@@ -2434,7 +2434,7 @@ function checkSetup() {
     }
   }
 
-  // Optional Properties — log a warning so the operator knows which
+  // Optional Properties - log a warning so the operator knows which
   // dashboard features will silently degrade if they stay unset.
   const optional = [
     [PROP.metaSystemToken, 'live followers / organic-paid reach / Ads will be disabled'],
@@ -2442,11 +2442,11 @@ function checkSetup() {
     ['PORTFOLIO',          'will default to "ttm" (rename your shared tabs to <portfolio>-db-<plat>)']
   ];
   optional.forEach(function (pair) {
-    if (!props_().getProperty(pair[0])) Logger.log('⚠️ ' + pair[0] + ' not set — ' + pair[1] + '.');
+    if (!props_().getProperty(pair[0])) Logger.log('⚠️ ' + pair[0] + ' not set - ' + pair[1] + '.');
   });
 
   const raw = props_().getProperty(PROP.clients);
-  if (!raw) { Logger.log('⚠️ CLIENTS not set — picker will be empty.'); return; }
+  if (!raw) { Logger.log('⚠️ CLIENTS not set - picker will be empty.'); return; }
   let arr;
   try { arr = JSON.parse(raw); }
   catch (e) { throw new Error('CLIENTS is not valid JSON: ' + e.message); }
@@ -2580,7 +2580,7 @@ function checkLogin(username, password) {
   const uname = String(username || '').trim();
   const rateKey = (uname || '_unknown').toLowerCase();
 
-  // Generic error message — never differentiates between "unknown user",
+  // Generic error message - never differentiates between "unknown user",
   // "bad password" or "rate limited" so attackers can't enumerate accounts.
   const GENERIC_FAIL = { ok: false, error: 'Date de autentificare invalide.' };
 
@@ -2588,7 +2588,7 @@ function checkLogin(username, password) {
   const valid = user && verifyUserPassword_(user, password);
 
   if (!valid) {
-    // Atomic check-and-record — locked together so parallel attempts
+    // Atomic check-and-record - locked together so parallel attempts
     // can't slip past the limit.
     const rl = checkAndRecordLoginFail_(rateKey);
     writeAuditLog({
@@ -2782,7 +2782,7 @@ function getDashboardData(filters, token, clientId, platform) {
       }
 
       // day-of-week × hour heatmap + day-of-week summary. Bin in the
-      // script's configured timezone explicitly — V8's default zone may
+      // script's configured timezone explicitly - V8's default zone may
       // differ from Session.getScriptTimeZone() and skew the buckets.
       if (rDate && !isNaN(rDate.getTime())) {
         // 'u' returns 1..7 (Mon..Sun), map to 0..6 with Mon=0.
@@ -3158,7 +3158,7 @@ function buildTop10_(rows, tz, COL) {
     });
 }
 
-// Top 10 by Saves — Instagram-relevant ranking. Returns empty list when
+// Top 10 by Saves - Instagram-relevant ranking. Returns empty list when
 // the saves column is absent (e.g. Facebook qr tab) so the frontend can
 // just hide the panel.
 function buildTop10Saves_(rows, tz, COL) {
@@ -3185,7 +3185,7 @@ function buildTop10Saves_(rows, tz, COL) {
     });
 }
 
-// Reels duration buckets — only meaningful for Instagram (Duration column
+// Reels duration buckets - only meaningful for Instagram (Duration column
 // only exists on the IG qr). Returns [] when the column is absent.
 function buildByDuration_(rows, COL) {
   if (COL.duration == null) return [];
@@ -3508,7 +3508,7 @@ function getCompetitorsData_(client, platform, filteredRows, COL, tz) {
     });
 
     // If the operator added a row with the client's own name in the
-    // competitors tab, treat it as the "self" snapshot — merge auto-derived
+    // competitors tab, treat it as the "self" snapshot - merge auto-derived
     // posts/week with manually-entered followers + new-follows numbers so
     // the self card has the same shape as competitor cards.
     const clientNameLc = String(client.name || '').toLowerCase();
@@ -3563,7 +3563,7 @@ function buildCompetitorSelf_(filteredRows, COL, tz, client) {
   const avgShares   = posts > 0 ? Math.round(shares   / posts) : 0;
   const engPerPost  = avgLikes + avgComments + avgShares;
   // ER proxy on the self side uses reach (we have it). This is the *real*
-  // ER — the competitor proxy uses engagement/followers because we don't
+  // ER - the competitor proxy uses engagement/followers because we don't
   // have their reach.
   const er          = reach > 0 ? ((likes + comments + shares) / reach) * 100 : 0;
   return {
@@ -3779,7 +3779,7 @@ function getAudienceData_(client, platform, filters, cur, prev, prevStart, prevE
     //    a) Meta Graph API live count (genuinely live)
     //    b) audience tab "Followers" cell (operator-maintained)
     //    c) competitors-tab "self" row (biweekly snapshot)
-    // The cumulative net growth is NEVER used here — it's a period delta,
+    // The cumulative net growth is NEVER used here - it's a period delta,
     // not an absolute count, and would break engagement-per-follower.
     let totalFollowers = null, totalFollowersSource = null;
     const liveCount = getLiveFollowers_(client, plat);
@@ -3830,7 +3830,7 @@ function getAudienceData_(client, platform, filters, cur, prev, prevStart, prevE
     const netGrowthDelta = netGrowthPrev > 0 ? Math.round((netGrowth - netGrowthPrev) / netGrowthPrev * 100) : null;
 
     // Note: we deliberately don't fall back to fl-cumulative for
-    // totalFollowers — that's a period delta, not an absolute count, and
+    // totalFollowers - that's a period delta, not an absolute count, and
     // using it for ER per follower produces wildly wrong percentages.
 
     // 4. Month-over-month growth: net growth in the last 30 days vs the prior
@@ -3884,10 +3884,10 @@ function getAudienceData_(client, platform, filters, cur, prev, prevStart, prevE
     }
 
     // 6. Quality signal score (0-100). Combines three components:
-    //   - Net growth in period > 0  → +25, ≤ 0 → 0
-    //   - Reach delta vs prev period → up to +25 (proxy for content carrying
+    //  - Net growth in period > 0  → +25, ≤ 0 → 0
+    //  - Reach delta vs prev period → up to +25 (proxy for content carrying
     //     audience growth instead of pure follower-count vanity)
-    //   - ER ratio vs previous period → up to +50 if engagement grows
+    //  - ER ratio vs previous period → up to +50 if engagement grows
     //     proportionally with followers; penalty if followers grow but
     //     engagement drops (the "quality leak" signal you asked for).
     let quality = 50, qNote = '';
@@ -4198,7 +4198,7 @@ function computePrevFollowers_(matrix, ct, dateStart, dateEnd, dataStart, lastRo
 // than the old 8-column format. Falls back to Logger if no main sheet is
 // configured. If a pre-existing `_audit-log` tab has the old schema,
 // it's auto-archived to `_audit-log-archived-<timestamp>` and a fresh
-// one is created — old entries stay accessible, new ones land in the
+// one is created - old entries stay accessible, new ones land in the
 // correct columns from now on.
 const AUDIT_HEADERS = [
   'Timestamp',     // ISO-ish local timestamp
@@ -4209,7 +4209,7 @@ const AUDIT_HEADERS = [
   'Role',
   'Action',        // LOGIN / LOGIN_FAIL / LOGOUT / DASHBOARD_FETCH /
                    // AUDIENCE_FETCH / ADS_FETCH / COMP_ADD / BUG_REPORT
-  'Client',        // Client id (e.g., riverside) — not the display name
+  'Client',        // Client id (e.g., riverside) - not the display name
   'Platform',      // fb / ig / -
   'Tabs',          // Sheet tabs touched on this call (comma-separated)
   'Period',        // Date range filter, "<start>..<end>" or "alltime"
@@ -4304,7 +4304,7 @@ function writeAuditLog(entry) {
 // action is checked against a whitelist so a compromised client can't
 // spam arbitrary entries into the audit log.
 //
-// Fire-and-forget from the frontend — the UI doesn't wait on the response.
+// Fire-and-forget from the frontend - the UI doesn't wait on the response.
 const UI_AUDIT_ACTIONS = {
   UI_MODULE_SWITCH:   '#6366f1',
   UI_CLIENT_SWITCH:   '#0ea5e9',
@@ -4323,7 +4323,7 @@ const UI_AUDIT_ACTIONS = {
 
 function logUiEvent(token, action, details, context) {
   // Soft-validate: if the token is missing or expired we silently drop
-  // the event instead of throwing — UI events are fire-and-forget and
+  // the event instead of throwing - UI events are fire-and-forget and
   // shouldn't surface RPC failures to the operator.
   let v = null;
   try { v = validateToken(token); } catch (_) { /* ignore */ }
