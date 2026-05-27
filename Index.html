@@ -758,6 +758,7 @@ body.has-client #clientPicker{display:none;}
 .cp-plat.on{color:#34d399;background:rgba(16,185,129,0.10);border-color:rgba(16,185,129,0.28);}
 .cp-plat.on svg{opacity:1;}
 .cp-plat.off{opacity:.55;}
+.cp-tag-ads{display:inline-block;margin-top:4px;font-size:9px;font-weight:700;letter-spacing:.6px;padding:3px 8px;border-radius:999px;border:1px solid rgba(234,88,12,0.28);background:rgba(234,88,12,0.10);color:#fb923c;align-self:flex-start;}
 .cp-empty{padding:48px;text-align:center;color:var(--sub);font-size:13px;line-height:1.75;}
 .cp-empty strong{color:var(--text);}
 .cp-empty code{background:var(--light);padding:2px 6px;border-radius:5px;font-family:'JetBrains Mono',monospace;font-size:11px;color:#a5b4fc;}
@@ -1364,7 +1365,7 @@ var CURRENT_DATA=null;
   if(roleEl) roleEl.textContent=label;
 })();
 (function(){var saved=localStorage.getItem('mb_theme');if(saved==='light'){isDark=false;document.documentElement.setAttribute('data-theme','light');document.getElementById('toggleTrack').classList.remove('on');}else{isDark=true;document.getElementById('toggleTrack').classList.add('on');}})();
-document.getElementById('themeSwitch').addEventListener('click',function(){isDark=!isDark;document.documentElement.setAttribute('data-theme',isDark?'dark':'light');document.getElementById('toggleTrack').classList.toggle('on',isDark);try{localStorage.setItem('mb_theme',isDark?'dark':'light');}catch(e){}});
+document.getElementById('themeSwitch').addEventListener('click',function(){isDark=!isDark;document.documentElement.setAttribute('data-theme',isDark?'dark':'light');document.getElementById('toggleTrack').classList.toggle('on',isDark);try{localStorage.setItem('mb_theme',isDark?'dark':'light');}catch(e){} _audit('UI_THEME_TOGGLE', isDark?'dark':'light');});
 
 function pad2(n){return (n<10?'0':'')+n;}
 function fmtDMY(d){return pad2(d.getDate())+'/'+pad2(d.getMonth()+1)+'/'+d.getFullYear();}
@@ -1871,6 +1872,30 @@ function getFilters(){var ds=document.getElementById('dateStart').value||'';var 
 })();
 
 function _token(){return localStorage.getItem('dash_token')||'';}
+
+// Fire-and-forget UI event audit. The backend whitelists `action`, so an
+// unknown string is silently dropped — but to avoid noise, only call this
+// for discrete user actions (clicks, state changes), never for hover /
+// mousemove / keystroke events.
+function _audit(action, details){
+  try {
+    if(typeof google === 'undefined' || !google.script || !google.script.run) return;
+    var token = _token();
+    if(!token) return;          // not logged in yet — skip silently
+    var ctx = {
+      client:   window.ACTIVE_CLIENT || '',
+      platform: window.ACTIVE_PLATFORM || '',
+      period:   (function(){
+        try { var f = getFilters(); return (f.dateStart || 'alltime') + '..' + (f.dateEnd || ''); }
+        catch(_){ return ''; }
+      })()
+    };
+    google.script.run
+      .withSuccessHandler(function(){})
+      .withFailureHandler(function(){})    // silent on failure — audit is best-effort
+      .logUiEvent(token, action, details == null ? '' : String(details), ctx);
+  } catch(_) {}
+}
 var ACTIVE_CLIENT=null;
 var ACTIVE_PLATFORM='fb';
 var CLIENTS=[];
@@ -1918,8 +1943,10 @@ function switchPlatform(p){
   var pf=c.platforms||{};
   if(!pf[p]) return;                          // refuse to switch to a disconnected platform
   if(ACTIVE_PLATFORM===p) return;
+  var prevPlat = ACTIVE_PLATFORM;
   ACTIVE_PLATFORM=p;
   try{localStorage.setItem('dash_platform_'+ACTIVE_CLIENT, p);}catch(e){}
+  _audit('UI_PLATFORM_SWITCH', prevPlat + '→' + p);
   applyPlatformPills(c);
   CURRENT_DATA=null;
   if(STATIC_MODULES[ACTIVE_MODULE]) renderActiveModule(null);
@@ -1930,7 +1957,7 @@ var MODULES=[
   {id:'content', label:'Content',     icon:'<svg viewBox="0 0 24 24"><path d="M3 3h18v4H3z"/><path d="M3 11h12v10H3z"/><path d="M17 11h4v10h-4z"/></svg>'},
   {id:'audience',label:'Audience',    icon:'<svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>'},
   {id:'competitors',label:'Competitors',icon:'<svg viewBox="0 0 24 24"><rect x="3" y="13" width="5" height="8" rx="1"/><rect x="9.5" y="8" width="5" height="13" rx="1"/><rect x="16" y="4" width="5" height="17" rx="1"/></svg>'},
-  {id:'ads',     label:'Meta Ads',    icon:'<svg viewBox="0 0 24 24"><path d="M3 11l18-7-7 18-2-9-9-2z"/></svg>', badge:'Soon'},
+  {id:'ads',     label:'Meta Ads',    icon:'<svg viewBox="0 0 24 24"><path d="M3 11l18-7-7 18-2-9-9-2z"/></svg>'},
   {id:'goals',   label:'Goals',       icon:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>', badge:'Soon'},
   {id:'reports', label:'Reports',     icon:'<svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M16 13H8"/><path d="M16 17H8"/><path d="M10 9H8"/></svg>'},
   {id:'integrations',label:'Integrations',icon:'<svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>', badge:'Soon'}
@@ -1952,8 +1979,10 @@ function renderModuleTabs(){
 }
 function selectModule(id){
   if(!MODULES.some(function(m){return m.id===id;}))id='content';
+  var prev = ACTIVE_MODULE;
   ACTIVE_MODULE=id;
   if(ACTIVE_CLIENT){try{localStorage.setItem('dash_module_'+ACTIVE_CLIENT,id);}catch(e){}}
+  if(prev !== id) _audit('UI_MODULE_SWITCH', prev + '→' + id);
   renderModuleTabs();
   document.body.classList.toggle('module-no-filters', !!STATIC_MODULES[id]);
   if(STATIC_MODULES[id]){renderActiveModule(null);}
@@ -2002,21 +2031,44 @@ function renderClientPicker(){
   }
   grid.innerHTML=CLIENTS.map(function(c){
     var pf=c.platforms||{fb:!!c.connected,ig:false};
+    var sources = c.sources || { fb:{}, ig:{} };
+    // Build a per-platform tooltip listing the data sources we actually have.
+    function srcLabel(s){
+      var bits=[];
+      if(s.content)     bits.push('content');
+      if(s.followers)   bits.push('followers');
+      if(s.audience)    bits.push('audience');
+      if(s.competitors) bits.push('competitors');
+      if(s.ads)         bits.push('ads');
+      return bits.length ? bits.join(' + ') : 'în așteptare';
+    }
     var fbCls=pf.fb?'on':'off', igCls=pf.ig?'on':'off';
+    var fbTitle = 'Facebook · ' + srcLabel(sources.fb||{});
+    var igTitle = 'Instagram · ' + srcLabel(sources.ig||{});
     var platRow=
       '<div class="cp-platforms">'+
-        '<span class="cp-plat '+fbCls+'" title="Facebook '+(pf.fb?'conectat':'în așteptare')+'">'+
+        '<span class="cp-plat '+fbCls+'" title="'+_esc(fbTitle)+'">'+
           '<svg viewBox="0 0 24 24" width="11" height="11"><path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/></svg>'+
           'FB'+
         '</span>'+
-        '<span class="cp-plat '+igCls+'" title="Instagram '+(pf.ig?'conectat':'în așteptare')+'">'+
+        '<span class="cp-plat '+igCls+'" title="'+_esc(igTitle)+'">'+
           '<svg viewBox="0 0 24 24" width="11" height="11"><path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zM12 0C8.741 0 8.333.014 7.053.072 2.695.272.273 2.69.073 7.052.014 8.333 0 8.741 0 12c0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98C8.333 23.986 8.741 24 12 24c3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98C15.668.014 15.259 0 12 0zm0 5.838a6.162 6.162 0 100 12.324 6.162 6.162 0 000-12.324zM12 16a4 4 0 110-8 4 4 0 010 8zm6.406-11.845a1.44 1.44 0 100 2.881 1.44 1.44 0 000-2.881z"/></svg>'+
           'IG'+
         '</span>'+
       '</div>';
+    // "Ads only" chip when the only signal is an ad account (no content / fl
+    // / audience / competitors on either platform). Honest about why the
+    // platform dot is green.
+    var anyOrganic = ['content','followers','audience','competitors'].some(function(k){
+      return (sources.fb && sources.fb[k]) || (sources.ig && sources.ig[k]);
+    });
+    var adsOnlyChip = (!anyOrganic && (sources.fb && sources.fb.ads))
+      ? '<span class="cp-tag-ads" title="Doar Ads — niciun export de conținut sau follower data pentru acest client">Ads only</span>'
+      : '';
     return '<div class="cp-card" data-client-id="'+_esc(c.id)+'">'+
              '<div class="cp-name">'+_esc(c.name)+'</div>'+
              platRow+
+             adsOnlyChip+
            '</div>';
   }).join('');
   grid.querySelectorAll('.cp-card').forEach(function(card){
@@ -2037,7 +2089,9 @@ function _safeHref(u){
 function selectClient(id){
   var client=CLIENTS.find(function(c){return c.id===id;});
   if(!client)return;
+  var prev = ACTIVE_CLIENT;
   ACTIVE_CLIENT=id;
+  if(prev !== id) _audit('UI_CLIENT_SWITCH', (prev || '∅') + '→' + id);
   // Restore the last platform picked for this client; otherwise fall back to
   // the first platform the client has connected.
   var pf=client.platforms||{};
@@ -3929,6 +3983,7 @@ function renderReportsModule(){
 
 function downloadCSV(){
   if(!CURRENT_DATA||!CURRENT_DATA.top10)return;
+  _audit('UI_CSV_DOWNLOAD', 'top10·rows=' + CURRENT_DATA.top10.length);
   var rows=[["Rank","Pagina","Data","Country","Reach","Views","Link Clicks","Engagement Rate %","Link"]];
   CURRENT_DATA.top10.forEach(function(p,i){rows.push([i+1,p.pagina,p.data,p.country,p.reach,p.views,p.linkClicks,p.engagementRate.toFixed(2),p.link]);});
   function esc(v){var s=v==null?'':String(v);return /[",\n\r]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;}
@@ -4266,6 +4321,7 @@ function setShortcut(period){
     document.getElementById('dateEnd').value=end?fmtDMY(end):'';
   }
   document.querySelectorAll('.shortcut-btn').forEach(function(btn){btn.classList.toggle('active',btn.getAttribute('data-period')===period);});
+  _audit('UI_PERIOD_PRESET', period);
   loadData();
 }
 function clearActiveShortcut(){document.querySelectorAll('.shortcut-btn').forEach(function(btn){btn.classList.remove('active');});}
@@ -4278,6 +4334,8 @@ document.querySelectorAll('.shortcut-btn').forEach(function(btn){btn.addEventLis
 // Buton Search principal
 document.getElementById('btnSearch').addEventListener('click', function() {
   clearActiveShortcut();
+  var f = getFilters();
+  _audit('UI_PERIOD_CUSTOM', (f.dateStart || '') + '..' + (f.dateEnd || ''));
   loadData();
 });
 
@@ -4296,6 +4354,7 @@ document.getElementById('btnRefreshDB').addEventListener('click', function(){
   var btn=document.getElementById('btnRefreshDB');
   btn.classList.add('spinning');
   window._onRefreshDone=function(){btn.classList.remove('spinning');};
+  _audit('UI_REFRESH_CLICK', ACTIVE_MODULE || '');
   loadData();
 });
 
@@ -4340,9 +4399,11 @@ document.getElementById('sbToggle').addEventListener('click',function(){
   var isM=window.innerWidth<=768;
   if(isM){
     document.body.classList.toggle('sb-open');
+    _audit('UI_SIDEBAR_TOGGLE', document.body.classList.contains('sb-open') ? 'mobile-open' : 'mobile-closed');
   } else {
     var expanded = document.body.classList.toggle('sb-expanded');
     try{ localStorage.setItem('sb_state', expanded ? 'expanded' : 'collapsed'); }catch(e){}
+    _audit('UI_SIDEBAR_TOGGLE', expanded ? 'expanded' : 'collapsed');
   }
 });
 document.getElementById('sbBackdrop').addEventListener('click',function(){document.body.classList.remove('sb-open');});
@@ -4363,6 +4424,7 @@ document.getElementById('btnSwitchClient').addEventListener('click',function(){
 setTimeout(function(){
   window._initCalendars && window._initCalendars();
   initClients();
+  _audit('UI_PAGE_LOAD', (navigator.userAgent || '').slice(0, 120));
 }, 300);
 
 /* ══════════════════════════════════════════════
@@ -4408,6 +4470,7 @@ function openBugModal(){
   var btn=document.getElementById('bugSubmit');
   btn.disabled=false; btn.textContent='Trimite raportul'; btn.classList.remove('success');
   m.classList.add('show'); m.setAttribute('aria-hidden','false');
+  _audit('UI_BUG_MODAL_OPEN', (ACTIVE_CLIENT||'∅') + '/' + (ACTIVE_MODULE||'∅'));
   setTimeout(function(){var ta=document.getElementById('bugDescription'); if(ta){ta.focus();}},60);
 }
 function closeBugModal(){

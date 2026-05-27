@@ -1287,6 +1287,33 @@ function getClients(token) {
     idsByPlatform[p] = ids;
   });
 
+  // Single read of every sheet name in the workbook — used below to test
+  // whether a client has per-client follower / audience / competitors tabs.
+  // O(1) lookups per client instead of one getSheetByName call per check.
+  const tabNames = new Set();
+  try {
+    getMainSs_().getSheets().forEach(s => tabNames.add(s.getName()));
+  } catch (_) { /* silent */ }
+
+  // Cross-reference the shared portfolio audience tab once so per-client
+  // membership checks don't re-scan it 13 times.
+  const audienceClientIds = { fb: new Set(), ig: new Set() };
+  PLATFORMS.forEach(p => {
+    try {
+      const sheet = getMainSs_().getSheetByName(audienceDbTab_(p));
+      if (!sheet) return;
+      const lr = sheet.getLastRow();
+      if (lr < 1) return;
+      const colA = sheet.getRange(1, 1, lr, 1).getValues();
+      colA.forEach(row => {
+        const cell = String(row[0] == null ? '' : row[0]).trim();
+        if (cell.toLowerCase().indexOf('sep=') !== 0) return;
+        const id = cell.substring(4).replace(/^[,;\s]+/, '').trim().toLowerCase();
+        if (id) audienceClientIds[p].add(id);
+      });
+    } catch (_) { /* silent */ }
+  });
+
   return getClientsConfig_()
     .filter(c => c && c.id && c.name)
     .filter(c => unrestricted || allowedIds.indexOf(c.id) >= 0)
@@ -1295,15 +1322,44 @@ function getClients(token) {
       // content tabs), not the Graph API ids.
       const fbId = String(c.fbExportId || c.fbPageId     || '').trim();
       const igId = String(c.igExportId || c.igBusinessId || '').trim();
-      const platforms = {
-        fb: !!fbId && idsByPlatform.fb.has(fbId),
-        ig: !!igId && idsByPlatform.ig.has(igId)
+      const slug = String(c.slug || c.id || '').trim();
+      const hasAds = (Array.isArray(c.adAccountIds) && c.adAccountIds.filter(Boolean).length > 0) ||
+                     !!c.adAccountId;
+
+      const cands = [c.id, c.slug, c.fbExportId, c.fbPageId, c.igExportId, c.igBusinessId]
+                      .map(x => String(x == null ? '' : x).trim().toLowerCase())
+                      .filter(Boolean);
+      const fbHasAud = cands.some(x => audienceClientIds.fb.has(x));
+      const igHasAud = cands.some(x => audienceClientIds.ig.has(x));
+
+      // Per-source signals — what data sources we actually have for each
+      // platform. The UI can light up the platform dot whenever ANY of
+      // these is true.
+      const fbSources = {
+        content:    !!fbId && idsByPlatform.fb.has(fbId),
+        followers:  !!slug && tabNames.has(slug + TAB_SUFFIX.fb.followers),
+        audience:   !!slug && tabNames.has(slug + TAB_SUFFIX.fb.audience) || fbHasAud,
+        competitors:!!slug && tabNames.has(slug + TAB_SUFFIX.fb.competitors),
+        ads:        hasAds        // ad accounts span both platforms in practice
       };
+      const igSources = {
+        content:    !!igId && idsByPlatform.ig.has(igId),
+        followers:  !!slug && tabNames.has(slug + TAB_SUFFIX.ig.followers),
+        audience:   !!slug && tabNames.has(slug + TAB_SUFFIX.ig.audience) || igHasAud,
+        competitors:!!slug && tabNames.has(slug + TAB_SUFFIX.ig.competitors),
+        ads:        hasAds
+      };
+      const fbAny = Object.keys(fbSources).some(k => fbSources[k]);
+      const igAny = Object.keys(igSources).some(k => igSources[k]);
+
       return {
         id:        c.id,
         name:      c.name,
-        platforms: platforms,
-        connected: platforms.fb || platforms.ig
+        platforms: { fb: fbAny, ig: igAny },
+        // Per-source detail so the frontend can render richer state
+        // (e.g. "Ads only" chip) without re-querying the backend.
+        sources:   { fb: fbSources, ig: igSources },
+        connected: fbAny || igAny
       };
     });
 }
@@ -1311,16 +1367,53 @@ function getClients(token) {
 // ── ONE-TIME SETUP CHECK ───────────────────────────────
 // Set required Properties via Project Settings → Script Properties,
 // then run this from the editor to verify nothing is missing.
+//
+// Requirements have shifted with the current code:
+//   - MAIN_SHEET_ID, USERS  (mandatory)
+//   - META_SYSTEM_TOKEN     (warning if missing — live API features off)
+//   - ADMIN_EMAIL           (warning if missing — bug-report mails off)
+//   - CLIENTS               (warning if missing — picker empty)
+// The legacy ROOT_PW_HASH / GUEST_PW_HASH are no longer used by checkLogin
+// — the USERS array supersedes them — so this no longer fails when they
+// are absent.
 function checkSetup() {
-  const required = [PROP.mainSheetId, PROP.rootPwHash, PROP.guestPwHash, PROP.adminEmail];
+  const required = [PROP.mainSheetId];
   const missing  = required.filter(k => !props_().getProperty(k));
   if (missing.length) throw new Error('Missing Script Properties: ' + missing.join(', '));
 
   try { getMainSs_(); }
   catch (e) { throw new Error('Cannot open MAIN_SHEET_ID: ' + e.message); }
 
+  // USERS: mandatory for login to work, but checkSetup shouldn't HARD-fail
+  // on it because the operator may want to validate the rest before
+  // creating the first user. Surface as a clear warning.
+  const usersRaw = props_().getProperty('USERS');
+  if (!usersRaw) {
+    Logger.log('⚠️ USERS Script Property not set — nobody can log in. Run createOrUpdateUser to mint the first account.');
+  } else {
+    try {
+      const u = JSON.parse(usersRaw);
+      if (!Array.isArray(u))      Logger.log('⚠️ USERS is not a JSON array. Wrap your entry in [ ... ].');
+      else if (!u.length)         Logger.log('⚠️ USERS array is empty.');
+      else                        Logger.log('✅ USERS: ' + u.length + ' account(s).');
+    } catch (e) {
+      Logger.log('⚠️ USERS is not valid JSON: ' + e.message);
+    }
+  }
+
+  // Optional Properties — log a warning so the operator knows which
+  // dashboard features will silently degrade if they stay unset.
+  const optional = [
+    [PROP.metaSystemToken, 'live followers / organic-paid reach / Ads will be disabled'],
+    [PROP.adminEmail,      'bug-report emails will not be sent'],
+    ['PORTFOLIO',          'will default to "ttm" (rename your shared tabs to <portfolio>-db-<plat>)']
+  ];
+  optional.forEach(function (pair) {
+    if (!props_().getProperty(pair[0])) Logger.log('⚠️ ' + pair[0] + ' not set — ' + pair[1] + '.');
+  });
+
   const raw = props_().getProperty(PROP.clients);
-  if (!raw) { Logger.log('⚠️ CLIENTS not set - picker will be empty.'); return; }
+  if (!raw) { Logger.log('⚠️ CLIENTS not set — picker will be empty.'); return; }
   let arr;
   try { arr = JSON.parse(raw); }
   catch (e) { throw new Error('CLIENTS is not valid JSON: ' + e.message); }
@@ -1818,6 +1911,10 @@ function getDashboardData(filters, token, clientId, platform) {
     postTypes:  COL.tip     != null ? uniqueList_(rows.map(r => normalizePostType_(r[COL.tip])), ['Tip']) : ['Toate'],
     dbLastUpdate: maxDate ? Utilities.formatDate(maxDate, tz, 'dd/MM/yyyy') : ''
   };
+  const extraFilters = [];
+  if (filters && filters.country  && filters.country  !== 'Toate') extraFilters.push('country=' + filters.country);
+  if (filters && filters.postType && filters.postType !== 'Toate') extraFilters.push('postType=' + filters.postType);
+  if (filters && filters.trigger) extraFilters.push('trigger=' + filters.trigger);
   writeAuditLog({
     session:  sessionFingerprint_(token),
     username: v.username,
@@ -1827,7 +1924,8 @@ function getDashboardData(filters, token, clientId, platform) {
     platform: plat,
     tabs:     contentDbTab_(plat),
     period:   (filters && filters.dateStart ? filters.dateStart : 'alltime') + '..' + (filters && filters.dateEnd ? filters.dateEnd : ''),
-    details:  'rows=' + rows.length + ' filtered=' + filtered.length + ' dur=' + (Date.now() - _t0) + 'ms'
+    details:  'rows=' + rows.length + ' filtered=' + filtered.length + ' dur=' + (Date.now() - _t0) + 'ms' +
+              (extraFilters.length ? ' ' + extraFilters.join(' ') : '')
   });
   return result;
 }
@@ -3146,7 +3244,7 @@ function writeAuditLog(entry) {
     ]);
     const lr = sheet.getLastRow();
     sheet.getRange(lr, 1, 1, AUDIT_HEADERS.length).setBackground(lr % 2 === 0 ? '#f8f9ff' : '#ffffff');
-    const colorMap = {
+    const colorMap = Object.assign({
       LOGIN:           '#059669',
       LOGOUT:          '#0891b2',
       LOGIN_FAIL:      '#dc2626',
@@ -3155,7 +3253,7 @@ function writeAuditLog(entry) {
       ADS_FETCH:       '#ea580c',
       COMP_ADD:        '#16a34a',
       BUG_REPORT:      '#d97706'
-    };
+    }, UI_AUDIT_ACTIONS || {});
     if (colorMap[entry.action]) {
       sheet.getRange(lr, 5).setFontColor(colorMap[entry.action]).setFontWeight('bold');
     }
@@ -3166,6 +3264,55 @@ function writeAuditLog(entry) {
   } catch (e) {
     Logger.log('AuditLog error: ' + e.message);
   }
+}
+
+// Public, token-gated endpoint for frontend UI events that don't trigger
+// a data fetch (module switch, theme toggle, calendar open, etc.). The
+// action is checked against a whitelist so a compromised client can't
+// spam arbitrary entries into the audit log.
+//
+// Fire-and-forget from the frontend — the UI doesn't wait on the response.
+const UI_AUDIT_ACTIONS = {
+  UI_MODULE_SWITCH:   '#6366f1',
+  UI_CLIENT_SWITCH:   '#0ea5e9',
+  UI_PLATFORM_SWITCH: '#6366f1',
+  UI_PERIOD_PRESET:   '#0d9488',
+  UI_PERIOD_CUSTOM:   '#0d9488',
+  UI_REFRESH_CLICK:   '#4f46e5',
+  UI_CSV_DOWNLOAD:    '#7c3aed',
+  UI_THEME_TOGGLE:    '#64748b',
+  UI_SIDEBAR_TOGGLE:  '#64748b',
+  UI_BUG_MODAL_OPEN:  '#d97706',
+  UI_CALENDAR_OPEN:   '#64748b',
+  UI_COMP_FORM_OPEN:  '#16a34a',
+  UI_PAGE_LOAD:       '#6366f1'
+};
+
+function logUiEvent(token, action, details, context) {
+  // Soft-validate: if the token is missing or expired we silently drop
+  // the event instead of throwing — UI events are fire-and-forget and
+  // shouldn't surface RPC failures to the operator.
+  let v = null;
+  try { v = validateToken(token); } catch (_) { /* ignore */ }
+  if (!v) return { ok: false };
+  if (typeof action !== 'string' || !UI_AUDIT_ACTIONS[action]) return { ok: false };
+  // Truncate strings hard so a buggy/malicious client can't blow up the
+  // sheet with a 100kB Details cell.
+  function trunc(s) {
+    return String(s == null ? '' : s).slice(0, 500);
+  }
+  context = context || {};
+  writeAuditLog({
+    session:  sessionFingerprint_(token),
+    username: v.username,
+    role:     v.role,
+    action:   action,
+    client:   trunc(context.client),
+    platform: trunc(context.platform),
+    period:   trunc(context.period),
+    details:  trunc(details)
+  });
+  return { ok: true };
 }
 
 // Editor helper: dump the latest 20 audit-log entries to the execution
