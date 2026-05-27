@@ -1129,6 +1129,47 @@ body.module-no-filters .filters{display:none;}
 .lst-features{display:flex;flex-direction:column;gap:7px;margin-top:6px;}
 .lst-feat{display:flex;align-items:center;gap:9px;font-size:11px;color:var(--sub);}
 .lst-feat::before{content:'';width:5px;height:5px;border-radius:50%;background:rgba(245,158,11,0.7);flex-shrink:0;}
+/* Live Listening (comments + sentiment) */
+.lst-status{font-size:9px;font-weight:700;padding:2px 7px;border-radius:5px;letter-spacing:.4px;text-transform:uppercase;margin-left:auto;background:rgba(107,114,128,.10);color:#9ca3af;border:1px solid rgba(107,114,128,.25);}
+.lst-status-ok{background:rgba(16,185,129,.10);color:#34d399;border-color:rgba(16,185,129,.25);}
+.lst-status-err{background:rgba(239,68,68,.10);color:#fca5a5;border-color:rgba(239,68,68,.25);}
+.lst-empty{padding:14px;display:flex;flex-direction:column;gap:8px;}
+.lst-empty-title{font-size:12.5px;color:var(--text);font-weight:600;}
+.lst-empty-hint{font-size:11px;color:var(--sub);line-height:1.6;}
+.lst-empty-hint code{background:var(--light);padding:1px 5px;border-radius:4px;font-size:10.5px;color:#a5b4fc;}
+.lst-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;padding:10px 0;border-bottom:1px dashed var(--border);}
+.lst-stats div{display:flex;flex-direction:column;gap:2px;}
+.lst-stats span{font-size:9.5px;color:var(--sub);letter-spacing:.4px;text-transform:uppercase;}
+.lst-stats strong{font-size:15px;color:var(--text);font-weight:700;}
+.lst-src{display:inline-block;font-size:9px;font-weight:700;letter-spacing:.4px;padding:2px 7px;border-radius:5px;margin-left:6px;vertical-align:middle;}
+.lst-src-ai{background:linear-gradient(135deg,rgba(167,139,250,.18),rgba(99,102,241,.10));color:#c4b5fd;border:1px solid rgba(167,139,250,.35);}
+.lst-src-h{background:rgba(251,191,36,.10);color:#fbbf24;border:1px solid rgba(251,191,36,.30);}
+.lst-sent{display:flex;flex-direction:column;gap:8px;padding-top:6px;}
+.lst-sent-head{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:11px;color:var(--sub);}
+.lst-sent-counts{font-size:10px;}
+.lst-sent-bar{display:flex;height:24px;border-radius:6px;overflow:hidden;background:var(--light);}
+.lst-sent-seg{display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.25);transition:width .35s ease;}
+.lst-sent-pos{background:linear-gradient(135deg,#10b981,#059669);}
+.lst-sent-neu{background:linear-gradient(135deg,#6b7280,#4b5563);}
+.lst-sent-neg{background:linear-gradient(135deg,#ef4444,#dc2626);}
+.lst-hint{font-size:10.5px;color:var(--sub);line-height:1.55;padding:8px 10px;background:rgba(99,102,241,.05);border-left:2px solid rgba(99,102,241,.35);border-radius:4px;margin-top:2px;}
+.lst-hint code{background:var(--light);padding:1px 5px;border-radius:4px;font-size:10px;color:#a5b4fc;}
+.lst-section-title{font-size:10.5px;font-weight:700;color:var(--sub);text-transform:uppercase;letter-spacing:.5px;margin-top:8px;padding-top:8px;border-top:1px dashed var(--border);}
+.lst-feed{display:flex;flex-direction:column;gap:8px;max-height:380px;overflow-y:auto;padding-right:4px;}
+.lst-comment{padding:10px 12px;border-radius:8px;background:rgba(255,255,255,.02);border-left:3px solid #6b7280;}
+.lst-c-pos{border-left-color:#10b981;}
+.lst-c-neg{border-left-color:#ef4444;}
+.lst-c-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px;}
+.lst-c-author{font-size:11.5px;font-weight:600;color:var(--text);}
+.lst-c-time{font-size:10px;color:var(--sub);white-space:nowrap;}
+.lst-c-msg{font-size:12px;color:var(--text);line-height:1.5;word-break:break-word;}
+.lst-c-meta{font-size:10px;color:var(--sub);margin-top:5px;}
+.lst-c-meta a{color:#a5b4fc;text-decoration:none;}
+.lst-c-meta a:hover{text-decoration:underline;}
+.lst-toppers{display:flex;flex-wrap:wrap;gap:6px;}
+.lst-topper{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:6px;background:var(--light);border:1px solid var(--border);font-size:11px;}
+.lst-topper-name{color:var(--text);font-weight:500;max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.lst-topper-count{color:var(--sub);font-weight:700;font-size:10px;}
 
 /* ── MINI FOLLOWERS CHART ── */
 .mini-fl-wrap{display:grid;grid-template-columns:1fr 220px;gap:18px;align-items:center;}
@@ -2686,17 +2727,146 @@ function renderTopics(t){
       '<div class="tag-meta"><div class="tag-meta-label">Hashtag-uri unice</div><div class="tag-meta-val">'+unique+'</div></div>'+
       '<div class="tag-meta"><div class="tag-meta-label">% fără hashtag</div><div class="tag-meta-val">'+withoutPct+'%</div></div>'+
     '</div>'+
-    '<div class="lst-card">'+
-      '<div class="lst-hdr"><div class="lst-icon">👂</div><div class="lst-title">Listening extern</div><span class="lst-pill">Soon</span></div>'+
-      '<div class="lst-body">Această secțiune analizează doar conținutul propriu al paginii. Pentru a urmări <strong>menționări externe</strong>, <strong>sentiment</strong> și <strong>discuții despre brand</strong> în afara paginii, e nevoie de:</div>'+
-      '<div class="lst-features">'+
-        '<div class="lst-feat">Meta Graph API + Page Access Token (pentru comentarii și menționări)</div>'+
-        '<div class="lst-feat">Sentiment AI (Gemini / Claude) aplicat pe comentarii</div>'+
-        '<div class="lst-feat">Mentions provider (Talkwalker, Brandwatch, Mention.com)</div>'+
+    // Listening card - heavy lifting is done by the asynchronous
+    // _loadListening() call below. We render a placeholder shell here
+    // so the layout doesn't jump when comments come in.
+    '<div class="lst-card" id="lstCard">'+
+      '<div class="lst-hdr">'+
+        '<div class="lst-icon">👂</div>'+
+        '<div class="lst-title">Listening (comentarii live)</div>'+
+        '<span class="lst-status" id="lstStatus">se încarcă...</span>'+
       '</div>'+
+      '<div class="lst-body" id="lstBody"><div class="empty" style="padding:14px;font-size:11.5px">Pornesc apelul către Meta Graph API pentru a citi comentariile din perioada selectată...</div></div>'+
     '</div>';
 
   wrap.innerHTML='<div class="topics-grid"><div>'+leftHtml+'</div><div>'+rightHtml+'</div></div>';
+
+  // Fire the listening RPC after the topics card is in the DOM. The
+  // call is heavy (Graph API + optional Claude classification) so we
+  // don't block hashtags rendering on it.
+  _loadListening();
+}
+
+// ── Listening section RPC + render ─────────────────────────
+// Lives outside renderTopics so it can be re-invoked independently
+// (e.g. if we later add a "refresh comments" button on the card).
+function _loadListening(){
+  var card = document.getElementById('lstCard');
+  if(!card) return;
+  var f = (typeof getFilters === 'function') ? getFilters() : {};
+  google.script.run
+    .withSuccessHandler(_paintListening)
+    .withFailureHandler(function(err){
+      _paintListening({ configured:false, reason:'rpc-error', error: err && err.message ? err.message : String(err) });
+    })
+    .getListeningForClient(_token(), ACTIVE_CLIENT, ACTIVE_PLATFORM, f);
+}
+
+function _paintListening(res){
+  var body = document.getElementById('lstBody');
+  var status = document.getElementById('lstStatus');
+  if(!body) return;
+  function setStatus(label, kind){
+    if(!status) return;
+    status.textContent = label;
+    status.className = 'lst-status lst-status-' + (kind||'neutral');
+  }
+  if(!res || res.configured === false){
+    var msg, hint;
+    switch(res && res.reason){
+      case 'no-page-id':
+        msg = 'Clientul nu are <code>pageId</code> setat.';
+        hint = 'Adaugă <code>pageId</code> în intrarea din proprietatea <code>CLIENTS</code> pentru a debloca citirea comentariilor.';
+        break;
+      case 'no-token':
+        msg = 'Token-ul Meta nu este setat.';
+        hint = 'Setează <code>META_SYSTEM_TOKEN</code> în Script Properties.';
+        break;
+      case 'api-error':
+        msg = 'Meta Graph API a returnat eroare.';
+        hint = 'Asigură-te că System User-ul are pe pagină scope-urile <code>pages_read_engagement</code> + <code>pages_read_user_content</code>.' + (res.error ? '<br><br>Detaliu: <code>'+_esc(res.error)+'</code>' : '');
+        break;
+      case 'rpc-error':
+        msg = 'Eroare la apelul backend.';
+        hint = res.error ? ('Detaliu: <code>'+_esc(res.error)+'</code>') : '';
+        break;
+      default:
+        msg = 'Listening nu este disponibil pentru acest client / perioadă.';
+        hint = res && res.reason ? ('Reason: <code>'+_esc(res.reason)+'</code>') : '';
+    }
+    setStatus('indisponibil', 'err');
+    body.innerHTML =
+      '<div class="lst-empty">'+
+        '<div class="lst-empty-title">'+msg+'</div>'+
+        (hint ? '<div class="lst-empty-hint">'+hint+'</div>' : '')+
+      '</div>';
+    return;
+  }
+  var t = res.totals || {};
+  var s = res.sentiment || { positive:0, neutral:0, negative:0, source:'heuristic' };
+  var total = (s.positive||0) + (s.neutral||0) + (s.negative||0);
+  var pctP = total ? Math.round(s.positive/total*100) : 0;
+  var pctN = total ? Math.round(s.negative/total*100) : 0;
+  var pctNu= total ? (100 - pctP - pctN) : 0;
+  var sourceBadge = s.source === 'ai'
+    ? '<span class="lst-src lst-src-ai">🧠 AI</span>'
+    : '<span class="lst-src lst-src-h">⚙ Heuristic</span>';
+  setStatus(t.totalComments + ' comentarii · ' + t.postsScanned + ' postări', 'ok');
+
+  var metrics =
+    '<div class="lst-stats">'+
+      '<div><span>Comentarii</span><strong>'+fmt(t.totalComments)+'</strong></div>'+
+      '<div><span>Postări analizate</span><strong>'+fmt(t.postsScanned)+'</strong></div>'+
+      '<div><span>Comentatori unici</span><strong>'+fmt(t.uniqueCommenters)+'</strong></div>'+
+      '<div><span>Avg / postare</span><strong>'+(Number(t.avgCommentsPerPost)||0).toFixed(1)+'</strong></div>'+
+    '</div>';
+
+  var sentBar =
+    '<div class="lst-sent">'+
+      '<div class="lst-sent-head"><span>Sentiment '+sourceBadge+'</span><span class="lst-sent-counts">'+s.positive+' pozitive · '+s.neutral+' neutre · '+s.negative+' negative</span></div>'+
+      (total > 0
+        ? '<div class="lst-sent-bar">'+
+            (pctP>0?'<div class="lst-sent-seg lst-sent-pos" style="width:'+pctP+'%" title="'+pctP+'% pozitive">'+(pctP>=10?pctP+'%':'')+'</div>':'')+
+            (pctNu>0?'<div class="lst-sent-seg lst-sent-neu" style="width:'+pctNu+'%" title="'+pctNu+'% neutre">'+(pctNu>=10?pctNu+'%':'')+'</div>':'')+
+            (pctN>0?'<div class="lst-sent-seg lst-sent-neg" style="width:'+pctN+'%" title="'+pctN+'% negative">'+(pctN>=10?pctN+'%':'')+'</div>':'')+
+          '</div>'
+        : '<div class="empty" style="padding:8px;font-size:11px">Niciun comentariu în perioada selectată.</div>')+
+      (s.source === 'heuristic' && total > 0
+        ? '<div class="lst-hint">Clasificare heuristică (dicționar RO/EN). Adaugă <code>ANTHROPIC_API_KEY</code> în Script Properties pentru clasificare Claude - gestionează ironie, context și emoji corect.</div>'
+        : '')+
+    '</div>';
+
+  var recent = (res.recentComments || []).slice(0, 10);
+  var feed = recent.length
+    ? '<div class="lst-section-title">Comentarii recente</div><div class="lst-feed">'+
+        recent.map(function(c){
+          var sentClass = c.sentiment === 'positive' ? 'pos' : (c.sentiment === 'negative' ? 'neg' : 'neu');
+          var dt = '';
+          try { var d = new Date(c.createdTime); dt = d.toLocaleString('ro-RO', { day:'2-digit', month:'short', hour:'2-digit', minute:'2-digit' }); } catch(_){}
+          return '<div class="lst-comment lst-c-'+sentClass+'">'+
+            '<div class="lst-c-head"><span class="lst-c-author">'+_esc(c.fromName||'Anonim')+'</span><span class="lst-c-time">'+_esc(dt)+'</span></div>'+
+            '<div class="lst-c-msg">'+_esc((c.message||'').substring(0,240))+(c.message&&c.message.length>240?'…':'')+'</div>'+
+            (c.likeCount > 0 || c.postPermalink
+              ? '<div class="lst-c-meta">'+(c.likeCount>0?(c.likeCount+' like'+(c.likeCount>1?'-uri':'')):'')+(c.likeCount>0 && c.postPermalink?' · ':'')+(c.postPermalink?'<a href="'+_safeHref(c.postPermalink)+'" target="_blank" rel="noopener">vezi postarea</a>':'')+'</div>'
+              : '')+
+          '</div>';
+        }).join('')+
+      '</div>'
+    : '';
+
+  var topers = res.topCommenters || [];
+  var commentersHtml = '';
+  if(topers.length > 1){
+    commentersHtml =
+      '<div class="lst-section-title">Top comentatori</div>'+
+      '<div class="lst-toppers">'+
+        topers.slice(0, 6).map(function(p){
+          return '<div class="lst-topper"><span class="lst-topper-name">'+_esc(p.name)+'</span><span class="lst-topper-count">'+p.count+'×</span></div>';
+        }).join('')+
+      '</div>';
+  }
+
+  body.innerHTML = metrics + sentBar + feed + commentersHtml;
 }
 
 /* ── Integrations module ── */

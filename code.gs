@@ -1538,6 +1538,257 @@ function getAdsData_(client, platform, filters) {
   }
 }
 
+// ── Listening (page comments + sentiment) ─────────────────
+// Pulls live comments from the page's own posts via Meta Graph API,
+// aggregates them by sentiment / commenter / volume, and returns a
+// snapshot for the Content > Listening section.
+//
+// Token model: uses META_SYSTEM_TOKEN (the same one the Ads module
+// uses). The page must be assigned to the System User in Business
+// Settings with at least pages_read_engagement + pages_read_user_content
+// scopes for comments to be readable. Without them the call fails with
+// 400 ("Insufficient permission"); the renderer surfaces that reason
+// explicitly so the operator knows the fix.
+//
+// Sentiment: defaults to a Romanian-keyword heuristic; if Script
+// Property ANTHROPIC_API_KEY is set, comments are batched to Claude
+// for proper classification. Source ('ai' vs 'heuristic') rides along
+// in the response so the UI can show the right badge.
+function getListeningForClient(token, clientId, platform, filters) {
+  const v = requireClientAccess_(token, clientId);
+  const _t0 = Date.now();
+  const client = findClient_(clientId);
+  if (!client) throw new Error('Client necunoscut: ' + clientId);
+
+  const empty = {
+    configured: false, totals: null, sentiment: null,
+    recentComments: [], topCommenters: [], byPost: []
+  };
+
+  // Resolve the FB page id from the client config. Order: explicit
+  // pageId, FB-specific, then IG. The FB page id is what Graph uses
+  // for /posts and /comments endpoints regardless of which surface
+  // the content was published on.
+  const pageId = client.pageId || client.fbPageId || client.igPageId || '';
+  if (!pageId) return Object.assign(empty, { reason: 'no-page-id' });
+
+  const metaToken = props_().getProperty(PROP.metaSystemToken);
+  if (!metaToken) return Object.assign(empty, { reason: 'no-token' });
+
+  // Period: dashboard filters (UTC), default last 30 days. Same shape
+  // as the Ads module so the cache keys are predictable.
+  const tz = Session.getScriptTimeZone();
+  const dEnd   = filters && filters.dateEnd   ? new Date(filters.dateEnd)   : new Date();
+  const dStart = filters && filters.dateStart ? new Date(filters.dateStart) : new Date(dEnd.getTime() - 29 * 86400000);
+  const since = Utilities.formatDate(dStart, tz, 'yyyy-MM-dd');
+  const until = Utilities.formatDate(dEnd,   tz, 'yyyy-MM-dd');
+
+  const cache = CacheService.getScriptCache();
+  const ck = 'listen_v1_' + clientId + '_' + since + '_' + until + '_' + pageId;
+  const cached = cache.get(ck);
+  if (cached) {
+    try {
+      const parsed = JSON.parse(cached);
+      if (!parsed.__neg) return parsed;
+      return Object.assign(empty, { reason: parsed.reason || 'cached-error' });
+    } catch (_) { /* refetch */ }
+  }
+
+  // One Graph call: page posts in the period with up to 25 comments
+  // each nested inline. Includes commenter id + like_count so we can
+  // build top-commenters + sentiment-by-engagement views.
+  const apiV = metaApiVersion_();
+  const auth = '&access_token=' + encodeURIComponent(metaToken);
+  const url = 'https://graph.facebook.com/' + apiV + '/' + pageId + '/posts' +
+              '?fields=' + encodeURIComponent('id,message,created_time,permalink_url,comments.limit(25){id,message,from{name,id},created_time,like_count}') +
+              '&since=' + since + '&until=' + until + '&limit=25' + auth;
+  const resp = fetchWithRetry_(url, { muteHttpExceptions: true });
+  if (!resp || resp.getResponseCode() !== 200) {
+    const body = resp ? resp.getContentText() : '';
+    Logger.log('Listening fetch HTTP ' + (resp ? resp.getResponseCode() : 'no-response') + ': ' + body.substring(0, 400));
+    cache.put(ck, JSON.stringify({ __neg: true, reason: 'api-error' }), 300);
+    return Object.assign(empty, { reason: 'api-error', error: body.substring(0, 240) });
+  }
+
+  const posts = JSON.parse(resp.getContentText()).data || [];
+  const allComments = [];
+  let postsWithComments = 0;
+  const byPost = [];
+  posts.forEach(function (p) {
+    const cs = (p.comments && p.comments.data) || [];
+    if (cs.length) postsWithComments++;
+    byPost.push({
+      postId:        String(p.id || ''),
+      message:       String(p.message || '').substring(0, 140),
+      createdTime:   String(p.created_time || ''),
+      permalink:     String(p.permalink_url || ''),
+      commentCount:  cs.length
+    });
+    cs.forEach(function (c) {
+      const fromName = (c.from && c.from.name) || 'Anonim';
+      const fromId   = (c.from && c.from.id)   || '';
+      allComments.push({
+        postId:        String(p.id || ''),
+        postSnippet:   String(p.message || '').substring(0, 80),
+        postPermalink: String(p.permalink_url || ''),
+        commentId:     String(c.id || ''),
+        message:       String(c.message || ''),
+        fromName:      String(fromName),
+        fromId:        String(fromId),
+        createdTime:   String(c.created_time || ''),
+        likeCount:     Number(c.like_count) || 0
+      });
+    });
+  });
+
+  const scored = _scoreSentiment_(allComments);
+  const sentimentTotals = { positive: 0, neutral: 0, negative: 0 };
+  scored.forEach(function (c) { sentimentTotals[c.sentiment] = (sentimentTotals[c.sentiment] || 0) + 1; });
+
+  // Top commenters: by count, tiebreak by total likes received.
+  const commenterMap = {};
+  scored.forEach(function (c) {
+    const key = c.fromId || c.fromName || '?';
+    if (!commenterMap[key]) commenterMap[key] = { name: c.fromName, id: c.fromId, count: 0, totalLikes: 0 };
+    commenterMap[key].count      += 1;
+    commenterMap[key].totalLikes += c.likeCount;
+  });
+  const topCommenters = Object.keys(commenterMap).map(function (k) { return commenterMap[k]; })
+    .sort(function (a, b) { return (b.count - a.count) || (b.totalLikes - a.totalLikes); })
+    .slice(0, 10);
+
+  // Recent feed: newest first, capped at 25 for the wire payload.
+  const recentComments = scored.slice(0)
+    .sort(function (a, b) { return new Date(b.createdTime) - new Date(a.createdTime); })
+    .slice(0, 25);
+
+  byPost.sort(function (a, b) { return b.commentCount - a.commentCount; });
+
+  const out = {
+    configured: true,
+    period:     { since: since, until: until },
+    pageId:     pageId,
+    totals: {
+      totalComments:      scored.length,
+      postsScanned:       posts.length,
+      postsWithComments:  postsWithComments,
+      avgCommentsPerPost: posts.length > 0 ? scored.length / posts.length : 0,
+      uniqueCommenters:   Object.keys(commenterMap).length
+    },
+    sentiment: {
+      positive: sentimentTotals.positive,
+      neutral:  sentimentTotals.neutral,
+      negative: sentimentTotals.negative,
+      source:   (props_().getProperty('ANTHROPIC_API_KEY') ? 'ai' : 'heuristic')
+    },
+    recentComments: recentComments,
+    topCommenters:  topCommenters,
+    byPost:         byPost.slice(0, 10)
+  };
+  try { cache.put(ck, JSON.stringify(out), 1800); } catch (_) { /* skip on size cap */ }
+
+  writeAuditLog({
+    session:  sessionFingerprint_(token),
+    username: v.username,
+    role:     v.role,
+    action:   'LISTEN_FETCH',
+    client:   clientId,
+    platform: normalizePlatform_(platform),
+    tabs:     pageId,
+    period:   since + '..' + until,
+    details:  'posts=' + posts.length + ' comments=' + scored.length + ' source=' + out.sentiment.source + ' dur=' + (Date.now()-_t0) + 'ms',
+    status:   'OK'
+  });
+  return out;
+}
+
+// Sentiment classifier dispatcher. Uses Claude when ANTHROPIC_API_KEY
+// is configured AND volume is bounded (<=200 comments per call so
+// token use stays predictable); otherwise falls back to the Romanian-
+// keyword heuristic. Both paths return the same shape: each comment
+// gets a `sentiment` field of 'positive' / 'neutral' / 'negative'.
+function _scoreSentiment_(comments) {
+  if (!comments || !comments.length) return comments || [];
+  const apiKey = props_().getProperty('ANTHROPIC_API_KEY');
+  if (apiKey && comments.length <= 200) {
+    const ai = _scoreSentimentClaude_(comments, apiKey);
+    if (ai) return ai;
+  }
+  return _scoreSentimentHeuristic_(comments);
+}
+
+function _scoreSentimentHeuristic_(comments) {
+  // Romanian + common English social-media positive/negative tokens.
+  // Diacritic-folded so "bună" / "buna" / "BUNĂ" all match the same way.
+  const POS = ('bun bună buna super excelent grozav minunat iubesc mulțumesc multumesc perfect frumos wow top recomand placut plăcut adoram excelente fantastic amazing great love loved nice awesome best happy thanks').split(' ');
+  const NEG = ('rău rau prost dezamăgit dezamagit urât urat oribil aiurea jenant păcălit pacalit escroc nemultumit nemulțumit jignit naspa nasol slab varza bad hate terrible awful worst hated boring disappointed').split(' ');
+  function fold(s) {
+    return String(s || '').toLowerCase()
+      .replace(/[ăâ]/g, 'a').replace(/î/g, 'i').replace(/[șş]/g, 's').replace(/[țţ]/g, 't');
+  }
+  const posSet = {}, negSet = {};
+  POS.forEach(function (w) { posSet[fold(w)] = 1; });
+  NEG.forEach(function (w) { negSet[fold(w)] = 1; });
+  return comments.map(function (c) {
+    const folded = fold(c.message);
+    const tokens = folded.split(/[^a-z0-9]+/);
+    let p = 0, n = 0;
+    tokens.forEach(function (t) {
+      if (!t) return;
+      if (posSet[t]) p++;
+      if (negSet[t]) n++;
+    });
+    let s = 'neutral';
+    if (p > n)      s = 'positive';
+    else if (n > p) s = 'negative';
+    return Object.assign({}, c, { sentiment: s, sentimentScore: p - n });
+  });
+}
+
+function _scoreSentimentClaude_(comments, apiKey) {
+  try {
+    // Send the comments as an indexed array so Claude responds with
+    // a parallel JSON array of {i, s} pairs - cheap to parse, no order drift.
+    const items = comments.map(function (c, i) { return { i: i, t: c.message }; });
+    const sys = 'You are a sentiment classifier for Romanian and English social-media comments. ' +
+                'Read each input message and assign exactly one label: "positive", "neutral", or "negative". ' +
+                'Reply with ONLY a JSON array of {"i": <index>, "s": "<label>"} entries - no prose, no markdown.';
+    const payload = {
+      model: 'claude-opus-4-7',
+      max_tokens: Math.min(4000, 50 + comments.length * 12),
+      system: sys,
+      messages: [{ role: 'user', content: JSON.stringify(items) }]
+    };
+    const resp = UrlFetchApp.fetch('https://api.anthropic.com/v1/messages', {
+      method: 'post',
+      contentType: 'application/json',
+      headers: { 'x-api-key': apiKey, 'anthropic-version': '2023-06-01' },
+      payload: JSON.stringify(payload),
+      muteHttpExceptions: true
+    });
+    if (resp.getResponseCode() !== 200) {
+      Logger.log('Sentiment Claude HTTP ' + resp.getResponseCode() + ': ' + resp.getContentText().substring(0, 300));
+      return null;
+    }
+    const parsed = JSON.parse(resp.getContentText());
+    const text = (parsed.content || []).map(function (c) { return c.text || ''; }).join('');
+    const match = text.match(/\[[\s\S]*\]/);
+    if (!match) return null;
+    const labels = JSON.parse(match[0]);
+    const byIdx = {};
+    labels.forEach(function (r) {
+      const lab = String(r.s || '').toLowerCase();
+      byIdx[r.i] = (lab === 'positive' || lab === 'negative') ? lab : 'neutral';
+    });
+    return comments.map(function (c, i) {
+      return Object.assign({}, c, { sentiment: byIdx[i] || 'neutral', sentimentScore: 0 });
+    });
+  } catch (e) {
+    Logger.log('Sentiment Claude error: ' + e.message);
+    return null;
+  }
+}
+
 // Public, token-gated, per-client-scoped endpoint that the Ads module
 // calls directly. (Kept separate from getDashboardData so the Marketing
 // API isn't hit unless the operator actually opens the Ads tab.)
