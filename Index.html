@@ -796,11 +796,6 @@ body.has-client #clientPicker{display:none;}
 .rec-title{font-weight:700;color:var(--text);font-size:14px;margin-bottom:4px;}
 .rec-body{color:var(--sub);font-size:12.5px;line-height:1.55;}
 .rec-evidence{margin-top:6px;font-size:10px;color:var(--sub);font-family:monospace;opacity:.75;}
-.ai-cost-notes{margin-top:10px;padding:14px 16px;border-top:1px dashed var(--border);background:rgba(255,255,255,.02);border-radius:8px;}
-.ai-cost-title{font-size:11px;font-weight:700;color:var(--sub);text-transform:uppercase;letter-spacing:.6px;margin-bottom:8px;}
-.ai-cost-list{margin:0;padding-left:18px;font-size:11.5px;line-height:1.7;color:var(--sub);}
-.ai-cost-list li{margin-bottom:2px;}
-.ai-cost-list code{background:var(--light);padding:1px 5px;border-radius:4px;font-size:10.5px;color:#c4b5fd;}
 /* Manual AI trigger button (opt-in, only fires Claude when clicked) */
 .ai-trigger-row{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:4px 0 4px 0;}
 .ai-trigger-btn{display:inline-flex;align-items:center;gap:8px;padding:9px 16px;border-radius:10px;border:1px solid rgba(167,139,250,.45);background:linear-gradient(135deg,rgba(167,139,250,.18),rgba(99,102,241,.10));color:#c4b5fd;font-size:12px;font-weight:700;font-family:'Inter',sans-serif;letter-spacing:.2px;cursor:pointer;transition:var(--transition-fast);}
@@ -1451,7 +1446,6 @@ body.module-no-filters .filters{display:none;}
         <a class="social-btn social-btn-wa" id="socialWA" href="#" target="_blank" rel="noopener" title="WhatsApp"><svg viewBox="0 0 24 24"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg></a>
         <a class="social-btn social-btn-li" id="socialLI" href="#" target="_blank" rel="noopener" title="LinkedIn"><svg viewBox="0 0 24 24"><path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 0 1-2.063-2.065 2.062 2.062 0 0 1 2.063-2.063 2.062 2.062 0 0 1 2.063 2.063 2.062 2.062 0 0 1-2.063 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/></svg></a>
       </div>
-      <button class="icon-btn" id="btnExportCSV" title="Deschide modulul Reports pentru export"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>Export CSV</button>
       <a class="social-btn social-btn-wa creator-btn" href="https://wa.me/40752026257" target="_blank" rel="noopener" title="Contact creator pe WhatsApp: +40 752 026 257" aria-label="Contact creator pe WhatsApp"><svg viewBox="0 0 24 24"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg></a>
       <a class="social-btn social-btn-li creator-btn" href="https://www.linkedin.com/in/bataguimihaiflavian/" target="_blank" rel="noopener" title="Contact creator pe LinkedIn" aria-label="Contact creator pe LinkedIn"><svg viewBox="0 0 24 24"><path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 0 1-2.063-2.065 2.062 2.062 0 0 1 2.063-2.063 2.062 2.062 0 0 1 2.063 2.063 2.062 2.062 0 0 1-2.063 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/></svg></a>
       <a class="social-btn social-btn-bmc creator-btn" href="https://buymeacoffee.com/supportsmp" target="_blank" rel="noopener" title="Buy me a coffee" aria-label="Buy me a coffee"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 8h1a4 4 0 1 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/><line x1="6" y1="2" x2="6" y2="4"/><line x1="10" y1="2" x2="10" y2="4"/><line x1="14" y1="2" x2="14" y2="4"/></svg></a>
@@ -2153,13 +2147,14 @@ var MODULES=[
   {id:'audience',label:'Audience',    icon:'<svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>'},
   {id:'competitors',label:'Competitors',icon:'<svg viewBox="0 0 24 24"><rect x="3" y="13" width="5" height="8" rx="1"/><rect x="9.5" y="8" width="5" height="13" rx="1"/><rect x="16" y="4" width="5" height="17" rx="1"/></svg>'},
   {id:'ads',     label:'Meta Ads',    icon:'<svg viewBox="0 0 24 24"><path d="M3 11l18-7-7 18-2-9-9-2z"/></svg>'},
+  {id:'gads',    label:'Google Ads',  icon:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>', badge:'Soon'},
   {id:'goals',   label:'Goals',       icon:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>', badge:'Soon'},
   {id:'reports', label:'Reports',     icon:'<svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M16 13H8"/><path d="M16 17H8"/><path d="M10 9H8"/></svg>'},
   {id:'integrations',label:'Integrations',icon:'<svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>', badge:'Soon'}
 ];
 // Ads has its own dedicated endpoint (getAdsForClient) so it stays out
 // of getDashboardData but still loads live data - not a STATIC module.
-var STATIC_MODULES={goals:1,reports:1,integrations:1};
+var STATIC_MODULES={gads:1,goals:1,reports:1,integrations:1};
 
 function renderModuleTabs(){
   var bar=document.getElementById('moduleTabs');
@@ -2560,6 +2555,7 @@ function renderActiveModule(data){
     case 'audience':    renderAudienceModule(data); break;
     case 'competitors': renderCompetitorsModule(data); break;
     case 'ads':         renderAdsModule(); break;
+    case 'gads':        renderGoogleAdsModule(); break;
     case 'goals':       renderGoalsModule(); break;
     case 'reports':     renderReportsModule(); break;
     case 'integrations':renderIntegrationsModule(); break;
@@ -4447,25 +4443,10 @@ function _adsRecsCard(mode, recs){
       '</div>';
   }
 
-  // Cost notes - always present, expandable later.
-  var costNotes =
-    '<div class="ai-cost-notes">'+
-      '<div class="ai-cost-title">📊 Cost estimat (Anthropic API)</div>'+
-      '<ul class="ai-cost-list">'+
-        '<li><strong>Trigger manual:</strong> Claude rulează DOAR când apeși butonul „Generează cu Claude" - nu mai consumă tokeni la reload-uri pasive.</li>'+
-        '<li><strong>~1.5k input tokens</strong> per click (snapshot compact: totaluri + top-N)</li>'+
-        '<li><strong>~500–1000 output tokens</strong> per răspuns (3–5 recomandări)</li>'+
-        '<li><strong>Cache 1h</strong> per (client × perioadă) - re-click în aceeași oră reutilizează rezultatul, fără cost nou.</li>'+
-        '<li>Model: <code>claude-opus-4-7</code> · cost estimat: <strong>~$0.02 per analiză</strong></li>'+
-        '<li>Mod default = heuristic (cost $0). AI activ doar pe cerere explicită.</li>'+
-      '</ul>'+
-    '</div>';
-
   return '<div><div class="section-title">💡 Recomandări '+badge+'</div>'+
     '<div class="glass-card ai-card" id="adsRecsCard">'+
       aiTrigger+
       recRows+
-      costNotes+
     '</div>'+
   '</div>';
 }
@@ -5197,6 +5178,29 @@ function _renderAdsTrend(series){
   });
 }
 
+function renderGoogleAdsModule(){
+  // Placeholder module - structure mirrors Meta Ads so the eventual
+  // wiring can drop into the same shape. When ready: add a backend
+  // getGoogleAdsForClient endpoint (Google Ads API or Reports API),
+  // mirror the perAccount / totals / dailySeries shape used by Ads,
+  // and remove the 'Soon' badge from MODULES.
+  var content =
+    '<div class="mod-empty" style="padding:32px 24px">'+
+      '<div class="mod-empty-icon"><svg viewBox="0 0 24 24" width="48" height="48" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="opacity:.55"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></div>'+
+      '<div class="mod-empty-title">Google Ads <span class="aud-soon-pill">Soon</span></div>'+
+      '<div class="mod-empty-sub">'+
+        'Modul în pregătire. Va replica structura din Meta Ads (KPI strip, ROAS / blended ROAS, analiză campanii, format breakdown, AI recomandări) cu date din Google Ads API. '+
+        'Pentru fiecare client: Customer ID (10 cifre cu liniuțe) + cont MCC cu access manager.'+
+      '</div>'+
+      '<div class="mod-empty-grid">'+
+        ['Spend','Impresii','CTR','Conversii','CPA','ROAS'].map(function(l){
+          return '<div class="mod-empty-kpi"><div class="mod-empty-kpi-label">'+l+'</div><div class="mod-empty-kpi-val">-</div></div>';
+        }).join('')+
+      '</div>'+
+    '</div>';
+  document.getElementById('mainContent').innerHTML = content;
+}
+
 function renderGoalsModule(){
   document.getElementById('mainContent').innerHTML=
     '<div class="mod-empty">'+
@@ -5614,11 +5618,6 @@ document.getElementById('btnSearch').addEventListener('click', function() {
 ['dateStart','dateEnd'].forEach(function(id){
   var el = document.getElementById(id);
   if(el) el.addEventListener('keydown', function(e){ if(e.key==='Enter'){ clearActiveShortcut(); loadData(); }});
-});
-
-document.getElementById('btnExportCSV').addEventListener('click', function(){
-  if(!ACTIVE_CLIENT) return;
-  selectModule('reports');
 });
 
 document.getElementById('btnRefreshDB').addEventListener('click', function(){
