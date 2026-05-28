@@ -128,6 +128,7 @@ body.sb-expanded .sb-footer-info{display:block;}
 .social-btn{display:flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:9px;text-decoration:none;transition:var(--transition-fast);border:1px solid var(--card-b);}
 .social-btn:hover{transform:translateY(-2px);}
 .social-btn svg{width:14px;height:14px;fill:currentColor;flex-shrink:0;}
+.social-btn-bmc svg{width:16px;height:16px;fill:none;stroke:currentColor;}
 .social-btn-wa{background:rgba(37,211,102,0.1);color:#4ade80;border-color:rgba(37,211,102,0.18);}
 .social-btn-wa:hover{background:rgba(37,211,102,0.2);box-shadow:0 4px 14px rgba(37,211,102,0.25);}
 .social-btn-li{background:rgba(96,165,250,0.1);color:#93c5fd;border-color:rgba(96,165,250,0.18);}
@@ -775,6 +776,12 @@ body.has-client #clientPicker{display:none;}
 .rec-src-ai{background:linear-gradient(135deg,rgba(167,139,250,.18),rgba(99,102,241,.10));color:#c4b5fd;border:1px solid rgba(167,139,250,.35);}
 .rec-src-h{background:rgba(251,191,36,.10);color:#fbbf24;border:1px solid rgba(251,191,36,.30);}
 .rec-src-locked{background:rgba(107,114,128,.10);color:#9ca3af;border:1px solid rgba(107,114,128,.30);}
+.rec-src svg, .lst-src svg{margin-right:3px;}
+.sect-ico{display:inline-flex;align-items:center;justify-content:center;margin-right:2px;}
+.sect-ico svg{display:block;}
+.lst-icon{display:inline-flex;align-items:center;justify-content:center;color:#a5b4fc;}
+.ai-key-icon{display:flex;align-items:center;justify-content:center;color:#c4b5fd;}
+.ai-key-icon svg{display:block;}
 /* AI Recommendations card */
 .ai-card{padding:18px;display:flex;flex-direction:column;gap:12px;}
 .ai-key-banner{display:flex;gap:14px;padding:14px 16px;background:linear-gradient(135deg,rgba(99,102,241,.08),rgba(139,92,246,.04));border:1px dashed rgba(167,139,250,.35);border-radius:10px;align-items:flex-start;}
@@ -789,11 +796,16 @@ body.has-client #clientPicker{display:none;}
 .rec-title{font-weight:700;color:var(--text);font-size:14px;margin-bottom:4px;}
 .rec-body{color:var(--sub);font-size:12.5px;line-height:1.55;}
 .rec-evidence{margin-top:6px;font-size:10px;color:var(--sub);font-family:monospace;opacity:.75;}
-.ai-cost-notes{margin-top:10px;padding:14px 16px;border-top:1px dashed var(--border);background:rgba(255,255,255,.02);border-radius:8px;}
-.ai-cost-title{font-size:11px;font-weight:700;color:var(--sub);text-transform:uppercase;letter-spacing:.6px;margin-bottom:8px;}
-.ai-cost-list{margin:0;padding-left:18px;font-size:11.5px;line-height:1.7;color:var(--sub);}
-.ai-cost-list li{margin-bottom:2px;}
-.ai-cost-list code{background:var(--light);padding:1px 5px;border-radius:4px;font-size:10.5px;color:#c4b5fd;}
+/* Manual AI trigger button (opt-in, only fires Claude when clicked) */
+.ai-trigger-row{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:4px 0 4px 0;}
+.ai-trigger-btn{display:inline-flex;align-items:center;gap:8px;padding:9px 16px;border-radius:10px;border:1px solid rgba(167,139,250,.45);background:linear-gradient(135deg,rgba(167,139,250,.18),rgba(99,102,241,.10));color:#c4b5fd;font-size:12px;font-weight:700;font-family:'Inter',sans-serif;letter-spacing:.2px;cursor:pointer;transition:var(--transition-fast);}
+.ai-trigger-btn:hover:not(:disabled){background:linear-gradient(135deg,rgba(167,139,250,.30),rgba(99,102,241,.18));border-color:rgba(167,139,250,.7);color:#fff;transform:translateY(-1px);box-shadow:0 4px 14px rgba(99,102,241,.22);}
+.ai-trigger-btn:disabled{opacity:.6;cursor:not-allowed;}
+.ai-trigger-btn-locked{opacity:.5;}
+.ai-trigger-btn svg{flex-shrink:0;}
+.ai-trigger-loading{animation:aiPulse 1.5s ease-in-out infinite;}
+.ai-trigger-cost{font-size:10.5px;color:var(--sub);font-style:italic;}
+@keyframes aiPulse{0%,100%{opacity:1;}50%{opacity:.55;}}
 /* Ads body wrapper for consistent inter-section spacing */
 .ads-body-flex{display:flex;flex-direction:column;gap:20px;}
 /* Section helper note (small grey explainer under section titles) */
@@ -1195,6 +1207,11 @@ body.module-no-filters .filters{display:none;}
 .lst-empty-title{font-size:12.5px;color:var(--text);font-weight:600;}
 .lst-empty-hint{font-size:11px;color:var(--sub);line-height:1.6;}
 .lst-empty-hint code{background:var(--light);padding:1px 5px;border-radius:4px;font-size:10.5px;color:#a5b4fc;}
+.lst-err-body{margin:8px 0;padding:8px 10px;background:rgba(239,68,68,.06);border-left:2px solid rgba(239,68,68,.4);border-radius:4px;font-size:10.5px;color:var(--sub);word-break:break-word;}
+.lst-err-body code{background:transparent;color:#fca5a5;padding:0;font-size:10.5px;line-height:1.5;display:block;margin-top:4px;}
+.lst-err-fix{margin-top:10px;padding:9px 10px;background:rgba(99,102,241,.05);border-left:2px solid rgba(99,102,241,.35);border-radius:4px;font-size:11px;color:var(--sub);line-height:1.6;}
+.lst-err-fix strong{color:var(--text);}
+.lst-err-fix code{background:var(--light);padding:1px 5px;border-radius:4px;font-size:10.5px;color:#a5b4fc;}
 .lst-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;padding:10px 0;border-bottom:1px dashed var(--border);}
 .lst-stats div{display:flex;flex-direction:column;gap:2px;}
 .lst-stats span{font-size:9.5px;color:var(--sub);letter-spacing:.4px;text-transform:uppercase;}
@@ -1429,10 +1446,9 @@ body.module-no-filters .filters{display:none;}
         <a class="social-btn social-btn-wa" id="socialWA" href="#" target="_blank" rel="noopener" title="WhatsApp"><svg viewBox="0 0 24 24"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg></a>
         <a class="social-btn social-btn-li" id="socialLI" href="#" target="_blank" rel="noopener" title="LinkedIn"><svg viewBox="0 0 24 24"><path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 0 1-2.063-2.065 2.062 2.062 0 0 1 2.063-2.063 2.062 2.062 0 0 1 2.063 2.063 2.062 2.062 0 0 1-2.063 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/></svg></a>
       </div>
-      <button class="icon-btn" id="btnExportCSV" title="Deschide modulul Reports pentru export"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>Export CSV</button>
       <a class="social-btn social-btn-wa creator-btn" href="https://wa.me/40752026257" target="_blank" rel="noopener" title="Contact creator pe WhatsApp: +40 752 026 257" aria-label="Contact creator pe WhatsApp"><svg viewBox="0 0 24 24"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg></a>
       <a class="social-btn social-btn-li creator-btn" href="https://www.linkedin.com/in/bataguimihaiflavian/" target="_blank" rel="noopener" title="Contact creator pe LinkedIn" aria-label="Contact creator pe LinkedIn"><svg viewBox="0 0 24 24"><path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 0 1-2.063-2.065 2.062 2.062 0 0 1 2.063-2.063 2.062 2.062 0 0 1 2.063 2.063 2.062 2.062 0 0 1-2.063 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/></svg></a>
-      <a class="social-btn social-btn-bmc creator-btn" href="https://buymeacoffee.com/supportsmp" target="_blank" rel="noopener" title="Buy me a coffee" aria-label="Buy me a coffee"><svg viewBox="0 0 24 24"><path d="M20.216 6.415l-.132-.666c-.119-.598-.388-1.163-1.001-1.379-.197-.069-.42-.098-.57-.241-.152-.143-.196-.366-.231-.572-.065-.378-.125-.756-.192-1.133-.057-.325-.102-.69-.25-.987-.195-.4-.597-.634-.996-.788a5.723 5.723 0 0 0-.626-.194c-1-.263-2.05-.36-3.077-.416a25.834 25.834 0 0 0-3.7.062c-.915.083-1.88.184-2.75.5-.318.116-.646.256-.888.501-.297.302-.393.77-.177 1.146.154.267.415.456.692.58.36.162.737.284 1.123.366 1.075.238 2.189.331 3.287.37 1.218.05 2.437.01 3.65-.118.299-.033.598-.073.896-.119.352-.054.578-.513.474-.834-.124-.383-.457-.531-.834-.473-.466.074-.96.108-1.382.146-1.177.08-2.358.082-3.536.006a22.228 22.228 0 0 1-1.157-.107c-.086-.01-.18-.025-.258-.036-.243-.036-.484-.08-.724-.13-.111-.027-.111-.185 0-.212h.005c.277-.06.557-.108.838-.147h.002c.131-.009.263-.032.394-.048a25.076 25.076 0 0 1 3.426-.12c.674.019 1.347.067 2.017.144l.228.031c.267.04.533.088.798.145.392.085.895.113 1.07.542.055.137.08.288.111.431l.319 1.484a.237.237 0 0 1-.199.284h-.003c-.037.006-.075.01-.112.015a36.704 36.704 0 0 1-4.743.295 37.059 37.059 0 0 1-4.699-.304c-.14-.017-.293-.042-.417-.06-.326-.048-.649-.108-.973-.161-.393-.065-.768-.032-1.123.161-.29.16-.527.404-.675.701-.154.316-.199.66-.267 1-.069.34-.176.707-.135 1.056.087.753.613 1.365 1.37 1.502a39.69 39.69 0 0 0 11.343.376.483.483 0 0 1 .535.53l-.071.697-1.018 9.907c-.041.41-.047.832-.125 1.237-.122.637-.553 1.028-1.182 1.171-.577.131-1.165.2-1.756.205-.656.004-1.31-.025-1.966-.022-.699.004-1.556-.06-2.095-.58-.475-.458-.54-1.174-.605-1.793l-.731-7.013-.322-3.094c-.037-.351-.286-.695-.678-.678-.336.015-.718.3-.678.679l.228 2.185.949 9.112c.147 1.344 1.174 2.068 2.446 2.272.742.12 1.503.144 2.257.156.966.016 1.942.053 2.892-.122 1.408-.258 2.465-1.198 2.616-2.657.34-3.332.683-6.663 1.024-9.995l.215-2.087a.484.484 0 0 1 .39-.426c.402-.078.787-.212 1.074-.518.455-.488.546-1.124.385-1.766zm-1.478.772c-.145.137-.363.201-.578.233-2.416.359-4.866.54-7.308.46-1.748-.06-3.477-.254-5.207-.498-.17-.024-.353-.055-.47-.18-.22-.236-.111-.71-.054-.995.052-.26.152-.609.463-.646.484-.057 1.046.148 1.526.22.577.088 1.156.159 1.737.212 2.48.226 5.002.19 7.472-.14.45-.06.899-.13 1.345-.21.399-.072.84-.206 1.08.206.166.281.188.657.162.974a.544.544 0 0 1-.169.364zm-6.159 3.9c-.862.37-1.84.788-3.109.788a5.884 5.884 0 0 1-1.569-.217l.877 9.004c.065.78.717 1.38 1.5 1.38 0 0 1.243.065 1.658.065.447 0 1.786-.065 1.786-.065.783 0 1.434-.6 1.499-1.38l.94-9.95a3.996 3.996 0 0 0-1.322-.238c-.826 0-1.491.284-2.26.613z"/></svg></a>
+      <a class="social-btn social-btn-bmc creator-btn" href="https://buymeacoffee.com/supportsmp" target="_blank" rel="noopener" title="Buy me a coffee" aria-label="Buy me a coffee"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 8h1a4 4 0 1 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/><line x1="6" y1="2" x2="6" y2="4"/><line x1="10" y1="2" x2="10" y2="4"/><line x1="14" y1="2" x2="14" y2="4"/></svg></a>
       <button class="bug-btn" id="btnBugReport" title="Raportează un bug" aria-label="Raportează un bug">
         <svg viewBox="0 0 24 24"><path d="M8 2l1.88 1.88"/><path d="M14.12 3.88L16 2"/><path d="M9 7.13v-1a3.003 3.003 0 0 1 6 0v1"/><path d="M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6z"/><path d="M12 20v-9"/><path d="M6.53 9C4.6 8.8 3 7.1 3 5"/><path d="M6 13H2"/><path d="M3 21c0-2.1 1.7-3.9 3.8-4"/><path d="M20.97 5c0 2.1-1.6 3.8-3.5 4"/><path d="M22 13h-4"/><path d="M17.2 17c2.1.1 3.8 1.9 3.8 4"/></svg>
       </button>
@@ -2131,13 +2147,14 @@ var MODULES=[
   {id:'audience',label:'Audience',    icon:'<svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>'},
   {id:'competitors',label:'Competitors',icon:'<svg viewBox="0 0 24 24"><rect x="3" y="13" width="5" height="8" rx="1"/><rect x="9.5" y="8" width="5" height="13" rx="1"/><rect x="16" y="4" width="5" height="17" rx="1"/></svg>'},
   {id:'ads',     label:'Meta Ads',    icon:'<svg viewBox="0 0 24 24"><path d="M3 11l18-7-7 18-2-9-9-2z"/></svg>'},
+  {id:'gads',    label:'Google Ads',  icon:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>', badge:'Soon'},
   {id:'goals',   label:'Goals',       icon:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>', badge:'Soon'},
   {id:'reports', label:'Reports',     icon:'<svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M16 13H8"/><path d="M16 17H8"/><path d="M10 9H8"/></svg>'},
   {id:'integrations',label:'Integrations',icon:'<svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>', badge:'Soon'}
 ];
 // Ads has its own dedicated endpoint (getAdsForClient) so it stays out
 // of getDashboardData but still loads live data - not a STATIC module.
-var STATIC_MODULES={goals:1,reports:1,integrations:1};
+var STATIC_MODULES={gads:1,goals:1,reports:1,integrations:1};
 
 function renderModuleTabs(){
   var bar=document.getElementById('moduleTabs');
@@ -2249,6 +2266,19 @@ function renderClientPicker(){
   });
 }
 function _esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+// ── Inline icons (replaces ad-hoc emoji for first-class UI elements) ──
+// Sparkles for AI badges; Facebook glyph for Meta Ads section; comment
+// bubble for Listening section. Each accepts an optional `size` (px).
+function _icon(name, size){
+  var s = size || 14;
+  var SVG = {
+    sparkles: '<svg viewBox="0 0 24 24" width="'+s+'" height="'+s+'" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/><path d="M20 3v4"/><path d="M22 5h-4"/><path d="M4 17v2"/><path d="M5 18H3"/></svg>',
+    meta:     '<svg viewBox="0 0 24 24" width="'+s+'" height="'+s+'" fill="currentColor" style="vertical-align:middle"><path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/></svg>',
+    comment:  '<svg viewBox="0 0 24 24" width="'+s+'" height="'+s+'" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>',
+    lock:     '<svg viewBox="0 0 24 24" width="'+s+'" height="'+s+'" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>'
+  };
+  return SVG[name] || '';
+}
 // Validate an href against the allowed http/https schemes, then HTML-escape
 // it. Returns '' for anything else (javascript:, data:, vbscript:, etc.) so
 // the call site can render '-' instead of a clickable link.
@@ -2525,6 +2555,7 @@ function renderActiveModule(data){
     case 'audience':    renderAudienceModule(data); break;
     case 'competitors': renderCompetitorsModule(data); break;
     case 'ads':         renderAdsModule(); break;
+    case 'gads':        renderGoogleAdsModule(); break;
     case 'goals':       renderGoalsModule(); break;
     case 'reports':     renderReportsModule(); break;
     case 'integrations':renderIntegrationsModule(); break;
@@ -3033,7 +3064,7 @@ function renderTopics(t){
     // so the layout doesn't jump when comments come in.
     '<div class="lst-card" id="lstCard">'+
       '<div class="lst-hdr">'+
-        '<div class="lst-icon">👂</div>'+
+        '<div class="lst-icon">'+_icon('comment',16)+'</div>'+
         '<div class="lst-title">Listening (comentarii live)</div>'+
         '<span class="lst-status" id="lstStatus">se încarcă...</span>'+
       '</div>'+
@@ -3085,7 +3116,14 @@ function _paintListening(res){
         break;
       case 'api-error':
         msg = 'Meta Graph API a returnat eroare.';
-        hint = 'Asigură-te că System User-ul are pe pagină scope-urile <code>pages_read_engagement</code> + <code>pages_read_user_content</code>.' + (res.error ? '<br><br>Detaliu: <code>'+_esc(res.error)+'</code>' : '');
+        hint =
+          (res.error ? '<div class="lst-err-body">Răspuns Meta:<br><code>'+_esc(res.error)+'</code></div>' : '') +
+          '<div class="lst-err-fix"><strong>Cauza cea mai probabilă:</strong> ai adăugat scope-ul nou în Graph API Explorer, dar token-ul System User din Script Properties nu a fost regenerat. Token-urile din Explorer sunt scurte (1h) și nu actualizează automat <code>META_SYSTEM_TOKEN</code>.</div>'+
+          '<div class="lst-err-fix"><strong>Pași:</strong><br>'+
+          '1. Business Settings → Users → System Users → user-ul tău<br>'+
+          '2. Generate New Token → bifează <code>pages_read_engagement</code> + <code>pages_read_user_content</code> (+ scope-urile existente)<br>'+
+          '3. Copiază token-ul nou și înlocuiește <code>META_SYSTEM_TOKEN</code> în Apps Script → Project Settings → Script Properties<br>'+
+          '4. Reîncarcă dashboard-ul</div>';
         break;
       case 'rpc-error':
         msg = 'Eroare la apelul backend.';
@@ -3110,7 +3148,7 @@ function _paintListening(res){
   var pctN = total ? Math.round(s.negative/total*100) : 0;
   var pctNu= total ? (100 - pctP - pctN) : 0;
   var sourceBadge = s.source === 'ai'
-    ? '<span class="lst-src lst-src-ai">🧠 AI</span>'
+    ? '<span class="lst-src lst-src-ai">'+_icon('sparkles',11)+' AI</span>'
     : '<span class="lst-src lst-src-h">⚙ Heuristic</span>';
   setStatus(t.totalComments + ' comentarii · ' + t.postsScanned + ' postări', 'ok');
 
@@ -3122,6 +3160,19 @@ function _paintListening(res){
       '<div><span>Avg / postare</span><strong>'+(Number(t.avgCommentsPerPost)||0).toFixed(1)+'</strong></div>'+
     '</div>';
 
+  // Manual sentiment-AI trigger button. Only rendered when there are
+  // actually comments to classify AND we're not already in AI mode.
+  var sentAiTrigger = '';
+  if(s.source === 'heuristic' && total > 0){
+    sentAiTrigger =
+      '<div class="ai-trigger-row">'+
+        '<button type="button" class="ai-trigger-btn" id="lstAiBtn">'+
+          _icon('sparkles',14)+
+          '<span>Clasifică cu Claude</span>'+
+        '</button>'+
+        '<span class="ai-trigger-cost">~$0.01 per analiză · cache 1h · gestionează ironie / emoji</span>'+
+      '</div>';
+  }
   var sentBar =
     '<div class="lst-sent">'+
       '<div class="lst-sent-head"><span>Sentiment '+sourceBadge+'</span><span class="lst-sent-counts">'+s.positive+' pozitive · '+s.neutral+' neutre · '+s.negative+' negative</span></div>'+
@@ -3132,9 +3183,7 @@ function _paintListening(res){
             (pctN>0?'<div class="lst-sent-seg lst-sent-neg" style="width:'+pctN+'%" title="'+pctN+'% negative">'+(pctN>=10?pctN+'%':'')+'</div>':'')+
           '</div>'
         : '<div class="empty" style="padding:8px;font-size:11px">Niciun comentariu în perioada selectată.</div>')+
-      (s.source === 'heuristic' && total > 0
-        ? '<div class="lst-hint">Clasificare heuristică (dicționar RO/EN). Adaugă <code>ANTHROPIC_API_KEY</code> în Script Properties pentru clasificare Claude - gestionează ironie, context și emoji corect.</div>'
-        : '')+
+      sentAiTrigger+
     '</div>';
 
   var recent = (res.recentComments || []).slice(0, 10);
@@ -3168,6 +3217,74 @@ function _paintListening(res){
   }
 
   body.innerHTML = metrics + sentBar + feed + commentersHtml;
+  _wireListeningAiButton();
+}
+
+// Wire the manual 'Classify with Claude' button on the Listening
+// sentiment bar. On success, swaps heuristic labels for AI labels
+// inline and triggers a fresh _paintListening with the upgraded data.
+function _wireListeningAiButton(){
+  var btn = document.getElementById('lstAiBtn');
+  if(!btn || btn._wired) return;
+  btn._wired = true;
+  btn.addEventListener('click', function(){
+    if(btn._busy) return;
+    btn._busy = true;
+    var original = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = _icon('sparkles',14) + '<span>Clasific...</span>';
+    btn.classList.add('ai-trigger-loading');
+    var f = (typeof getFilters === 'function') ? getFilters() : {};
+    google.script.run
+      .withSuccessHandler(function(res){
+        if(res && res.ok){
+          // Merge AI sentiment over the current listening payload and re-render.
+          var lastBody = document.getElementById('lstBody');
+          if(lastBody){
+            // Read the existing res from a small cached blob - simpler:
+            // refetch listening then overwrite sentiment / recentComments
+            // before painting. The listening fetch is fast (cached).
+            _loadListeningWithAiOverride(res);
+          }
+        } else {
+          var reason = res && res.reason || 'unknown';
+          var detail = res && res.detail || '';
+          alert('Nu am putut clasifica cu Claude.\nMotiv: ' + reason + (detail ? '\nDetaliu: ' + detail : ''));
+          btn.disabled = false;
+          btn.classList.remove('ai-trigger-loading');
+          btn.innerHTML = original;
+        }
+        btn._busy = false;
+      })
+      .withFailureHandler(function(err){
+        alert('Eroare apel Claude: ' + ((err && err.message) ? err.message : err));
+        btn.disabled = false;
+        btn.classList.remove('ai-trigger-loading');
+        btn.innerHTML = original;
+        btn._busy = false;
+      })
+      .getListeningSentimentAi(_token(), ACTIVE_CLIENT, ACTIVE_PLATFORM, f);
+  });
+}
+
+// After the AI sentiment endpoint returns, refetch the listening payload
+// and overlay the AI sentiment + AI-labelled recent comments before
+// painting. Refetch is cheap (server cache is 30 min) and guarantees the
+// rest of the card (top commenters, by-post) stays in sync.
+function _loadListeningWithAiOverride(aiRes){
+  var f = (typeof getFilters === 'function') ? getFilters() : {};
+  google.script.run
+    .withSuccessHandler(function(base){
+      if(base && base.configured && aiRes){
+        base.sentiment      = aiRes.sentiment;
+        base.recentComments = aiRes.recentComments;
+      }
+      _paintListening(base);
+    })
+    .withFailureHandler(function(err){
+      _paintListening({ configured:false, reason:'rpc-error', error: (err && err.message) ? err.message : String(err) });
+    })
+    .getListeningForClient(_token(), ACTIVE_CLIENT, ACTIVE_PLATFORM, f);
 }
 
 /* ── Integrations module ── */
@@ -4239,7 +4356,7 @@ function renderAdsModule(){
   }
   main.innerHTML =
     '<div class="ads-wrap" style="padding:18px 0;display:flex;flex-direction:column;gap:18px">'+
-      '<div class="section-title">📢 Meta Ads <span class="aud-loading" id="adsLoading">(se încarcă...)</span></div>'+
+      '<div class="section-title"><span class="sect-ico">'+_icon('meta',15)+'</span> Meta Ads <span class="aud-loading" id="adsLoading">(se încarcă...)</span></div>'+
       '<div id="adsBody"><div class="empty" style="padding:24px">Se încarcă datele Marketing API...</div></div>'+
     '</div>';
   var myReq = ++_adsReqId;
@@ -4269,23 +4386,31 @@ function _adsRecsCard(mode, recs){
   var prioColor = { high:'#ef4444', med:'#f59e0b', low:'#10b981' };
   var prioLabel = { high:'PRIORITATE MARE', med:'MEDIE', low:'INFO' };
   var badge;
-  if(mode === 'ai')        badge = '<span class="rec-src rec-src-ai">🧠 AI · Claude</span>';
-  else if(mode === 'heuristic') badge = '<span class="rec-src rec-src-h">⚙ Heuristic · fără API key</span>';
-  else                     badge = '<span class="rec-src rec-src-locked">🔒 Așteaptă API key</span>';
+  if(mode === 'ai')             badge = '<span class="rec-src rec-src-ai">'+_icon('sparkles',11)+' AI · Claude</span>';
+  else if(mode === 'heuristic') badge = '<span class="rec-src rec-src-h">⚙ Heuristic (default)</span>';
+  else                          badge = '<span class="rec-src rec-src-locked">'+_icon('lock',10)+' Așteaptă API key</span>';
 
-  // Lead block - only when no API key (heuristic or no-data). Explains
-  // what unlocks when the key is added.
-  var keyBanner = '';
-  if(mode !== 'ai'){
-    keyBanner =
-      '<div class="ai-key-banner">'+
-        '<div class="ai-key-icon">🧠</div>'+
-        '<div class="ai-key-text">'+
-          '<div class="ai-key-title">Așteaptă <code>ANTHROPIC_API_KEY</code></div>'+
-          '<div class="ai-key-body">'+
-            'Adaugă cheia în <strong>Project Settings → Script Properties → ANTHROPIC_API_KEY</strong> și recomandările vor fi generate de Claude pe baza datelor reale. Nu necesită redeploy.'+
-          '</div>'+
-        '</div>'+
+  // Manual AI trigger: a clearly-labelled button that fires the
+  // explicit Claude RPC. Default state shows heuristic recs and the
+  // button; click -> loading state -> AI recs swap in. Hidden when
+  // mode is already 'ai' (we're showing the AI result) or 'no-data'.
+  var aiTrigger = '';
+  if(mode === 'heuristic'){
+    aiTrigger =
+      '<div class="ai-trigger-row">'+
+        '<button type="button" class="ai-trigger-btn" id="adsAiBtn">'+
+          _icon('sparkles',14)+
+          '<span>Generează cu Claude</span>'+
+        '</button>'+
+        '<span class="ai-trigger-cost">~$0.02 per analiză · cache 1h</span>'+
+      '</div>';
+  } else if(mode === 'no-data'){
+    aiTrigger =
+      '<div class="ai-trigger-row">'+
+        '<button type="button" class="ai-trigger-btn ai-trigger-btn-locked" disabled>'+
+          _icon('lock',12)+
+          '<span>Generează cu Claude (necesită date)</span>'+
+        '</button>'+
       '</div>';
   }
 
@@ -4318,27 +4443,64 @@ function _adsRecsCard(mode, recs){
       '</div>';
   }
 
-  // Cost notes - always present, expandable later.
-  var costNotes =
-    '<div class="ai-cost-notes">'+
-      '<div class="ai-cost-title">📊 Cost estimat (Anthropic API)</div>'+
-      '<ul class="ai-cost-list">'+
-        '<li><strong>~1.5k input tokens</strong> per dashboard load (snapshot compact: totaluri + top-N capate)</li>'+
-        '<li><strong>~500–1000 output tokens</strong> per răspuns (3–5 recomandări)</li>'+
-        '<li><strong>Cache server-side 30 min</strong> per (client × perioadă × conturi) - un singur apel chiar dacă re-deschizi tab-ul</li>'+
-        '<li>Model: <code>claude-opus-4-7</code></li>'+
-        '<li>Estimare practică: sub <strong>$0.05 / client / zi</strong> chiar la utilizare intensă</li>'+
-        '<li>Fără cheie configurată, modulul rulează în mod heuristic - aceleași reguli, fără cost LLM</li>'+
-      '</ul>'+
-    '</div>';
-
   return '<div><div class="section-title">💡 Recomandări '+badge+'</div>'+
-    '<div class="glass-card ai-card">'+
-      keyBanner+
+    '<div class="glass-card ai-card" id="adsRecsCard">'+
+      aiTrigger+
       recRows+
-      costNotes+
     '</div>'+
   '</div>';
+}
+
+// Wire the manual 'Generate with Claude' button on the Ads recs card.
+// Called after _paintAdsBody so the button exists. Idempotent so
+// multiple paints don't double-bind.
+function _wireAdsAiButton(){
+  var btn = document.getElementById('adsAiBtn');
+  if(!btn || btn._wired) return;
+  btn._wired = true;
+  btn.addEventListener('click', function(){
+    if(btn._busy) return;
+    btn._busy = true;
+    var original = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = _icon('sparkles',14) + '<span>Generez...</span>';
+    btn.classList.add('ai-trigger-loading');
+    var f = (typeof getFilters === 'function') ? getFilters() : {};
+    google.script.run
+      .withSuccessHandler(function(res){
+        if(res && res.ok){
+          _swapAdsRecsToAi(res.recommendations || []);
+        } else {
+          var reason = res && res.reason || 'unknown';
+          var detail = res && res.detail || '';
+          alert('Nu am putut genera recomandările cu Claude.\nMotiv: ' + reason + (detail ? '\nDetaliu: ' + detail : ''));
+          btn.disabled = false;
+          btn.classList.remove('ai-trigger-loading');
+          btn.innerHTML = original;
+        }
+        btn._busy = false;
+      })
+      .withFailureHandler(function(err){
+        alert('Eroare apel Claude: ' + ((err && err.message) ? err.message : err));
+        btn.disabled = false;
+        btn.classList.remove('ai-trigger-loading');
+        btn.innerHTML = original;
+        btn._busy = false;
+      })
+      .getAdsRecommendationsAi(_token(), ACTIVE_CLIENT, ACTIVE_PLATFORM, f);
+  });
+}
+
+// Replace the heuristic recs in the Ads card with AI-generated ones,
+// without re-rendering the entire Ads body. Keeps the cost notes block
+// in place underneath.
+function _swapAdsRecsToAi(recs){
+  var card = document.getElementById('adsRecsCard');
+  if(!card) return;
+  // Re-render via the same helper so the markup stays consistent.
+  var titleEl = card.previousElementSibling || card.parentNode.querySelector('.section-title');
+  // Easier path: rebuild the whole rec section in-place.
+  card.parentNode.innerHTML = _adsRecsCard('ai', recs);
 }
 
 function _paintAdsBody(res){
@@ -4868,6 +5030,7 @@ function _paintAdsBody(res){
       cmpHtml + note +
     '</div>';
 
+  _wireAdsAiButton();
   _renderAdsTrend(res.dailySeries||[]);
   _renderAdsCpm(res.dailySeries||[]);
   // Wire the attribution-window toggle.
@@ -5013,6 +5176,29 @@ function _renderAdsTrend(series){
     });
     d.addEventListener('mouseleave', function(){ tt.style.opacity='0'; });
   });
+}
+
+function renderGoogleAdsModule(){
+  // Placeholder module - structure mirrors Meta Ads so the eventual
+  // wiring can drop into the same shape. When ready: add a backend
+  // getGoogleAdsForClient endpoint (Google Ads API or Reports API),
+  // mirror the perAccount / totals / dailySeries shape used by Ads,
+  // and remove the 'Soon' badge from MODULES.
+  var content =
+    '<div class="mod-empty" style="padding:32px 24px">'+
+      '<div class="mod-empty-icon"><svg viewBox="0 0 24 24" width="48" height="48" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="opacity:.55"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></div>'+
+      '<div class="mod-empty-title">Google Ads <span class="aud-soon-pill">Soon</span></div>'+
+      '<div class="mod-empty-sub">'+
+        'Modul în pregătire. Va replica structura din Meta Ads (KPI strip, ROAS / blended ROAS, analiză campanii, format breakdown, AI recomandări) cu date din Google Ads API. '+
+        'Pentru fiecare client: Customer ID (10 cifre cu liniuțe) + cont MCC cu access manager.'+
+      '</div>'+
+      '<div class="mod-empty-grid">'+
+        ['Spend','Impresii','CTR','Conversii','CPA','ROAS'].map(function(l){
+          return '<div class="mod-empty-kpi"><div class="mod-empty-kpi-label">'+l+'</div><div class="mod-empty-kpi-val">-</div></div>';
+        }).join('')+
+      '</div>'+
+    '</div>';
+  document.getElementById('mainContent').innerHTML = content;
 }
 
 function renderGoalsModule(){
@@ -5432,11 +5618,6 @@ document.getElementById('btnSearch').addEventListener('click', function() {
 ['dateStart','dateEnd'].forEach(function(id){
   var el = document.getElementById(id);
   if(el) el.addEventListener('keydown', function(e){ if(e.key==='Enter'){ clearActiveShortcut(); loadData(); }});
-});
-
-document.getElementById('btnExportCSV').addEventListener('click', function(){
-  if(!ACTIVE_CLIENT) return;
-  selectModule('reports');
 });
 
 document.getElementById('btnRefreshDB').addEventListener('click', function(){

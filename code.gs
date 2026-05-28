@@ -1031,9 +1031,22 @@ function _computePacing_(budgets, campaignSpend, since, until) {
 // set, sends a structured snapshot to Claude and parses a JSON array
 // back. Without the key, falls back to deterministic local heuristics
 // - same shape, no LLM cost. The frontend renders both identically.
+// Default recommendations dispatcher - heuristic only. AI mode is now
+// strictly opt-in via the explicit getAdsRecommendationsAi endpoint
+// invoked from a button in the UI, so the Claude API never fires on a
+// passive dashboard reload. Keeps the bill predictable; the operator
+// pulls AI when they actually want it.
 function _generateRecommendations_(snapshot) {
+  return _heuristicRecommendations_(snapshot);
+}
+
+// Same dispatcher signature as before, but explicit: only triggered
+// by the manual button. Returns null on any failure (missing key,
+// non-200, parse error) so callers can show the heuristic baseline
+// as a graceful fallback.
+function _generateRecommendationsClaude_(snapshot) {
   const apiKey = props_().getProperty('ANTHROPIC_API_KEY');
-  if (!apiKey) return _heuristicRecommendations_(snapshot);
+  if (!apiKey) return null;
   try {
     const sys = 'You are a senior Meta Ads strategist analysing a client\'s 30-day performance snapshot. ' +
                 'Output strictly a JSON array of 3 to 5 recommendations, each shaped: ' +
@@ -1054,12 +1067,12 @@ function _generateRecommendations_(snapshot) {
     });
     if (resp.getResponseCode() !== 200) {
       Logger.log('Anthropic API HTTP ' + resp.getResponseCode() + ': ' + resp.getContentText().substring(0, 400));
-      return _heuristicRecommendations_(snapshot);
+      return null;
     }
     const parsed = JSON.parse(resp.getContentText());
     const text = (parsed.content || []).map(function (c) { return c.text || ''; }).join('');
     const match = text.match(/\[[\s\S]*\]/);
-    if (!match) return _heuristicRecommendations_(snapshot);
+    if (!match) return null;
     const recs = JSON.parse(match[0]);
     return Array.isArray(recs) ? recs.slice(0, 5).map(function (r) {
       return {
@@ -1069,10 +1082,10 @@ function _generateRecommendations_(snapshot) {
         evidence: String(r.evidence || ''),
         source:   'ai'
       };
-    }) : _heuristicRecommendations_(snapshot);
+    }) : null;
   } catch (e) {
     Logger.log('Anthropic call failed: ' + e.message);
-    return _heuristicRecommendations_(snapshot);
+    return null;
   }
 }
 
@@ -1178,7 +1191,7 @@ function getAdsData_(client, platform, filters) {
     // Cache key carries a schema version so deploys that change the
     // response shape (or the upstream request) don't serve stale rows
     // from before the change. Bump on every backend schema change.
-    const ck = 'ads_v6_' + (client.id || 'x') + '_' + since + '_' + until + '_' + ids.join(',');
+    const ck = 'ads_v7_' + (client.id || 'x') + '_' + since + '_' + until + '_' + ids.join(',');
     const cached = cache.get(ck);
     if (cached) {
       try {
@@ -1584,30 +1597,76 @@ function getListeningForClient(token, clientId, platform, filters) {
   const until = Utilities.formatDate(dEnd,   tz, 'yyyy-MM-dd');
 
   const cache = CacheService.getScriptCache();
-  const ck = 'listen_v2_' + clientId + '_' + since + '_' + until + '_' + pageId;
+  const ck = 'listen_v5_' + clientId + '_' + since + '_' + until + '_' + pageId;
   const cached = cache.get(ck);
   if (cached) {
     try {
       const parsed = JSON.parse(cached);
       if (!parsed.__neg) return parsed;
-      return Object.assign(empty, { reason: parsed.reason || 'cached-error' });
+      // Negative-cache rows now also carry the Meta error body so the
+      // operator gets the actual diagnostic on cached hits, not just
+      // the generic "scope is missing" hint.
+      return Object.assign(empty, {
+        reason: parsed.reason || 'cached-error',
+        error:  parsed.error  || ''
+      });
     } catch (_) { /* refetch */ }
   }
 
+  // ── New Pages Experience (NPE) workaround ─────────────
+  // Pages migrated to the New Pages Experience reject user / System
+  // User tokens directly for content reads (error_subcode 2069032).
+  // The fix: exchange the System User token for a per-page access
+  // token via /{page-id}?fields=access_token. The returned token is
+  // a Page Access Token that the new experience accepts.
+  // Cached separately so we don't hit /{page}?fields=access_token on
+  // every dashboard load (page tokens for System Users don't expire
+  // as long as the assignment stays in place).
+  let pageToken = metaToken;
+  const pageTokKey = 'pagetok_' + pageId;
+  const cachedPageTok = cache.get(pageTokKey);
+  if (cachedPageTok) {
+    pageToken = cachedPageTok;
+  } else {
+    const tokExUrl = 'https://graph.facebook.com/' + metaApiVersion_() + '/' + pageId +
+                     '?fields=access_token&access_token=' + encodeURIComponent(metaToken);
+    const tokExResp = fetchWithRetry_(tokExUrl, { muteHttpExceptions: true });
+    if (tokExResp && tokExResp.getResponseCode() === 200) {
+      try {
+        const tj = JSON.parse(tokExResp.getContentText());
+        if (tj && tj.access_token) {
+          pageToken = tj.access_token;
+          // Cache for 6 hours - long enough to amortize the exchange
+          // call across normal usage, short enough that a revoked
+          // page assignment self-heals within a working session.
+          cache.put(pageTokKey, pageToken, 21600);
+        }
+      } catch (_) { /* fall back to system token */ }
+    } else if (tokExResp) {
+      Logger.log('Page token exchange for ' + pageId + ' HTTP ' + tokExResp.getResponseCode() + ': ' +
+                 tokExResp.getContentText().substring(0, 300));
+    }
+  }
+
   // One Graph call: page posts in the period with up to 25 comments
-  // each nested inline. Includes commenter id + like_count so we can
-  // build top-commenters + sentiment-by-engagement views.
+  // each nested inline. Uses the page-scoped token (NPE-compatible).
+  // Includes commenter id + like_count so we can build top-commenters +
+  // sentiment-by-engagement views.
   const apiV = metaApiVersion_();
-  const auth = '&access_token=' + encodeURIComponent(metaToken);
+  const auth = '&access_token=' + encodeURIComponent(pageToken);
   const url = 'https://graph.facebook.com/' + apiV + '/' + pageId + '/posts' +
               '?fields=' + encodeURIComponent('id,message,created_time,permalink_url,comments.limit(25){id,message,from{name,id},created_time,like_count}') +
               '&since=' + since + '&until=' + until + '&limit=25' + auth;
   const resp = fetchWithRetry_(url, { muteHttpExceptions: true });
   if (!resp || resp.getResponseCode() !== 200) {
+    const code = resp ? resp.getResponseCode() : 0;
     const body = resp ? resp.getContentText() : '';
-    Logger.log('Listening fetch HTTP ' + (resp ? resp.getResponseCode() : 'no-response') + ': ' + body.substring(0, 400));
-    cache.put(ck, JSON.stringify({ __neg: true, reason: 'api-error' }), 300);
-    return Object.assign(empty, { reason: 'api-error', error: body.substring(0, 240) });
+    Logger.log('Listening fetch HTTP ' + code + ': ' + body.substring(0, 400));
+    // Persist the error body inside the negative cache too so the UI
+    // diagnostic survives across the 5-min negative TTL.
+    const errSnippet = body ? body.substring(0, 280) : ('HTTP ' + code + ' / no response body');
+    cache.put(ck, JSON.stringify({ __neg: true, reason: 'api-error', error: errSnippet }), 300);
+    return Object.assign(empty, { reason: 'api-error', error: errSnippet });
   }
 
   const posts = JSON.parse(resp.getContentText()).data || [];
@@ -1679,7 +1738,10 @@ function getListeningForClient(token, clientId, platform, filters) {
       positive: sentimentTotals.positive,
       neutral:  sentimentTotals.neutral,
       negative: sentimentTotals.negative,
-      source:   (props_().getProperty('ANTHROPIC_API_KEY') ? 'ai' : 'heuristic')
+      // Sentiment is always heuristic on the initial fetch; the explicit
+      // 'Classify with Claude' button calls getListeningSentimentAi which
+      // returns AI-classified sentiment without re-fetching the comments.
+      source:   'heuristic'
     },
     recentComments: recentComments,
     topCommenters:  topCommenters,
@@ -1707,13 +1769,12 @@ function getListeningForClient(token, clientId, platform, filters) {
 // token use stays predictable); otherwise falls back to the Romanian-
 // keyword heuristic. Both paths return the same shape: each comment
 // gets a `sentiment` field of 'positive' / 'neutral' / 'negative'.
+// Default sentiment dispatcher - heuristic only. AI mode is now strictly
+// opt-in via the explicit getListeningSentimentAi endpoint invoked from
+// a button in the UI, so the Anthropic API never fires on a passive
+// dashboard reload. Operator pulls AI when they want a deeper read.
 function _scoreSentiment_(comments) {
   if (!comments || !comments.length) return comments || [];
-  const apiKey = props_().getProperty('ANTHROPIC_API_KEY');
-  if (apiKey && comments.length <= 200) {
-    const ai = _scoreSentimentClaude_(comments, apiKey);
-    if (ai) return ai;
-  }
   return _scoreSentimentHeuristic_(comments);
 }
 
@@ -1813,6 +1874,152 @@ function getAdsForClient(token, clientId, platform, filters) {
     status:   result.configured ? 'OK' : 'EMPTY'
   });
   return result;
+}
+
+// ── Explicit AI triggers (button-driven, opt-in cost) ─────
+// These two endpoints fire Claude ONLY when the user clicks the
+// dedicated 'Generate with Claude' / 'Classify with Claude' buttons.
+// Passive dashboard reloads stay heuristic-only so the bill is
+// predictable and the operator decides when to spend tokens.
+//
+// Both endpoints cache their AI output server-side under a separate
+// key with a 1-hour TTL so consecutive clicks within an hour (e.g.
+// the operator showing the result to a colleague) don't re-bill.
+
+function getAdsRecommendationsAi(token, clientId, platform, filters) {
+  const v = requireClientAccess_(token, clientId);
+  const apiKey = props_().getProperty('ANTHROPIC_API_KEY');
+  if (!apiKey) return { ok: false, reason: 'no-api-key' };
+
+  // Pull the same ads snapshot the heuristic recs see. Reusing
+  // getAdsData_ rather than rebuilding so the AI sees the EXACT same
+  // numbers the operator sees in the rest of the module.
+  const client = findClient_(clientId);
+  if (!client) return { ok: false, reason: 'no-client' };
+  const ads = getAdsData_(client, platform, filters || {});
+  if (!ads || !ads.configured) {
+    return { ok: false, reason: 'no-ads-data', detail: ads && ads.reason };
+  }
+
+  // Period key for the AI cache so re-clicks within an hour reuse the
+  // cached output. Mirrors the ads-cache key format.
+  const tz = Session.getScriptTimeZone();
+  const dEnd   = filters && filters.dateEnd   ? new Date(filters.dateEnd)   : new Date();
+  const dStart = filters && filters.dateStart ? new Date(filters.dateStart) : new Date(dEnd.getTime() - 29 * 86400000);
+  const since = Utilities.formatDate(dStart, tz, 'yyyy-MM-dd');
+  const until = Utilities.formatDate(dEnd,   tz, 'yyyy-MM-dd');
+  const cache = CacheService.getScriptCache();
+  const aiCk = 'ads_recs_ai_v1_' + clientId + '_' + since + '_' + until;
+  const cached = cache.get(aiCk);
+  if (cached) {
+    try {
+      const parsed = JSON.parse(cached);
+      if (parsed && parsed.ok) return Object.assign(parsed, { cached: true });
+    } catch (_) { /* refetch */ }
+  }
+
+  // Build the same compact snapshot the heuristic uses so token spend
+  // stays bounded. Then call Claude explicitly.
+  const snapshot = {
+    period:           { since: since, until: until },
+    totals:           ads.totals,
+    formatBreakdown:  (ads.formatBreakdown || []).slice(0, 5),
+    topCampaigns:     ads.topCampaigns,
+    fatigueAds:       (ads.fatigueAds || []).slice(0, 8),
+    creativeLibrary:  (ads.creativeLibrary || []).slice(0, 5),
+    campaignVerdicts: (ads.campaignVerdicts || []).slice(0, 8),
+    budgetPacing:     ads.budgetPacing
+  };
+  const recs = _generateRecommendationsClaude_(snapshot);
+  if (!recs || !recs.length) {
+    return { ok: false, reason: 'ai-error', detail: 'Claude did not return parseable recommendations.' };
+  }
+
+  const out = { ok: true, source: 'ai', recommendations: recs, period: { since: since, until: until } };
+  try { cache.put(aiCk, JSON.stringify(out), 3600); } catch (_) { /* skip on size cap */ }
+
+  writeAuditLog({
+    session:  sessionFingerprint_(token),
+    username: v.username,
+    role:     v.role,
+    action:   'ADS_AI_RECS',
+    client:   clientId,
+    platform: normalizePlatform_(platform),
+    period:   since + '..' + until,
+    details:  'recs=' + recs.length,
+    status:   'OK'
+  });
+  return out;
+}
+
+function getListeningSentimentAi(token, clientId, platform, filters) {
+  const v = requireClientAccess_(token, clientId);
+  const apiKey = props_().getProperty('ANTHROPIC_API_KEY');
+  if (!apiKey) return { ok: false, reason: 'no-api-key' };
+
+  // Reuse the cached comments from the listening fetch. If they're not
+  // cached we fall back to refetching them - same call path as the
+  // heuristic-mode endpoint, just feeding the AI classifier instead.
+  const baseRes = getListeningForClient(token, clientId, platform, filters);
+  if (!baseRes || !baseRes.configured) {
+    return { ok: false, reason: 'no-listening-data', detail: baseRes && baseRes.reason };
+  }
+  const comments = (baseRes.recentComments || []);
+  if (!comments.length) {
+    return { ok: false, reason: 'no-comments' };
+  }
+
+  const tz = Session.getScriptTimeZone();
+  const dEnd   = filters && filters.dateEnd   ? new Date(filters.dateEnd)   : new Date();
+  const dStart = filters && filters.dateStart ? new Date(filters.dateStart) : new Date(dEnd.getTime() - 29 * 86400000);
+  const since = Utilities.formatDate(dStart, tz, 'yyyy-MM-dd');
+  const until = Utilities.formatDate(dEnd,   tz, 'yyyy-MM-dd');
+  const cache = CacheService.getScriptCache();
+  const aiCk = 'listen_sent_ai_v1_' + clientId + '_' + since + '_' + until;
+  const cached = cache.get(aiCk);
+  if (cached) {
+    try {
+      const parsed = JSON.parse(cached);
+      if (parsed && parsed.ok) return Object.assign(parsed, { cached: true });
+    } catch (_) { /* refetch */ }
+  }
+
+  // Send comments to Claude. _scoreSentimentClaude_ returns the same
+  // comments array with sentiment + sentimentScore filled in; if it
+  // fails we surface that to the UI instead of silently downgrading.
+  const ai = _scoreSentimentClaude_(comments, apiKey);
+  if (!ai) return { ok: false, reason: 'ai-error', detail: 'Claude sentiment call failed.' };
+
+  // Re-aggregate totals + recent feed from the AI-labelled comments.
+  const sentimentTotals = { positive: 0, neutral: 0, negative: 0 };
+  ai.forEach(function (c) { sentimentTotals[c.sentiment] = (sentimentTotals[c.sentiment] || 0) + 1; });
+
+  const out = {
+    ok: true,
+    source: 'ai',
+    sentiment: {
+      positive: sentimentTotals.positive,
+      neutral:  sentimentTotals.neutral,
+      negative: sentimentTotals.negative,
+      source:   'ai'
+    },
+    recentComments: ai,
+    period: { since: since, until: until }
+  };
+  try { cache.put(aiCk, JSON.stringify(out), 3600); } catch (_) { /* skip on size cap */ }
+
+  writeAuditLog({
+    session:  sessionFingerprint_(token),
+    username: v.username,
+    role:     v.role,
+    action:   'LISTEN_AI_SENTIMENT',
+    client:   clientId,
+    platform: normalizePlatform_(platform),
+    period:   since + '..' + until,
+    details:  'classified=' + ai.length,
+    status:   'OK'
+  });
+  return out;
 }
 
 // Editor helper: verify the Marketing API is reachable for a client.
