@@ -801,6 +801,16 @@ body.has-client #clientPicker{display:none;}
 .ai-cost-list{margin:0;padding-left:18px;font-size:11.5px;line-height:1.7;color:var(--sub);}
 .ai-cost-list li{margin-bottom:2px;}
 .ai-cost-list code{background:var(--light);padding:1px 5px;border-radius:4px;font-size:10.5px;color:#c4b5fd;}
+/* Manual AI trigger button (opt-in, only fires Claude when clicked) */
+.ai-trigger-row{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:4px 0 4px 0;}
+.ai-trigger-btn{display:inline-flex;align-items:center;gap:8px;padding:9px 16px;border-radius:10px;border:1px solid rgba(167,139,250,.45);background:linear-gradient(135deg,rgba(167,139,250,.18),rgba(99,102,241,.10));color:#c4b5fd;font-size:12px;font-weight:700;font-family:'Inter',sans-serif;letter-spacing:.2px;cursor:pointer;transition:var(--transition-fast);}
+.ai-trigger-btn:hover:not(:disabled){background:linear-gradient(135deg,rgba(167,139,250,.30),rgba(99,102,241,.18));border-color:rgba(167,139,250,.7);color:#fff;transform:translateY(-1px);box-shadow:0 4px 14px rgba(99,102,241,.22);}
+.ai-trigger-btn:disabled{opacity:.6;cursor:not-allowed;}
+.ai-trigger-btn-locked{opacity:.5;}
+.ai-trigger-btn svg{flex-shrink:0;}
+.ai-trigger-loading{animation:aiPulse 1.5s ease-in-out infinite;}
+.ai-trigger-cost{font-size:10.5px;color:var(--sub);font-style:italic;}
+@keyframes aiPulse{0%,100%{opacity:1;}50%{opacity:.55;}}
 /* Ads body wrapper for consistent inter-section spacing */
 .ads-body-flex{display:flex;flex-direction:column;gap:20px;}
 /* Section helper note (small grey explainer under section titles) */
@@ -3154,6 +3164,19 @@ function _paintListening(res){
       '<div><span>Avg / postare</span><strong>'+(Number(t.avgCommentsPerPost)||0).toFixed(1)+'</strong></div>'+
     '</div>';
 
+  // Manual sentiment-AI trigger button. Only rendered when there are
+  // actually comments to classify AND we're not already in AI mode.
+  var sentAiTrigger = '';
+  if(s.source === 'heuristic' && total > 0){
+    sentAiTrigger =
+      '<div class="ai-trigger-row">'+
+        '<button type="button" class="ai-trigger-btn" id="lstAiBtn">'+
+          _icon('sparkles',14)+
+          '<span>Clasifică cu Claude</span>'+
+        '</button>'+
+        '<span class="ai-trigger-cost">~$0.01 per analiză · cache 1h · gestionează ironie / emoji</span>'+
+      '</div>';
+  }
   var sentBar =
     '<div class="lst-sent">'+
       '<div class="lst-sent-head"><span>Sentiment '+sourceBadge+'</span><span class="lst-sent-counts">'+s.positive+' pozitive · '+s.neutral+' neutre · '+s.negative+' negative</span></div>'+
@@ -3164,9 +3187,7 @@ function _paintListening(res){
             (pctN>0?'<div class="lst-sent-seg lst-sent-neg" style="width:'+pctN+'%" title="'+pctN+'% negative">'+(pctN>=10?pctN+'%':'')+'</div>':'')+
           '</div>'
         : '<div class="empty" style="padding:8px;font-size:11px">Niciun comentariu în perioada selectată.</div>')+
-      (s.source === 'heuristic' && total > 0
-        ? '<div class="lst-hint">Clasificare heuristică (dicționar RO/EN). Adaugă <code>ANTHROPIC_API_KEY</code> în Script Properties pentru clasificare Claude - gestionează ironie, context și emoji corect.</div>'
-        : '')+
+      sentAiTrigger+
     '</div>';
 
   var recent = (res.recentComments || []).slice(0, 10);
@@ -3200,6 +3221,74 @@ function _paintListening(res){
   }
 
   body.innerHTML = metrics + sentBar + feed + commentersHtml;
+  _wireListeningAiButton();
+}
+
+// Wire the manual 'Classify with Claude' button on the Listening
+// sentiment bar. On success, swaps heuristic labels for AI labels
+// inline and triggers a fresh _paintListening with the upgraded data.
+function _wireListeningAiButton(){
+  var btn = document.getElementById('lstAiBtn');
+  if(!btn || btn._wired) return;
+  btn._wired = true;
+  btn.addEventListener('click', function(){
+    if(btn._busy) return;
+    btn._busy = true;
+    var original = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = _icon('sparkles',14) + '<span>Clasific...</span>';
+    btn.classList.add('ai-trigger-loading');
+    var f = (typeof getFilters === 'function') ? getFilters() : {};
+    google.script.run
+      .withSuccessHandler(function(res){
+        if(res && res.ok){
+          // Merge AI sentiment over the current listening payload and re-render.
+          var lastBody = document.getElementById('lstBody');
+          if(lastBody){
+            // Read the existing res from a small cached blob - simpler:
+            // refetch listening then overwrite sentiment / recentComments
+            // before painting. The listening fetch is fast (cached).
+            _loadListeningWithAiOverride(res);
+          }
+        } else {
+          var reason = res && res.reason || 'unknown';
+          var detail = res && res.detail || '';
+          alert('Nu am putut clasifica cu Claude.\nMotiv: ' + reason + (detail ? '\nDetaliu: ' + detail : ''));
+          btn.disabled = false;
+          btn.classList.remove('ai-trigger-loading');
+          btn.innerHTML = original;
+        }
+        btn._busy = false;
+      })
+      .withFailureHandler(function(err){
+        alert('Eroare apel Claude: ' + ((err && err.message) ? err.message : err));
+        btn.disabled = false;
+        btn.classList.remove('ai-trigger-loading');
+        btn.innerHTML = original;
+        btn._busy = false;
+      })
+      .getListeningSentimentAi(_token(), ACTIVE_CLIENT, ACTIVE_PLATFORM, f);
+  });
+}
+
+// After the AI sentiment endpoint returns, refetch the listening payload
+// and overlay the AI sentiment + AI-labelled recent comments before
+// painting. Refetch is cheap (server cache is 30 min) and guarantees the
+// rest of the card (top commenters, by-post) stays in sync.
+function _loadListeningWithAiOverride(aiRes){
+  var f = (typeof getFilters === 'function') ? getFilters() : {};
+  google.script.run
+    .withSuccessHandler(function(base){
+      if(base && base.configured && aiRes){
+        base.sentiment      = aiRes.sentiment;
+        base.recentComments = aiRes.recentComments;
+      }
+      _paintListening(base);
+    })
+    .withFailureHandler(function(err){
+      _paintListening({ configured:false, reason:'rpc-error', error: (err && err.message) ? err.message : String(err) });
+    })
+    .getListeningForClient(_token(), ACTIVE_CLIENT, ACTIVE_PLATFORM, f);
 }
 
 /* ── Integrations module ── */
@@ -4301,23 +4390,31 @@ function _adsRecsCard(mode, recs){
   var prioColor = { high:'#ef4444', med:'#f59e0b', low:'#10b981' };
   var prioLabel = { high:'PRIORITATE MARE', med:'MEDIE', low:'INFO' };
   var badge;
-  if(mode === 'ai')        badge = '<span class="rec-src rec-src-ai">'+_icon('sparkles',11)+' AI · Claude</span>';
-  else if(mode === 'heuristic') badge = '<span class="rec-src rec-src-h">⚙ Heuristic · fără API key</span>';
-  else                     badge = '<span class="rec-src rec-src-locked">'+_icon('lock',10)+' Așteaptă API key</span>';
+  if(mode === 'ai')             badge = '<span class="rec-src rec-src-ai">'+_icon('sparkles',11)+' AI · Claude</span>';
+  else if(mode === 'heuristic') badge = '<span class="rec-src rec-src-h">⚙ Heuristic (default)</span>';
+  else                          badge = '<span class="rec-src rec-src-locked">'+_icon('lock',10)+' Așteaptă API key</span>';
 
-  // Lead block - only when no API key (heuristic or no-data). Explains
-  // what unlocks when the key is added.
-  var keyBanner = '';
-  if(mode !== 'ai'){
-    keyBanner =
-      '<div class="ai-key-banner">'+
-        '<div class="ai-key-icon">'+_icon('sparkles',26)+'</div>'+
-        '<div class="ai-key-text">'+
-          '<div class="ai-key-title">Așteaptă <code>ANTHROPIC_API_KEY</code></div>'+
-          '<div class="ai-key-body">'+
-            'Adaugă cheia în <strong>Project Settings → Script Properties → ANTHROPIC_API_KEY</strong> și recomandările vor fi generate de Claude pe baza datelor reale. Nu necesită redeploy.'+
-          '</div>'+
-        '</div>'+
+  // Manual AI trigger: a clearly-labelled button that fires the
+  // explicit Claude RPC. Default state shows heuristic recs and the
+  // button; click -> loading state -> AI recs swap in. Hidden when
+  // mode is already 'ai' (we're showing the AI result) or 'no-data'.
+  var aiTrigger = '';
+  if(mode === 'heuristic'){
+    aiTrigger =
+      '<div class="ai-trigger-row">'+
+        '<button type="button" class="ai-trigger-btn" id="adsAiBtn">'+
+          _icon('sparkles',14)+
+          '<span>Generează cu Claude</span>'+
+        '</button>'+
+        '<span class="ai-trigger-cost">~$0.02 per analiză · cache 1h</span>'+
+      '</div>';
+  } else if(mode === 'no-data'){
+    aiTrigger =
+      '<div class="ai-trigger-row">'+
+        '<button type="button" class="ai-trigger-btn ai-trigger-btn-locked" disabled>'+
+          _icon('lock',12)+
+          '<span>Generează cu Claude (necesită date)</span>'+
+        '</button>'+
       '</div>';
   }
 
@@ -4355,22 +4452,74 @@ function _adsRecsCard(mode, recs){
     '<div class="ai-cost-notes">'+
       '<div class="ai-cost-title">📊 Cost estimat (Anthropic API)</div>'+
       '<ul class="ai-cost-list">'+
-        '<li><strong>~1.5k input tokens</strong> per dashboard load (snapshot compact: totaluri + top-N capate)</li>'+
+        '<li><strong>Trigger manual:</strong> Claude rulează DOAR când apeși butonul „Generează cu Claude" - nu mai consumă tokeni la reload-uri pasive.</li>'+
+        '<li><strong>~1.5k input tokens</strong> per click (snapshot compact: totaluri + top-N)</li>'+
         '<li><strong>~500–1000 output tokens</strong> per răspuns (3–5 recomandări)</li>'+
-        '<li><strong>Cache server-side 30 min</strong> per (client × perioadă × conturi) - un singur apel chiar dacă re-deschizi tab-ul</li>'+
-        '<li>Model: <code>claude-opus-4-7</code></li>'+
-        '<li>Estimare practică: sub <strong>$0.05 / client / zi</strong> chiar la utilizare intensă</li>'+
-        '<li>Fără cheie configurată, modulul rulează în mod heuristic - aceleași reguli, fără cost LLM</li>'+
+        '<li><strong>Cache 1h</strong> per (client × perioadă) - re-click în aceeași oră reutilizează rezultatul, fără cost nou.</li>'+
+        '<li>Model: <code>claude-opus-4-7</code> · cost estimat: <strong>~$0.02 per analiză</strong></li>'+
+        '<li>Mod default = heuristic (cost $0). AI activ doar pe cerere explicită.</li>'+
       '</ul>'+
     '</div>';
 
   return '<div><div class="section-title">💡 Recomandări '+badge+'</div>'+
-    '<div class="glass-card ai-card">'+
-      keyBanner+
+    '<div class="glass-card ai-card" id="adsRecsCard">'+
+      aiTrigger+
       recRows+
       costNotes+
     '</div>'+
   '</div>';
+}
+
+// Wire the manual 'Generate with Claude' button on the Ads recs card.
+// Called after _paintAdsBody so the button exists. Idempotent so
+// multiple paints don't double-bind.
+function _wireAdsAiButton(){
+  var btn = document.getElementById('adsAiBtn');
+  if(!btn || btn._wired) return;
+  btn._wired = true;
+  btn.addEventListener('click', function(){
+    if(btn._busy) return;
+    btn._busy = true;
+    var original = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = _icon('sparkles',14) + '<span>Generez...</span>';
+    btn.classList.add('ai-trigger-loading');
+    var f = (typeof getFilters === 'function') ? getFilters() : {};
+    google.script.run
+      .withSuccessHandler(function(res){
+        if(res && res.ok){
+          _swapAdsRecsToAi(res.recommendations || []);
+        } else {
+          var reason = res && res.reason || 'unknown';
+          var detail = res && res.detail || '';
+          alert('Nu am putut genera recomandările cu Claude.\nMotiv: ' + reason + (detail ? '\nDetaliu: ' + detail : ''));
+          btn.disabled = false;
+          btn.classList.remove('ai-trigger-loading');
+          btn.innerHTML = original;
+        }
+        btn._busy = false;
+      })
+      .withFailureHandler(function(err){
+        alert('Eroare apel Claude: ' + ((err && err.message) ? err.message : err));
+        btn.disabled = false;
+        btn.classList.remove('ai-trigger-loading');
+        btn.innerHTML = original;
+        btn._busy = false;
+      })
+      .getAdsRecommendationsAi(_token(), ACTIVE_CLIENT, ACTIVE_PLATFORM, f);
+  });
+}
+
+// Replace the heuristic recs in the Ads card with AI-generated ones,
+// without re-rendering the entire Ads body. Keeps the cost notes block
+// in place underneath.
+function _swapAdsRecsToAi(recs){
+  var card = document.getElementById('adsRecsCard');
+  if(!card) return;
+  // Re-render via the same helper so the markup stays consistent.
+  var titleEl = card.previousElementSibling || card.parentNode.querySelector('.section-title');
+  // Easier path: rebuild the whole rec section in-place.
+  card.parentNode.innerHTML = _adsRecsCard('ai', recs);
 }
 
 function _paintAdsBody(res){
@@ -4900,6 +5049,7 @@ function _paintAdsBody(res){
       cmpHtml + note +
     '</div>';
 
+  _wireAdsAiButton();
   _renderAdsTrend(res.dailySeries||[]);
   _renderAdsCpm(res.dailySeries||[]);
   // Wire the attribution-window toggle.
