@@ -1584,13 +1584,19 @@ function getListeningForClient(token, clientId, platform, filters) {
   const until = Utilities.formatDate(dEnd,   tz, 'yyyy-MM-dd');
 
   const cache = CacheService.getScriptCache();
-  const ck = 'listen_v2_' + clientId + '_' + since + '_' + until + '_' + pageId;
+  const ck = 'listen_v3_' + clientId + '_' + since + '_' + until + '_' + pageId;
   const cached = cache.get(ck);
   if (cached) {
     try {
       const parsed = JSON.parse(cached);
       if (!parsed.__neg) return parsed;
-      return Object.assign(empty, { reason: parsed.reason || 'cached-error' });
+      // Negative-cache rows now also carry the Meta error body so the
+      // operator gets the actual diagnostic on cached hits, not just
+      // the generic "scope is missing" hint.
+      return Object.assign(empty, {
+        reason: parsed.reason || 'cached-error',
+        error:  parsed.error  || ''
+      });
     } catch (_) { /* refetch */ }
   }
 
@@ -1604,10 +1610,14 @@ function getListeningForClient(token, clientId, platform, filters) {
               '&since=' + since + '&until=' + until + '&limit=25' + auth;
   const resp = fetchWithRetry_(url, { muteHttpExceptions: true });
   if (!resp || resp.getResponseCode() !== 200) {
+    const code = resp ? resp.getResponseCode() : 0;
     const body = resp ? resp.getContentText() : '';
-    Logger.log('Listening fetch HTTP ' + (resp ? resp.getResponseCode() : 'no-response') + ': ' + body.substring(0, 400));
-    cache.put(ck, JSON.stringify({ __neg: true, reason: 'api-error' }), 300);
-    return Object.assign(empty, { reason: 'api-error', error: body.substring(0, 240) });
+    Logger.log('Listening fetch HTTP ' + code + ': ' + body.substring(0, 400));
+    // Persist the error body inside the negative cache too so the UI
+    // diagnostic survives across the 5-min negative TTL.
+    const errSnippet = body ? body.substring(0, 280) : ('HTTP ' + code + ' / no response body');
+    cache.put(ck, JSON.stringify({ __neg: true, reason: 'api-error', error: errSnippet }), 300);
+    return Object.assign(empty, { reason: 'api-error', error: errSnippet });
   }
 
   const posts = JSON.parse(resp.getContentText()).data || [];
