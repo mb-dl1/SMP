@@ -1584,7 +1584,7 @@ function getListeningForClient(token, clientId, platform, filters) {
   const until = Utilities.formatDate(dEnd,   tz, 'yyyy-MM-dd');
 
   const cache = CacheService.getScriptCache();
-  const ck = 'listen_v3_' + clientId + '_' + since + '_' + until + '_' + pageId;
+  const ck = 'listen_v4_' + clientId + '_' + since + '_' + until + '_' + pageId;
   const cached = cache.get(ck);
   if (cached) {
     try {
@@ -1600,11 +1600,47 @@ function getListeningForClient(token, clientId, platform, filters) {
     } catch (_) { /* refetch */ }
   }
 
+  // ── New Pages Experience (NPE) workaround ─────────────
+  // Pages migrated to the New Pages Experience reject user / System
+  // User tokens directly for content reads (error_subcode 2069032).
+  // The fix: exchange the System User token for a per-page access
+  // token via /{page-id}?fields=access_token. The returned token is
+  // a Page Access Token that the new experience accepts.
+  // Cached separately so we don't hit /{page}?fields=access_token on
+  // every dashboard load (page tokens for System Users don't expire
+  // as long as the assignment stays in place).
+  let pageToken = metaToken;
+  const pageTokKey = 'pagetok_' + pageId;
+  const cachedPageTok = cache.get(pageTokKey);
+  if (cachedPageTok) {
+    pageToken = cachedPageTok;
+  } else {
+    const tokExUrl = 'https://graph.facebook.com/' + metaApiVersion_() + '/' + pageId +
+                     '?fields=access_token&access_token=' + encodeURIComponent(metaToken);
+    const tokExResp = fetchWithRetry_(tokExUrl, { muteHttpExceptions: true });
+    if (tokExResp && tokExResp.getResponseCode() === 200) {
+      try {
+        const tj = JSON.parse(tokExResp.getContentText());
+        if (tj && tj.access_token) {
+          pageToken = tj.access_token;
+          // Cache for 6 hours - long enough to amortize the exchange
+          // call across normal usage, short enough that a revoked
+          // page assignment self-heals within a working session.
+          cache.put(pageTokKey, pageToken, 21600);
+        }
+      } catch (_) { /* fall back to system token */ }
+    } else if (tokExResp) {
+      Logger.log('Page token exchange for ' + pageId + ' HTTP ' + tokExResp.getResponseCode() + ': ' +
+                 tokExResp.getContentText().substring(0, 300));
+    }
+  }
+
   // One Graph call: page posts in the period with up to 25 comments
-  // each nested inline. Includes commenter id + like_count so we can
-  // build top-commenters + sentiment-by-engagement views.
+  // each nested inline. Uses the page-scoped token (NPE-compatible).
+  // Includes commenter id + like_count so we can build top-commenters +
+  // sentiment-by-engagement views.
   const apiV = metaApiVersion_();
-  const auth = '&access_token=' + encodeURIComponent(metaToken);
+  const auth = '&access_token=' + encodeURIComponent(pageToken);
   const url = 'https://graph.facebook.com/' + apiV + '/' + pageId + '/posts' +
               '?fields=' + encodeURIComponent('id,message,created_time,permalink_url,comments.limit(25){id,message,from{name,id},created_time,like_count}') +
               '&since=' + since + '&until=' + until + '&limit=25' + auth;

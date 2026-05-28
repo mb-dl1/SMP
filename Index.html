@@ -776,6 +776,12 @@ body.has-client #clientPicker{display:none;}
 .rec-src-ai{background:linear-gradient(135deg,rgba(167,139,250,.18),rgba(99,102,241,.10));color:#c4b5fd;border:1px solid rgba(167,139,250,.35);}
 .rec-src-h{background:rgba(251,191,36,.10);color:#fbbf24;border:1px solid rgba(251,191,36,.30);}
 .rec-src-locked{background:rgba(107,114,128,.10);color:#9ca3af;border:1px solid rgba(107,114,128,.30);}
+.rec-src svg, .lst-src svg{margin-right:3px;}
+.sect-ico{display:inline-flex;align-items:center;justify-content:center;margin-right:2px;}
+.sect-ico svg{display:block;}
+.lst-icon{display:inline-flex;align-items:center;justify-content:center;color:#a5b4fc;}
+.ai-key-icon{display:flex;align-items:center;justify-content:center;color:#c4b5fd;}
+.ai-key-icon svg{display:block;}
 /* AI Recommendations card */
 .ai-card{padding:18px;display:flex;flex-direction:column;gap:12px;}
 .ai-key-banner{display:flex;gap:14px;padding:14px 16px;background:linear-gradient(135deg,rgba(99,102,241,.08),rgba(139,92,246,.04));border:1px dashed rgba(167,139,250,.35);border-radius:10px;align-items:flex-start;}
@@ -2255,6 +2261,19 @@ function renderClientPicker(){
   });
 }
 function _esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+// ── Inline icons (replaces ad-hoc emoji for first-class UI elements) ──
+// Sparkles for AI badges; Facebook glyph for Meta Ads section; comment
+// bubble for Listening section. Each accepts an optional `size` (px).
+function _icon(name, size){
+  var s = size || 14;
+  var SVG = {
+    sparkles: '<svg viewBox="0 0 24 24" width="'+s+'" height="'+s+'" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/><path d="M20 3v4"/><path d="M22 5h-4"/><path d="M4 17v2"/><path d="M5 18H3"/></svg>',
+    meta:     '<svg viewBox="0 0 24 24" width="'+s+'" height="'+s+'" fill="currentColor" style="vertical-align:middle"><path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/></svg>',
+    comment:  '<svg viewBox="0 0 24 24" width="'+s+'" height="'+s+'" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>',
+    lock:     '<svg viewBox="0 0 24 24" width="'+s+'" height="'+s+'" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>'
+  };
+  return SVG[name] || '';
+}
 // Validate an href against the allowed http/https schemes, then HTML-escape
 // it. Returns '' for anything else (javascript:, data:, vbscript:, etc.) so
 // the call site can render '-' instead of a clickable link.
@@ -3039,7 +3058,7 @@ function renderTopics(t){
     // so the layout doesn't jump when comments come in.
     '<div class="lst-card" id="lstCard">'+
       '<div class="lst-hdr">'+
-        '<div class="lst-icon">👂</div>'+
+        '<div class="lst-icon">'+_icon('comment',16)+'</div>'+
         '<div class="lst-title">Listening (comentarii live)</div>'+
         '<span class="lst-status" id="lstStatus">se încarcă...</span>'+
       '</div>'+
@@ -3123,7 +3142,7 @@ function _paintListening(res){
   var pctN = total ? Math.round(s.negative/total*100) : 0;
   var pctNu= total ? (100 - pctP - pctN) : 0;
   var sourceBadge = s.source === 'ai'
-    ? '<span class="lst-src lst-src-ai">🧠 AI</span>'
+    ? '<span class="lst-src lst-src-ai">'+_icon('sparkles',11)+' AI</span>'
     : '<span class="lst-src lst-src-h">⚙ Heuristic</span>';
   setStatus(t.totalComments + ' comentarii · ' + t.postsScanned + ' postări', 'ok');
 
@@ -4252,7 +4271,7 @@ function renderAdsModule(){
   }
   main.innerHTML =
     '<div class="ads-wrap" style="padding:18px 0;display:flex;flex-direction:column;gap:18px">'+
-      '<div class="section-title">📢 Meta Ads <span class="aud-loading" id="adsLoading">(se încarcă...)</span></div>'+
+      '<div class="section-title"><span class="sect-ico">'+_icon('meta',15)+'</span> Meta Ads <span class="aud-loading" id="adsLoading">(se încarcă...)</span></div>'+
       '<div id="adsBody"><div class="empty" style="padding:24px">Se încarcă datele Marketing API...</div></div>'+
     '</div>';
   var myReq = ++_adsReqId;
@@ -4282,9 +4301,9 @@ function _adsRecsCard(mode, recs){
   var prioColor = { high:'#ef4444', med:'#f59e0b', low:'#10b981' };
   var prioLabel = { high:'PRIORITATE MARE', med:'MEDIE', low:'INFO' };
   var badge;
-  if(mode === 'ai')        badge = '<span class="rec-src rec-src-ai">🧠 AI · Claude</span>';
+  if(mode === 'ai')        badge = '<span class="rec-src rec-src-ai">'+_icon('sparkles',11)+' AI · Claude</span>';
   else if(mode === 'heuristic') badge = '<span class="rec-src rec-src-h">⚙ Heuristic · fără API key</span>';
-  else                     badge = '<span class="rec-src rec-src-locked">🔒 Așteaptă API key</span>';
+  else                     badge = '<span class="rec-src rec-src-locked">'+_icon('lock',10)+' Așteaptă API key</span>';
 
   // Lead block - only when no API key (heuristic or no-data). Explains
   // what unlocks when the key is added.
@@ -4292,7 +4311,7 @@ function _adsRecsCard(mode, recs){
   if(mode !== 'ai'){
     keyBanner =
       '<div class="ai-key-banner">'+
-        '<div class="ai-key-icon">🧠</div>'+
+        '<div class="ai-key-icon">'+_icon('sparkles',26)+'</div>'+
         '<div class="ai-key-text">'+
           '<div class="ai-key-title">Așteaptă <code>ANTHROPIC_API_KEY</code></div>'+
           '<div class="ai-key-body">'+
