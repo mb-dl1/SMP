@@ -1129,6 +1129,64 @@ body.module-no-filters .filters{display:none;}
 .lst-features{display:flex;flex-direction:column;gap:7px;margin-top:6px;}
 .lst-feat{display:flex;align-items:center;gap:9px;font-size:11px;color:var(--sub);}
 .lst-feat::before{content:'';width:5px;height:5px;border-radius:50%;background:rgba(245,158,11,0.7);flex-shrink:0;}
+/* Strategy SMP card (Content module) */
+.smp-card{padding:20px;display:flex;flex-direction:column;gap:18px;}
+.smp-head{display:flex;justify-content:space-between;align-items:flex-start;gap:18px;padding-bottom:14px;border-bottom:1px dashed var(--border);flex-wrap:wrap;}
+.smp-head-l{display:flex;flex-direction:column;gap:4px;}
+.smp-head-today{font-size:11px;color:var(--sub);letter-spacing:.4px;}
+.smp-head-today strong{color:var(--text);font-size:13px;letter-spacing:0;}
+.smp-head-plan{font-size:18px;font-weight:700;color:var(--text);line-height:1.3;background:linear-gradient(135deg,#a78bfa,#6366f1);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;}
+.smp-head-r{display:flex;flex-direction:column;gap:6px;align-items:flex-end;}
+.smp-int-label{font-size:9.5px;font-weight:700;color:var(--sub);text-transform:uppercase;letter-spacing:.6px;}
+.smp-int-row{display:flex;gap:4px;flex-wrap:wrap;}
+.smp-int-pill{font-size:10.5px;font-weight:600;padding:5px 11px;border-radius:7px;border:1px solid var(--border);background:var(--light);color:var(--sub);cursor:pointer;font-family:'Inter',sans-serif;transition:var(--transition-fast);}
+.smp-int-pill:hover{border-color:rgba(99,102,241,.4);color:var(--text);}
+.smp-int-pill.active{background:linear-gradient(135deg,rgba(99,102,241,.22),rgba(139,92,246,.14));border-color:rgba(99,102,241,.5);color:#c4b5fd;}
+.smp-section{display:flex;flex-direction:column;gap:10px;}
+.smp-section-title{font-size:11px;font-weight:700;color:var(--sub);text-transform:uppercase;letter-spacing:.5px;}
+.smp-outpf{background:linear-gradient(135deg,rgba(239,68,68,.08),rgba(245,158,11,.06));border:1px solid rgba(245,158,11,.30);border-left:3px solid #ef4444;border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:8px;}
+.smp-outpf-title{font-size:12px;color:var(--text);line-height:1.55;}
+.smp-outpf-row{display:flex;align-items:center;gap:10px;font-size:11.5px;padding:6px 8px;background:rgba(255,255,255,.03);border-radius:6px;}
+.smp-outpf-er{font-weight:700;color:#34d399;min-width:54px;}
+.smp-outpf-name{flex:1;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.smp-outpf-vs{color:var(--sub);font-size:10.5px;}
+.smp-mix-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;}
+.smp-mix-cell{padding:12px;border-radius:10px;background:rgba(255,255,255,.03);border:1px solid var(--border);display:flex;flex-direction:column;gap:4px;}
+.smp-mix-ico{font-size:18px;}
+.smp-mix-label{font-size:10px;color:var(--sub);text-transform:uppercase;letter-spacing:.5px;font-weight:600;}
+.smp-mix-actual{font-size:22px;font-weight:800;color:var(--text);}
+.smp-mix-target{font-size:10.5px;color:var(--sub);}
+.smp-mix-verdict{font-size:10px;font-weight:700;padding:2px 7px;border-radius:5px;align-self:flex-start;letter-spacing:.3px;text-transform:uppercase;margin-top:2px;}
+.smp-mix-verdict.pos{background:rgba(16,185,129,.12);color:#34d399;border:1px solid rgba(16,185,129,.3);}
+.smp-mix-verdict.neu{background:rgba(245,158,11,.12);color:#fbbf24;border:1px solid rgba(245,158,11,.3);}
+.smp-mix-verdict.neg{background:rgba(239,68,68,.12);color:#fca5a5;border:1px solid rgba(239,68,68,.3);}
+.smp-mix-note{font-size:10.5px;color:var(--sub);font-style:italic;}
+.smp-table-wrap{overflow-x:auto;border-radius:10px;border:1px solid var(--border);}
+.smp-table{width:100%;border-collapse:collapse;font-size:11.5px;}
+.smp-table th{background:var(--light);color:var(--sub);font-weight:700;font-size:10px;text-transform:uppercase;letter-spacing:.5px;padding:9px 10px;text-align:left;border-bottom:1px solid var(--border);}
+.smp-table td{padding:9px 10px;border-bottom:1px solid var(--border);color:var(--text);}
+.smp-table tr:last-child td{border-bottom:none;}
+.smp-table tr.smp-today td{background:rgba(99,102,241,.07);}
+.smp-table .smp-day{font-weight:700;color:var(--text);white-space:nowrap;}
+.smp-today-pill{display:inline-block;font-size:8.5px;font-weight:700;padding:1px 6px;border-radius:4px;background:#a78bfa;color:#0b0f1a;margin-left:6px;vertical-align:middle;letter-spacing:.3px;}
+.smp-active-col{background:rgba(167,139,250,.06);color:#c4b5fd !important;font-weight:600;}
+.smp-checks{display:grid;grid-template-columns:1fr 1fr;gap:18px;}
+.smp-check-col{display:flex;flex-direction:column;gap:8px;}
+.smp-check{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:6px;}
+.smp-check li{position:relative;padding:8px 10px 8px 30px;background:rgba(255,255,255,.02);border-radius:7px;font-size:12px;color:var(--text);line-height:1.5;border:1px solid var(--border);}
+.smp-check li::before{content:'';position:absolute;left:10px;top:11px;width:13px;height:13px;border-radius:3px;border:1.6px solid var(--border);background:var(--light);}
+.smp-check-pre li::before{border-color:rgba(99,102,241,.5);}
+.smp-check-post li::before{border-color:rgba(16,185,129,.5);}
+.smp-fmt-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;}
+.smp-fmt{display:flex;gap:10px;align-items:center;padding:10px 12px;background:rgba(255,255,255,.02);border:1px solid var(--border);border-radius:8px;font-size:11.5px;color:var(--text);line-height:1.4;}
+.smp-fmt-ico{font-size:20px;flex-shrink:0;}
+.smp-fmt strong{color:#c4b5fd;}
+@media(max-width:760px){
+  .smp-head{flex-direction:column;align-items:stretch;}
+  .smp-head-r{align-items:flex-start;}
+  .smp-mix-grid{grid-template-columns:1fr;}
+  .smp-checks{grid-template-columns:1fr;}
+}
 /* Live Listening (comments + sentiment) */
 .lst-status{font-size:9px;font-weight:700;padding:2px 7px;border-radius:5px;letter-spacing:.4px;text-transform:uppercase;margin-left:auto;background:rgba(107,114,128,.10);color:#9ca3af;border:1px solid rgba(107,114,128,.25);}
 .lst-status-ok{background:rgba(16,185,129,.10);color:#34d399;border-color:rgba(16,185,129,.25);}
@@ -2580,6 +2638,248 @@ function renderCadence(c){
     '<div class="cad-stat"><div class="cad-stat-label">Consistență</div><div style="display:flex;align-items:center;gap:10px;"><div class="cad-stat-val">'+(c.consistencyScore||0)+'</div><div class="cad-grade '+gCls+'">'+grade+'</div></div><div class="cad-stat-sub">scor 0-100</div></div>';
 }
 
+// ── Strategy SMP card ──────────────────────────────────
+// Coaching card based on SMP's "Instagram cheat codes" posting cadence.
+// Four intensity levels (basic / moderate / growth / maximum); the
+// selector persists in localStorage so the operator's preference
+// survives reloads. The card surfaces:
+//   - Today's recommended plan (per the active intensity)
+//   - Outperformer detection from data.top10 (any post with ER > 1.5x
+//     the median is flagged - rule: next day, NO feed, use trial reels)
+//   - Format-mix audit (data.byType vs the recommended distribution)
+//   - Pre / post posting checklists
+//   - Content format purpose guide
+//
+// The card is a pure-frontend renderer over the same `data` payload the
+// rest of the Content module uses - no extra RPC.
+var SMP_SCHEDULE = {
+  monday:    { basic:'1 feed post',                    moderate:'1 feed post + 2 trial reels',          growth:'2 feed posts + 2 trial reels',           maximum:'2 feed posts + 1 reel + 3 trial reels' },
+  tuesday:   { basic:'2 trial reels',                  moderate:'1 feed post',                          growth:'1 feed post + 1 reel + 2 trial reels',   maximum:'2 feed posts + 1 reel + 3 trial reels' },
+  wednesday: { basic:'1 feed post',                    moderate:'1 reel + 2 trial reels',               growth:'2 feed posts + 2 trial reels',           maximum:'2 feed posts + 1 reel + 3 trial reels' },
+  thursday:  { basic:'2 trial reels',                  moderate:'1 feed post',                          growth:'1 feed post + 2 trial reels',            maximum:'2 feed posts + 1 reel + 3 trial reels' },
+  friday:    { basic:'1 feed post',                    moderate:'1 feed post + 3 trial reels',          growth:'2 feed posts + 1 reel + 2 trial reels',  maximum:'2 feed posts + 1 reel + 3 trial reels' },
+  saturday:  { basic:'pauză',                          moderate:'pauză',                                growth:'1 feed post + 2 trial reels',            maximum:'2 feed posts + 1 reel + 3 trial reels' },
+  sunday:    { basic:'pauză',                          moderate:'1 feed post + 1 trial reel',           growth:'2 feed posts + 2 trial reels',           maximum:'2 feed posts + 1 reel + 3 trial reels' }
+};
+var SMP_INTENSITY_LABEL = { basic:'Basic', moderate:'Moderat', growth:'Growth focused', maximum:'Maximum growth' };
+var SMP_DAY_LABEL_RO    = { monday:'Luni', tuesday:'Marți', wednesday:'Miercuri', thursday:'Joi', friday:'Vineri', saturday:'Sâmbătă', sunday:'Duminică' };
+var SMP_DAY_ORDER       = ['monday','tuesday','wednesday','thursday','friday','saturday','sunday'];
+// Weekly target counts derived from the schedule above - used for the
+// "actual vs recommended" cadence audit. Numbers are total per format
+// across the 7-day window for each intensity.
+var SMP_WEEKLY_TARGETS = {
+  basic:   { feed:5, reel:0, carousel:0, trial:4 },
+  moderate:{ feed:5, reel:1, carousel:0, trial:8 },
+  growth:  { feed:11,reel:2, carousel:0, trial:14 },
+  maximum: { feed:14,reel:7, carousel:0, trial:21 }
+};
+
+function _smpDayKey(d){
+  var keys=['sunday','monday','tuesday','wednesday','thursday','friday','saturday'];
+  return keys[(d||new Date()).getDay()];
+}
+
+function _smpClassifyType(t){
+  // Map the dashboard's post-type labels onto SMP's four format buckets.
+  // The actual `byType.type` strings come from the data sheet so this
+  // mapping is fuzzy on purpose - we lowercase + substring-match.
+  var s = String(t||'').toLowerCase();
+  if (s.indexOf('trial') >= 0)               return 'trial';
+  if (s.indexOf('reel') >= 0 || s === 'igtv') return 'reel';
+  if (s.indexOf('carousel') >= 0 || s.indexOf('album') >= 0) return 'carousel';
+  if (s.indexOf('story') >= 0)               return 'story';
+  if (s.indexOf('feed') >= 0 || s.indexOf('photo') >= 0 || s.indexOf('image') >= 0 || s.indexOf('post') >= 0 || s.indexOf('status') >= 0 || s.indexOf('link') >= 0) return 'feed';
+  return 'other';
+}
+
+function _strategySmpCard(data){
+  // Active intensity (persisted in localStorage; default = growth).
+  var intensity;
+  try { intensity = localStorage.getItem('smp_intensity') || 'growth'; } catch(_){ intensity = 'growth'; }
+  if (!SMP_WEEKLY_TARGETS[intensity]) intensity = 'growth';
+
+  var todayKey = _smpDayKey(new Date());
+  var todayPlan = (SMP_SCHEDULE[todayKey] || {})[intensity] || '-';
+
+  // ── Outperformer detection ─────────────────────────────
+  // Take ER values from the top-10 (and worstPost / bestPost) - flag
+  // any post with ER > 1.5x the median as a winner. SMP's rule: don't
+  // post to feed the next day - use trial reels to compound the lift.
+  var posts = (data.top10 || []).filter(function(p){ return Number(p.engagementRate) > 0; });
+  var ers = posts.map(function(p){ return Number(p.engagementRate)||0; }).sort(function(a,b){return a-b;});
+  var median = ers.length ? ers[Math.floor(ers.length/2)] : 0;
+  var outperformers = posts.filter(function(p){
+    return median > 0 && Number(p.engagementRate) > median * 1.5;
+  }).slice(0, 4);
+
+  // ── Format mix audit ───────────────────────────────────
+  // Count posts per format bucket from data.byType (which has `count`
+  // per type) and compare against the weekly target for the active
+  // intensity. The period might be longer than a week, so we scale
+  // the target by approximate weeks-in-period.
+  var byType = data.byType || [];
+  var bucketCounts = { feed:0, reel:0, carousel:0, trial:0, story:0, other:0 };
+  byType.forEach(function(t){
+    var b = _smpClassifyType(t.type);
+    bucketCounts[b] += (Number(t.count)||0);
+  });
+  // Estimate the number of weeks in the data window: count posts and
+  // divide by avg-posts-per-week so we don't claim a 30-day-period
+  // ratio against a single-week target. Falls back to 4 weeks if we
+  // can't infer.
+  var totalPosts = (bucketCounts.feed + bucketCounts.reel + bucketCounts.carousel + bucketCounts.trial + bucketCounts.story);
+  var weeksEstimate = Math.max(1, Math.round(totalPosts / 5));
+  var target = SMP_WEEKLY_TARGETS[intensity];
+  var scaledTarget = {
+    feed:  target.feed  * weeksEstimate,
+    reel:  target.reel  * weeksEstimate,
+    trial: target.trial * weeksEstimate
+  };
+  function _smpGap(actual, recommended){
+    if (recommended === 0) return { label: (actual>0?'extra ':''), cls: actual>0?'pos':'neu', delta: actual };
+    if (actual >= recommended) return { label:'în țintă', cls:'pos', delta: actual-recommended };
+    var pct = Math.round((actual/recommended)*100);
+    return { label: (pct<50?'sub țintă':'aproape'), cls:(pct<50?'neg':'neu'), delta: actual-recommended };
+  }
+
+  // ── HTML ─────────────────────────────────────────────
+  function _ico(t){
+    return { feed:'📌', reel:'🎬', carousel:'📚', trial:'🆕', story:'📖' }[t] || '•';
+  }
+  var intensityPicker = ['basic','moderate','growth','maximum'].map(function(k){
+    return '<button type="button" class="smp-int-pill'+(k===intensity?' active':'')+'" data-int="'+k+'">'+_esc(SMP_INTENSITY_LABEL[k])+'</button>';
+  }).join('');
+
+  var scheduleRows = SMP_DAY_ORDER.map(function(d){
+    var row = SMP_SCHEDULE[d];
+    var isToday = d === todayKey;
+    return '<tr'+(isToday?' class="smp-today"':'')+'>'+
+      '<td class="smp-day">'+_esc(SMP_DAY_LABEL_RO[d])+(isToday?'<span class="smp-today-pill">azi</span>':'')+'</td>'+
+      '<td'+(intensity==='basic'?' class="smp-active-col"':'')+'>'+_esc(row.basic)+'</td>'+
+      '<td'+(intensity==='moderate'?' class="smp-active-col"':'')+'>'+_esc(row.moderate)+'</td>'+
+      '<td'+(intensity==='growth'?' class="smp-active-col"':'')+'>'+_esc(row.growth)+'</td>'+
+      '<td'+(intensity==='maximum'?' class="smp-active-col"':'')+'>'+_esc(row.maximum)+'</td>'+
+    '</tr>';
+  }).join('');
+
+  var outperformerBlock = '';
+  if(outperformers.length){
+    outperformerBlock =
+      '<div class="smp-outpf">'+
+        '<div class="smp-outpf-title">🔥 '+outperformers.length+' postări outperforming - regulă SMP: <strong>nu posta pe feed în ziua următoare</strong>, folosește <strong>trial reels</strong> ca să prinzi audiența nouă atrasă de winner.</div>'+
+        outperformers.map(function(p){
+          return '<div class="smp-outpf-row">'+
+            '<span class="smp-outpf-er">'+(Number(p.engagementRate)||0).toFixed(2)+'%</span>'+
+            '<span class="smp-outpf-name" title="'+_esc(p.descriere||'')+'">'+_esc((p.descriere||p.pagina||'').substring(0,70))+'</span>'+
+            '<span class="smp-outpf-vs">vs ER median '+median.toFixed(2)+'%</span>'+
+          '</div>';
+        }).join('')+
+      '</div>';
+  }
+
+  var bucketAudit = ['feed','reel','trial'].map(function(b){
+    var actual = bucketCounts[b];
+    var rec    = scaledTarget[b];
+    var g      = _smpGap(actual, rec);
+    return '<div class="smp-mix-cell">'+
+      '<div class="smp-mix-ico">'+_ico(b)+'</div>'+
+      '<div class="smp-mix-label">'+(b==='trial'?'Trial reels':(b==='feed'?'Feed posts':'Reels'))+'</div>'+
+      '<div class="smp-mix-actual">'+actual+'</div>'+
+      '<div class="smp-mix-target">țintă: '+rec+'</div>'+
+      '<div class="smp-mix-verdict '+g.cls+'">'+_esc(g.label)+'</div>'+
+    '</div>';
+  }).join('');
+
+  var preList = [
+    'Hook puternic în primele 2 secunde',
+    'CTA clar - ce vrei să facă viewer-ul?',
+    'Engagement cu alți creatori azi',
+    'Branding consistent (font, paletă, ton)',
+    'SEO keywords în caption + alt-text'
+  ];
+  var postList = [
+    'Share postarea la story + în afara Instagram',
+    '10 min de comentat pe alte conturi',
+    'Like la comentariile postărilor anterioare',
+    'Reply DM-uri + start conversation cu lead-uri'
+  ];
+  function _checklist(items, cls){
+    return '<ul class="smp-check '+cls+'">'+
+      items.map(function(i){ return '<li>'+_esc(i)+'</li>'; }).join('')+
+    '</ul>';
+  }
+
+  var formatGuide =
+    '<div class="smp-fmt-grid">'+
+      '<div class="smp-fmt"><div class="smp-fmt-ico">🎬</div><div><strong>Reel</strong> - reach (followers + non-followers)</div></div>'+
+      '<div class="smp-fmt"><div class="smp-fmt-ico">📚</div><div><strong>Carousel</strong> - viewer → follower</div></div>'+
+      '<div class="smp-fmt"><div class="smp-fmt-ico">📌</div><div><strong>Feed Post</strong> - update-uri importante</div></div>'+
+      '<div class="smp-fmt"><div class="smp-fmt-ico">🆕</div><div><strong>Trial Reel</strong> - reach pe non-followers</div></div>'+
+      '<div class="smp-fmt"><div class="smp-fmt-ico">📖</div><div><strong>Story</strong> - engagement + trust de followers</div></div>'+
+    '</div>';
+
+  var html =
+    '<div><div class="section-title">🎯 Strategie SMP - coaching automat</div>'+
+      '<div class="glass-card smp-card">'+
+        '<div class="smp-head">'+
+          '<div class="smp-head-l">'+
+            '<div class="smp-head-today">Azi: <strong>'+_esc(SMP_DAY_LABEL_RO[todayKey])+'</strong></div>'+
+            '<div class="smp-head-plan">'+_esc(todayPlan)+'</div>'+
+          '</div>'+
+          '<div class="smp-head-r">'+
+            '<div class="smp-int-label">Intensitate</div>'+
+            '<div class="smp-int-row">'+intensityPicker+'</div>'+
+          '</div>'+
+        '</div>'+
+        outperformerBlock+
+        '<div class="smp-section">'+
+          '<div class="smp-section-title">Audit cadență (ce ai postat vs țintă SMP)</div>'+
+          '<div class="smp-mix-grid">'+bucketAudit+'</div>'+
+          '<div class="smp-mix-note">Țintele sunt scalate pentru ~'+weeksEstimate+' săptămâni (perioada selectată).</div>'+
+        '</div>'+
+        '<div class="smp-section">'+
+          '<div class="smp-section-title">Programul săptămânal SMP</div>'+
+          '<div class="smp-table-wrap"><table class="smp-table">'+
+            '<thead><tr><th>Zi</th><th'+(intensity==='basic'?' class="smp-active-col"':'')+'>Basic</th><th'+(intensity==='moderate'?' class="smp-active-col"':'')+'>Moderat</th><th'+(intensity==='growth'?' class="smp-active-col"':'')+'>Growth focused</th><th'+(intensity==='maximum'?' class="smp-active-col"':'')+'>Maximum growth</th></tr></thead>'+
+            '<tbody>'+scheduleRows+'</tbody>'+
+          '</table></div>'+
+        '</div>'+
+        '<div class="smp-section smp-checks">'+
+          '<div class="smp-check-col">'+
+            '<div class="smp-section-title">Înainte să postezi</div>'+
+            _checklist(preList,'smp-check-pre')+
+          '</div>'+
+          '<div class="smp-check-col">'+
+            '<div class="smp-section-title">După ce ai postat</div>'+
+            _checklist(postList,'smp-check-post')+
+          '</div>'+
+        '</div>'+
+        '<div class="smp-section">'+
+          '<div class="smp-section-title">Scopul formatelor</div>'+
+          formatGuide+
+        '</div>'+
+      '</div>'+
+    '</div>';
+
+  // Wire intensity picker AFTER the parent innerHTML lands. The card
+  // is part of a larger innerHTML assignment in renderContentModule,
+  // so we use a microtask to attach listeners once the DOM is up.
+  setTimeout(function(){
+    document.querySelectorAll('.smp-int-pill').forEach(function(btn){
+      btn.addEventListener('click', function(){
+        var k = btn.getAttribute('data-int');
+        try { localStorage.setItem('smp_intensity', k); } catch(_){}
+        // Re-render the whole content module so plan / scaled targets
+        // / highlighted column refresh consistently. CURRENT_DATA was
+        // set in renderDashboard.
+        if (typeof CURRENT_DATA !== 'undefined' && CURRENT_DATA) renderContentModule(CURRENT_DATA);
+      });
+    });
+  }, 0);
+
+  return html;
+}
+
 function renderContentModule(data){
   var isIg=data.platform==='ig';
   // Top 10 by Reach - column 6 is "Clicks" for FB and "Saves" for IG.
@@ -2609,6 +2909,7 @@ function renderContentModule(data){
   document.getElementById('mainContent').innerHTML=
     renderSummaryCard(data)+
     _kpiBlock(data)+
+    _strategySmpCard(data)+
     '<div><div class="section-title">📈 Trend Urmăritori (perioada selectată)</div><div class="glass-card" id="miniFollowersWrap"></div></div>'+
     '<div class="bw-grid">'+_bwCardHtml(data.bestPost,'best')+_bwCardHtml(data.worstPost,'worst')+'</div>'+
     '<div class="two-col">'+

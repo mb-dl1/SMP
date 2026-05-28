@@ -1178,7 +1178,7 @@ function getAdsData_(client, platform, filters) {
     // Cache key carries a schema version so deploys that change the
     // response shape (or the upstream request) don't serve stale rows
     // from before the change. Bump on every backend schema change.
-    const ck = 'ads_v5_' + (client.id || 'x') + '_' + since + '_' + until + '_' + ids.join(',');
+    const ck = 'ads_v6_' + (client.id || 'x') + '_' + since + '_' + until + '_' + ids.join(',');
     const cached = cache.get(ck);
     if (cached) {
       try {
@@ -1584,7 +1584,7 @@ function getListeningForClient(token, clientId, platform, filters) {
   const until = Utilities.formatDate(dEnd,   tz, 'yyyy-MM-dd');
 
   const cache = CacheService.getScriptCache();
-  const ck = 'listen_v1_' + clientId + '_' + since + '_' + until + '_' + pageId;
+  const ck = 'listen_v2_' + clientId + '_' + since + '_' + until + '_' + pageId;
   const cached = cache.get(ck);
   if (cached) {
     try {
