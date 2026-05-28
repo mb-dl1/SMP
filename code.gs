@@ -13,6 +13,7 @@ const PROP = {
   contactWA     : 'CONTACT_WHATSAPP',
   contactLI     : 'CONTACT_LINKEDIN',
   metaSystemToken: 'META_SYSTEM_TOKEN', // Meta Business system-user token (non-expiring)
+  goals         : 'GOALS',              // JSON: { "<clientId>": { "<yyyy-MM>": [ { id, metric, target, label, createdAt, createdBy } ] } }
   sessions      : 'sessions',
   loginFails    : 'loginFails'
 };
@@ -2020,6 +2021,469 @@ function getListeningSentimentAi(token, clientId, platform, filters) {
     status:   'OK'
   });
   return out;
+}
+
+// ── GOALS module ─────────────────────────────────────────
+// Monthly targets per client per metric. Storage: GOALS Script Property
+// shaped as { "<clientId>": { "yyyy-MM": [ { id, metric, target,
+// label, createdAt, createdBy } ] } }. Reading is open to anyone with
+// client access; writing is root-only and gated by requireRoot_.
+//
+// Each metric is mapped to a source ('content' / 'ads' / 'listening')
+// and a `pull` function that extracts the actual value from that
+// source's existing data fetcher. So when the dashboard asks for goals
+// + actuals, we call only the sources that any goal actually needs -
+// no wasted RPCs.
+
+// Metric registry. The icon names map to the frontend _icon() table.
+const GOAL_METRICS = {
+  reach: {
+    label:  'Reach lunar',
+    icon:   'eye',
+    format: 'number',
+    source: 'content',
+    pull:   function (ctx) { return Number(ctx.contentTotals && ctx.contentTotals.reach) || 0; }
+  },
+  followers_delta: {
+    label:  'Followers noi',
+    icon:   'users',
+    format: 'number',
+    source: 'content',
+    pull:   function (ctx) { return Number(ctx.contentTotals && ctx.contentTotals.followersDelta) || 0; }
+  },
+  engagement_rate: {
+    label:  'Engagement rate',
+    icon:   'heart',
+    format: 'percent',
+    source: 'content',
+    pull:   function (ctx) { return Number(ctx.contentTotals && ctx.contentTotals.engagementRate) || 0; }
+  },
+  posts_count: {
+    label:  'Postări publicate',
+    icon:   'file',
+    format: 'number',
+    source: 'content',
+    pull:   function (ctx) { return Number(ctx.contentTotals && ctx.contentTotals.postsCount) || 0; }
+  },
+  ads_roas: {
+    label:  'ROAS Meta',
+    icon:   'trending',
+    format: 'multiplier',
+    source: 'ads',
+    pull:   function (ctx) { return Number(ctx.adsTotals && ctx.adsTotals.roas) || 0; }
+  },
+  ads_spend: {
+    label:  'Spend Meta',
+    icon:   'dollar',
+    format: 'currency',
+    source: 'ads',
+    pull:   function (ctx) { return Number(ctx.adsTotals && ctx.adsTotals.spend) || 0; }
+  },
+  ads_purchases: {
+    label:  'Purchases Meta',
+    icon:   'cart',
+    format: 'number',
+    source: 'ads',
+    pull:   function (ctx) { return Number(ctx.adsTotals && ctx.adsTotals.purchases) || 0; }
+  },
+  blended_roas: {
+    label:  'Blended ROAS',
+    icon:   'chart',
+    format: 'multiplier',
+    source: 'ads',
+    pull:   function (ctx) { return Number(ctx.adsTotals && ctx.adsTotals.blendedRoas) || 0; }
+  },
+  comments: {
+    label:  'Comentarii',
+    icon:   'comment',
+    format: 'number',
+    source: 'listening',
+    pull:   function (ctx) { return Number(ctx.listenTotals && ctx.listenTotals.totalComments) || 0; }
+  },
+  positive_sentiment: {
+    label:  'Sentiment pozitiv',
+    icon:   'smile',
+    format: 'percent',
+    source: 'listening',
+    pull:   function (ctx) {
+      const s = ctx.listenSent || {};
+      const tot = (s.positive||0) + (s.neutral||0) + (s.negative||0);
+      return tot > 0 ? (s.positive / tot) * 100 : 0;
+    }
+  }
+};
+
+function _loadGoals_() {
+  const raw = props_().getProperty(PROP.goals);
+  if (!raw) return {};
+  try { return JSON.parse(raw) || {}; }
+  catch (_) { return {}; }
+}
+function _saveGoalsToProperty_(goals) {
+  props_().setProperty(PROP.goals, JSON.stringify(goals));
+}
+
+// Resolve the month key for the period. If the period spans multiple
+// months, we use the END month - that's the one whose targets are most
+// likely to be the "active" goal at the time the dashboard is open.
+function _goalMonthKey_(filters, tz) {
+  const dEnd = (filters && filters.dateEnd) ? new Date(filters.dateEnd) : new Date();
+  return Utilities.formatDate(dEnd, tz, 'yyyy-MM');
+}
+
+// Compute pacing verdict for a (target, actual, monthKey) triple.
+// daysElapsed / daysInMonth gives the linear-pace expectation; we then
+// compare actual against that to assign one of five verdicts. End-of-
+// month logic flips 'under' -> 'missed' and 'on/ahead' -> 'hit' when
+// actual >= target.
+function _goalPacing_(actual, target, monthKey, tz) {
+  if (target <= 0) return { verdict: 'neutral', achievedPct: 0, expectedPct: 0, daysElapsed: 0, daysInMonth: 0, daysRemaining: 0 };
+  const now      = new Date();
+  const monthDate = new Date(monthKey + '-01T00:00:00');
+  const monthStart = new Date(monthDate.getFullYear(), monthDate.getMonth(), 1);
+  const monthEnd   = new Date(monthDate.getFullYear(), monthDate.getMonth() + 1, 0);
+  const daysInMonth = monthEnd.getDate();
+  // Days elapsed counted from the 1st through the earlier of (today, monthEnd).
+  const compareEnd = now < monthEnd ? now : monthEnd;
+  const daysElapsed = Math.max(1, Math.min(daysInMonth,
+    Math.round((compareEnd - monthStart) / 86400000) + 1));
+  const daysRemaining = Math.max(0, daysInMonth - daysElapsed);
+  const expectedPct = (daysElapsed / daysInMonth) * 100;
+  const achievedPct = (actual / target) * 100;
+  const paceRatio   = expectedPct > 0 ? achievedPct / expectedPct : 0;
+  let verdict;
+  if (achievedPct >= 100)            verdict = 'hit';
+  else if (daysRemaining === 0)      verdict = 'missed';
+  else if (paceRatio > 1.10)         verdict = 'ahead';
+  else if (paceRatio >= 0.95)        verdict = 'on';
+  else if (paceRatio >= 0.85)        verdict = 'under';
+  else                               verdict = 'critical';
+  return {
+    verdict:       verdict,
+    achievedPct:   Math.round(achievedPct * 10) / 10,
+    expectedPct:   Math.round(expectedPct * 10) / 10,
+    paceRatio:     Math.round(paceRatio   * 100) / 100,
+    daysElapsed:   daysElapsed,
+    daysInMonth:   daysInMonth,
+    daysRemaining: daysRemaining
+  };
+}
+
+// Build the ctx object the metric pull functions consume. Only the
+// sources actually needed by at least one goal are fetched, so a month
+// with only content goals doesn't hit the Marketing API or Graph API.
+function _buildGoalsCtx_(client, filters, sourcesNeeded) {
+  const ctx = {};
+  if (sourcesNeeded.content) {
+    // Reuse getDashboardData's totals row. Calls the same fetcher the
+    // Content module uses; respects cache, so repeated goals views are
+    // cheap.
+    try {
+      // We need totals only - reach, ER, posts count, followers delta.
+      // Get them by running getDashboardData for the current platform.
+      // Since getDashboardData needs a token (validated up the stack)
+      // we call the internal getContentRows / aggregator instead.
+      const plat = normalizePlatform_(client.platform || 'fb');
+      const { header, rows } = getContentRows_(client.id, plat);
+      const COL = buildColMap_(header);
+      const dEnd   = filters && filters.dateEnd   ? atEndOfDay_(new Date(filters.dateEnd))   : null;
+      const dStart = filters && filters.dateStart ? atStartOfDay_(new Date(filters.dateStart)) : null;
+      const filtered = (rows || []).filter(function (r) {
+        const raw = r[COL.data];
+        if (!raw) return false;
+        const d = (raw instanceof Date) ? raw : new Date(raw);
+        if (isNaN(d.getTime())) return false;
+        if (dStart && d < dStart) return false;
+        if (dEnd   && d > dEnd)   return false;
+        return true;
+      });
+      let totReach = 0, totEng = 0;
+      filtered.forEach(function (r) {
+        totReach += Number(r[COL.reach]) || 0;
+        totEng   += (Number(r[COL.reactions])||0) + (Number(r[COL.comments])||0) + (Number(r[COL.shares])||0) + (Number(r[COL.saves])||0);
+      });
+      ctx.contentTotals = {
+        reach:           totReach,
+        engagementRate:  totReach > 0 ? (totEng / totReach) * 100 : 0,
+        postsCount:      filtered.length,
+        followersDelta:  0  // wired by audience module in a later iteration
+      };
+    } catch (e) {
+      Logger.log('goals content ctx error: ' + e.message);
+      ctx.contentTotals = { reach: 0, engagementRate: 0, postsCount: 0, followersDelta: 0 };
+    }
+  }
+  if (sourcesNeeded.ads) {
+    try {
+      const ads = getAdsData_(client, client.platform || 'fb', filters || {});
+      ctx.adsTotals = (ads && ads.configured) ? ads.totals : null;
+    } catch (e) {
+      Logger.log('goals ads ctx error: ' + e.message);
+      ctx.adsTotals = null;
+    }
+  }
+  if (sourcesNeeded.listening) {
+    try {
+      const pageId = client.pageId || client.fbPageId || client.igPageId || '';
+      if (pageId) {
+        // Reuse the listening pipeline - cached, so repeated views are
+        // free.
+        const listen = _fetchListeningForCtx_(client, filters);
+        ctx.listenTotals = listen ? listen.totals    : null;
+        ctx.listenSent   = listen ? listen.sentiment : null;
+      }
+    } catch (e) {
+      Logger.log('goals listening ctx error: ' + e.message);
+    }
+  }
+  return ctx;
+}
+
+// Internal helper to fetch listening data without going through the
+// token-gated public RPC. Used by the goals ctx builder.
+function _fetchListeningForCtx_(client, filters) {
+  // Simplest: call getListeningForClient with a fake authenticated
+  // session is not viable - so we re-implement the no-auth core inline
+  // by leveraging the cached listening payload when available.
+  const tz = Session.getScriptTimeZone();
+  const dEnd   = filters && filters.dateEnd   ? new Date(filters.dateEnd)   : new Date();
+  const dStart = filters && filters.dateStart ? new Date(filters.dateStart) : new Date(dEnd.getTime() - 29 * 86400000);
+  const since = Utilities.formatDate(dStart, tz, 'yyyy-MM-dd');
+  const until = Utilities.formatDate(dEnd,   tz, 'yyyy-MM-dd');
+  const pageId = client.pageId || client.fbPageId || client.igPageId || '';
+  if (!pageId) return null;
+  const cache = CacheService.getScriptCache();
+  const ck = 'listen_v5_' + client.id + '_' + since + '_' + until + '_' + pageId;
+  const cached = cache.get(ck);
+  if (cached) {
+    try {
+      const parsed = JSON.parse(cached);
+      if (!parsed.__neg) return parsed;
+    } catch (_) { /* fall through */ }
+  }
+  // No cached row - return null. We don't pay the cost of a fresh
+  // Graph API call from the Goals tab; the Content tab fills the
+  // cache once opened.
+  return null;
+}
+
+// Public: list goals for a client + selected period with computed
+// actuals + pacing.
+function getGoalsForClient(token, clientId, filters) {
+  const v = requireClientAccess_(token, clientId);
+  const client = findClient_(clientId);
+  if (!client) throw new Error('Client necunoscut: ' + clientId);
+
+  const tz = Session.getScriptTimeZone();
+  const monthKey = _goalMonthKey_(filters || {}, tz);
+  const all = _loadGoals_();
+  const goals = (all && all[clientId] && all[clientId][monthKey]) || [];
+
+  // Decide which data sources to actually fetch (only the ones at
+  // least one goal needs).
+  const sourcesNeeded = { content: false, ads: false, listening: false };
+  goals.forEach(function (g) {
+    const m = GOAL_METRICS[g.metric];
+    if (m) sourcesNeeded[m.source] = true;
+  });
+  const ctx = _buildGoalsCtx_(client, filters || {}, sourcesNeeded);
+
+  // Hydrate each goal with actual + pacing.
+  const enriched = goals.map(function (g) {
+    const m = GOAL_METRICS[g.metric];
+    if (!m) return Object.assign({}, g, { error: 'unknown-metric' });
+    const actual = m.pull(ctx);
+    const pacing = _goalPacing_(actual, Number(g.target) || 0, monthKey, tz);
+    return Object.assign({}, g, {
+      label:  g.label || m.label,
+      icon:   m.icon,
+      format: m.format,
+      source: m.source,
+      actual: actual,
+      pacing: pacing
+    });
+  });
+
+  // Roll-up: how many hit / on-pace / under / critical / missed.
+  const summary = { hit: 0, ahead: 0, on: 0, under: 0, critical: 0, missed: 0, neutral: 0 };
+  enriched.forEach(function (g) {
+    const v = g.pacing && g.pacing.verdict || 'neutral';
+    summary[v] = (summary[v] || 0) + 1;
+  });
+
+  return {
+    configured:    true,
+    canEdit:       v.role === 'root',
+    month:         monthKey,
+    goals:         enriched,
+    summary:       summary,
+    metricsCatalog: Object.keys(GOAL_METRICS).map(function (k) {
+      return { key: k, label: GOAL_METRICS[k].label, icon: GOAL_METRICS[k].icon, format: GOAL_METRICS[k].format };
+    })
+  };
+}
+
+// Write: create / update a goal. Root-only. Generates an id on create,
+// reuses it on update so the frontend's delete buttons still work.
+function saveGoalForClient(token, clientId, month, metric, target, label) {
+  const v = requireClientAccess_(token, clientId);
+  if (v.role !== 'root') throw new Error('Doar root poate edita goals.');
+  if (!GOAL_METRICS[metric]) throw new Error('Metric necunoscut: ' + metric);
+  if (!/^\d{4}-\d{2}$/.test(String(month))) throw new Error('Format luna invalid (yyyy-MM): ' + month);
+  const num = Number(target);
+  if (!isFinite(num) || num <= 0) throw new Error('Target invalid: ' + target);
+
+  const all = _loadGoals_();
+  if (!all[clientId]) all[clientId] = {};
+  if (!all[clientId][month]) all[clientId][month] = [];
+  const list = all[clientId][month];
+  // If a goal for this metric already exists in this month, update it
+  // in place (one goal per metric per month - simpler UX, no duplicates).
+  const existing = list.find(function (g) { return g.metric === metric; });
+  if (existing) {
+    existing.target    = num;
+    existing.label     = label || GOAL_METRICS[metric].label;
+    existing.updatedAt = new Date().toISOString();
+    existing.updatedBy = v.username;
+  } else {
+    list.push({
+      id:        Utilities.getUuid(),
+      metric:    metric,
+      target:    num,
+      label:     label || GOAL_METRICS[metric].label,
+      createdAt: new Date().toISOString(),
+      createdBy: v.username
+    });
+  }
+  _saveGoalsToProperty_(all);
+
+  writeAuditLog({
+    session:  sessionFingerprint_(token),
+    username: v.username,
+    role:     v.role,
+    action:   'GOALS_WRITE',
+    client:   clientId,
+    tabs:     metric,
+    period:   month,
+    details:  'target=' + num,
+    status:   'OK'
+  });
+  return { ok: true };
+}
+
+// Delete a goal by id. Root-only.
+function deleteGoalForClient(token, clientId, month, goalId) {
+  const v = requireClientAccess_(token, clientId);
+  if (v.role !== 'root') throw new Error('Doar root poate șterge goals.');
+  const all = _loadGoals_();
+  if (!all[clientId] || !all[clientId][month]) return { ok: true };
+  const before = all[clientId][month].length;
+  all[clientId][month] = all[clientId][month].filter(function (g) { return g.id !== goalId; });
+  _saveGoalsToProperty_(all);
+
+  writeAuditLog({
+    session:  sessionFingerprint_(token),
+    username: v.username,
+    role:     v.role,
+    action:   'GOALS_DELETE',
+    client:   clientId,
+    period:   month,
+    details:  'before=' + before + ' after=' + all[clientId][month].length,
+    status:   'OK'
+  });
+  return { ok: true };
+}
+
+// Opt-in AI: gap-closing strategy for the current goals state. Reuses
+// the same Claude pattern as the Ads recs - returns null on failure so
+// the UI shows a clean error toast.
+function getGoalsAiStrategy(token, clientId, filters) {
+  const v = requireClientAccess_(token, clientId);
+  const apiKey = props_().getProperty('ANTHROPIC_API_KEY');
+  if (!apiKey) return { ok: false, reason: 'no-api-key' };
+
+  const state = getGoalsForClient(token, clientId, filters);
+  if (!state.goals || !state.goals.length) {
+    return { ok: false, reason: 'no-goals' };
+  }
+
+  const tz = Session.getScriptTimeZone();
+  const cache = CacheService.getScriptCache();
+  const aiCk = 'goals_ai_v1_' + clientId + '_' + state.month;
+  const cached = cache.get(aiCk);
+  if (cached) {
+    try {
+      const parsed = JSON.parse(cached);
+      if (parsed && parsed.ok) return Object.assign(parsed, { cached: true });
+    } catch (_) { /* refetch */ }
+  }
+
+  const snapshot = {
+    month:    state.month,
+    summary:  state.summary,
+    goals:    state.goals.map(function (g) {
+      return {
+        metric:      g.metric,
+        label:       g.label,
+        target:      g.target,
+        actual:      g.actual,
+        achievedPct: g.pacing && g.pacing.achievedPct,
+        expectedPct: g.pacing && g.pacing.expectedPct,
+        verdict:     g.pacing && g.pacing.verdict,
+        daysRemaining: g.pacing && g.pacing.daysRemaining
+      };
+    })
+  };
+
+  try {
+    const sys = 'You are a senior social-media strategist analyzing a client monthly goals snapshot. ' +
+                'For EACH goal that is under, critical, or missed, produce a concrete recovery play with: ' +
+                '{"metric":<metric-key>,"priority":"high"|"med"|"low","headline":"<short RO title>","action":"<2-4 sentence RO action plan>","leverage":"<the single biggest lever to pull>"}. ' +
+                'For goals on/ahead/hit, produce instead: ' +
+                '{"metric":<metric-key>,"priority":"low","headline":"<RO win note>","action":"<one-sentence RO reinforcement>","leverage":"<keep doing>"}. ' +
+                'Output strictly a JSON array. Reference the numbers from the snapshot. No prose outside the JSON.';
+    const payload = {
+      model:      'claude-opus-4-7',
+      max_tokens: 2000,
+      system:     sys,
+      messages:   [{ role: 'user', content: 'Snapshot:\n' + JSON.stringify(snapshot, null, 2) }]
+    };
+    const resp = UrlFetchApp.fetch('https://api.anthropic.com/v1/messages', {
+      method: 'post',
+      contentType: 'application/json',
+      headers: { 'x-api-key': apiKey, 'anthropic-version': '2023-06-01' },
+      payload: JSON.stringify(payload),
+      muteHttpExceptions: true
+    });
+    if (resp.getResponseCode() !== 200) {
+      Logger.log('Goals AI HTTP ' + resp.getResponseCode() + ': ' + resp.getContentText().substring(0, 400));
+      return { ok: false, reason: 'ai-error', detail: 'HTTP ' + resp.getResponseCode() };
+    }
+    const parsed = JSON.parse(resp.getContentText());
+    const text   = (parsed.content || []).map(function (c) { return c.text || ''; }).join('');
+    const match  = text.match(/\[[\s\S]*\]/);
+    if (!match) return { ok: false, reason: 'ai-error', detail: 'no JSON array in response' };
+    const plays = JSON.parse(match[0]);
+    if (!Array.isArray(plays)) return { ok: false, reason: 'ai-error', detail: 'non-array response' };
+
+    const out = { ok: true, source: 'ai', month: state.month, plays: plays };
+    try { cache.put(aiCk, JSON.stringify(out), 3600); } catch (_) { /* skip on size cap */ }
+
+    writeAuditLog({
+      session:  sessionFingerprint_(token),
+      username: v.username,
+      role:     v.role,
+      action:   'GOALS_AI_STRATEGY',
+      client:   clientId,
+      period:   state.month,
+      details:  'plays=' + plays.length,
+      status:   'OK'
+    });
+    return out;
+  } catch (e) {
+    Logger.log('Goals AI exception: ' + e.message);
+    return { ok: false, reason: 'ai-error', detail: e.message };
+  }
 }
 
 // Editor helper: verify the Marketing API is reachable for a client.
