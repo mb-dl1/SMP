@@ -583,7 +583,7 @@ body.sb-expanded{--sidebar-w:220px;}
 @keyframes pulseGlow{0%,100%{transform:translateY(0) scale(1);box-shadow:0 0 0 0 rgba(99,102,241,0.0);}50%{transform:translateY(-1px) scale(1.015);box-shadow:0 12px 28px rgba(99,102,241,0.2);}}
 .shortcut-btn.active{animation:pulseGlow 2s ease-in-out infinite;}
 @media(max-width:1024px){.kpi-grid{grid-template-columns:repeat(4,1fr);}}
-@media(max-width:768px){.topbar{flex-direction:column;align-items:stretch;gap:10px;padding:12px 16px;}.topbar-left{width:100%;}.topbar-right{width:100%;justify-content:space-between;}.filters{flex-direction:column;align-items:stretch;gap:10px;}.f-search-bar{flex-direction:column;border-radius:12px;}.f-bar-sep{width:100%;height:1px;margin:0;}.f-search-btn{margin:4px 8px 8px;padding:12px;justify-content:center;}.f-bar-input,.f-bar-select{width:100%;}.shortcuts{width:100%;}.kpi-grid{grid-template-columns:repeat(2,1fr);}.content-inner{padding:16px;}.two-col{grid-template-columns:1fr;}.fw-section{grid-template-columns:1fr;}.fw-overview{border-top:1px solid var(--border);border-right:none;}.fw-country-dropdown{right:auto;left:0;}}
+@media(max-width:768px){.topbar{flex-direction:column;align-items:stretch;gap:10px;padding:12px 16px;}.topbar-left{width:100%;}.topbar-right{width:100%;justify-content:flex-start;flex-wrap:wrap;row-gap:8px;}.topbar-right .icon-btn span,.topbar-right .icon-btn{font-size:11px;}.topbar-right .icon-btn{padding:6px 10px;}.filters{flex-direction:column;align-items:stretch;gap:10px;}.f-search-bar{flex-direction:column;border-radius:12px;}.f-bar-sep{width:100%;height:1px;margin:0;}.f-search-btn{margin:4px 8px 8px;padding:12px;justify-content:center;}.f-bar-input,.f-bar-select{width:100%;}.shortcuts{width:100%;}.kpi-grid{grid-template-columns:repeat(2,1fr);}.content-inner{padding:16px;}.two-col{grid-template-columns:1fr;}.fw-section{grid-template-columns:1fr;}.fw-overview{border-top:1px solid var(--border);border-right:none;}.fw-country-dropdown{right:auto;left:0;}}
 @media(max-width:480px){.tb-title{font-size:14px;}.kpi-grid{grid-template-columns:1fr;}.kpi-val{font-size:20px;}.section-title{font-size:11px;}table{font-size:12px;}th,td{padding:6px 8px;}.content{padding:12px;}}
 .glass-card,.kpi-card,.table-wrap{animation:fadeInUp2 0.4s cubic-bezier(0.4,0,0.2,1) both;}
 @keyframes fadeInUp2{from{opacity:0;transform:translateY(14px);}to{opacity:1;transform:translateY(0);}}
@@ -746,7 +746,7 @@ body.has-client #clientPicker{display:none;}
 .cp-title{font-size:18px;font-weight:800;color:var(--text);letter-spacing:-.3px;}
 .cp-sub{font-size:12px;color:var(--sub);margin-top:6px;}
 .cp-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px;}
-.cp-card{background:var(--card);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid var(--card-b);border-radius:var(--radius-lg);padding:20px;cursor:pointer;transition:var(--transition-fast);display:flex;flex-direction:column;gap:10px;position:relative;animation:fadeInUp2 0.4s cubic-bezier(0.4,0,0.2,1) both;}
+.cp-card{background:var(--card);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid var(--card-b);border-radius:var(--radius-lg);padding:20px;cursor:pointer;transition:var(--transition-fast);display:flex;flex-direction:column;gap:10px;position:relative;min-height:120px;animation:fadeInUp2 0.4s cubic-bezier(0.4,0,0.2,1) both;}
 .cp-card:hover{transform:translateY(-3px);border-color:rgba(99,102,241,0.35);box-shadow:0 12px 32px rgba(99,102,241,0.18);}
 .cp-name{font-size:14px;font-weight:700;color:var(--text);}
 .cp-status{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;display:inline-flex;align-items:center;gap:6px;margin-top:auto;}
@@ -794,11 +794,10 @@ body.has-client #clientPicker{display:none;}
 .ai-cost-list{margin:0;padding-left:18px;font-size:11.5px;line-height:1.7;color:var(--sub);}
 .ai-cost-list li{margin-bottom:2px;}
 .ai-cost-list code{background:var(--light);padding:1px 5px;border-radius:4px;font-size:10.5px;color:#c4b5fd;}
-/* Module header row — title + Export button side by side */
-.ads-header-row{display:flex;justify-content:space-between;align-items:center;gap:14px;}
-.ads-export-btn{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;font-size:11.5px;font-weight:600;border-radius:8px;}
+/* Ads body wrapper for consistent inter-section spacing */
+.ads-body-flex{display:flex;flex-direction:column;gap:20px;}
 /* Section helper note (small grey explainer under section titles) */
-.cl-help, .ca-help{font-size:11.5px;color:var(--sub);margin:-4px 0 10px 0;line-height:1.55;font-style:italic;opacity:.85;}
+.cl-help, .ca-help{font-size:11.5px;color:var(--sub);margin:-6px 0 8px 0;line-height:1.55;font-style:italic;opacity:.85;}
 /* Creative Library grid */
 .cl-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px;}
 .cl-card{background:rgba(255,255,255,.03);border:1px solid var(--border);border-radius:12px;overflow:hidden;display:flex;flex-direction:column;transition:var(--transition-fast);}
@@ -833,21 +832,6 @@ body.has-client #clientPicker{display:none;}
 .ca-rec-ico{flex-shrink:0;font-size:14px;line-height:1.4;}
 .ca-rec-text{flex:1;}
 .ca-rec-text code{background:var(--light);padding:1px 5px;border-radius:4px;font-size:11px;color:#c4b5fd;}
-/* Print mode for Export PDF */
-@media print {
-  body.ads-printing nav,
-  body.ads-printing .sidebar,
-  body.ads-printing .header-bar,
-  body.ads-printing .pillstrip,
-  body.ads-printing #adsPrintBtn,
-  body.ads-printing .ads-accounts { display:none !important; }
-  body.ads-printing .glass-card { break-inside:avoid; box-shadow:none !important; border:1px solid #ccc !important; background:#fff !important; color:#222 !important; }
-  body.ads-printing .section-title { page-break-after:avoid; }
-  body.ads-printing { background:#fff !important; color:#222 !important; }
-  body.ads-printing .kpi-card,
-  body.ads-printing .rec-row,
-  body.ads-printing .cl-card { background:#fff !important; color:#222 !important; }
-}
 .cp-empty{padding:48px;text-align:center;color:var(--sub);font-size:13px;line-height:1.75;}
 .cp-empty strong{color:var(--text);}
 .cp-empty code{background:var(--light);padding:2px 6px;border-radius:5px;font-family:'JetBrains Mono',monospace;font-size:11px;color:#a5b4fc;}
@@ -1145,6 +1129,105 @@ body.module-no-filters .filters{display:none;}
 .lst-features{display:flex;flex-direction:column;gap:7px;margin-top:6px;}
 .lst-feat{display:flex;align-items:center;gap:9px;font-size:11px;color:var(--sub);}
 .lst-feat::before{content:'';width:5px;height:5px;border-radius:50%;background:rgba(245,158,11,0.7);flex-shrink:0;}
+/* Strategy SMP card (Content module) */
+.smp-card{padding:20px;display:flex;flex-direction:column;gap:18px;}
+.smp-head{display:flex;justify-content:space-between;align-items:flex-start;gap:18px;padding-bottom:14px;border-bottom:1px dashed var(--border);flex-wrap:wrap;}
+.smp-head-l{display:flex;flex-direction:column;gap:4px;}
+.smp-head-today{font-size:11px;color:var(--sub);letter-spacing:.4px;}
+.smp-head-today strong{color:var(--text);font-size:13px;letter-spacing:0;}
+.smp-head-plan{font-size:18px;font-weight:700;color:var(--text);line-height:1.3;background:linear-gradient(135deg,#a78bfa,#6366f1);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;}
+.smp-head-r{display:flex;flex-direction:column;gap:6px;align-items:flex-end;}
+.smp-int-label{font-size:9.5px;font-weight:700;color:var(--sub);text-transform:uppercase;letter-spacing:.6px;}
+.smp-int-row{display:flex;gap:4px;flex-wrap:wrap;}
+.smp-int-pill{font-size:10.5px;font-weight:600;padding:5px 11px;border-radius:7px;border:1px solid var(--border);background:var(--light);color:var(--sub);cursor:pointer;font-family:'Inter',sans-serif;transition:var(--transition-fast);}
+.smp-int-pill:hover{border-color:rgba(99,102,241,.4);color:var(--text);}
+.smp-int-pill.active{background:linear-gradient(135deg,rgba(99,102,241,.22),rgba(139,92,246,.14));border-color:rgba(99,102,241,.5);color:#c4b5fd;}
+.smp-section{display:flex;flex-direction:column;gap:10px;}
+.smp-section-title{font-size:11px;font-weight:700;color:var(--sub);text-transform:uppercase;letter-spacing:.5px;}
+.smp-outpf{background:linear-gradient(135deg,rgba(239,68,68,.08),rgba(245,158,11,.06));border:1px solid rgba(245,158,11,.30);border-left:3px solid #ef4444;border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:8px;}
+.smp-outpf-title{font-size:12px;color:var(--text);line-height:1.55;}
+.smp-outpf-row{display:flex;align-items:center;gap:10px;font-size:11.5px;padding:6px 8px;background:rgba(255,255,255,.03);border-radius:6px;}
+.smp-outpf-er{font-weight:700;color:#34d399;min-width:54px;}
+.smp-outpf-name{flex:1;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.smp-outpf-vs{color:var(--sub);font-size:10.5px;}
+.smp-mix-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;}
+.smp-mix-cell{padding:12px;border-radius:10px;background:rgba(255,255,255,.03);border:1px solid var(--border);display:flex;flex-direction:column;gap:4px;}
+.smp-mix-ico{font-size:18px;}
+.smp-mix-label{font-size:10px;color:var(--sub);text-transform:uppercase;letter-spacing:.5px;font-weight:600;}
+.smp-mix-actual{font-size:22px;font-weight:800;color:var(--text);}
+.smp-mix-target{font-size:10.5px;color:var(--sub);}
+.smp-mix-verdict{font-size:10px;font-weight:700;padding:2px 7px;border-radius:5px;align-self:flex-start;letter-spacing:.3px;text-transform:uppercase;margin-top:2px;}
+.smp-mix-verdict.pos{background:rgba(16,185,129,.12);color:#34d399;border:1px solid rgba(16,185,129,.3);}
+.smp-mix-verdict.neu{background:rgba(245,158,11,.12);color:#fbbf24;border:1px solid rgba(245,158,11,.3);}
+.smp-mix-verdict.neg{background:rgba(239,68,68,.12);color:#fca5a5;border:1px solid rgba(239,68,68,.3);}
+.smp-mix-note{font-size:10.5px;color:var(--sub);font-style:italic;}
+.smp-table-wrap{overflow-x:auto;border-radius:10px;border:1px solid var(--border);}
+.smp-table{width:100%;border-collapse:collapse;font-size:11.5px;}
+.smp-table th{background:var(--light);color:var(--sub);font-weight:700;font-size:10px;text-transform:uppercase;letter-spacing:.5px;padding:9px 10px;text-align:left;border-bottom:1px solid var(--border);}
+.smp-table td{padding:9px 10px;border-bottom:1px solid var(--border);color:var(--text);}
+.smp-table tr:last-child td{border-bottom:none;}
+.smp-table tr.smp-today td{background:rgba(99,102,241,.07);}
+.smp-table .smp-day{font-weight:700;color:var(--text);white-space:nowrap;}
+.smp-today-pill{display:inline-block;font-size:8.5px;font-weight:700;padding:1px 6px;border-radius:4px;background:#a78bfa;color:#0b0f1a;margin-left:6px;vertical-align:middle;letter-spacing:.3px;}
+.smp-active-col{background:rgba(167,139,250,.06);color:#c4b5fd !important;font-weight:600;}
+.smp-checks{display:grid;grid-template-columns:1fr 1fr;gap:18px;}
+.smp-check-col{display:flex;flex-direction:column;gap:8px;}
+.smp-check{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:6px;}
+.smp-check li{position:relative;padding:8px 10px 8px 30px;background:rgba(255,255,255,.02);border-radius:7px;font-size:12px;color:var(--text);line-height:1.5;border:1px solid var(--border);}
+.smp-check li::before{content:'';position:absolute;left:10px;top:11px;width:13px;height:13px;border-radius:3px;border:1.6px solid var(--border);background:var(--light);}
+.smp-check-pre li::before{border-color:rgba(99,102,241,.5);}
+.smp-check-post li::before{border-color:rgba(16,185,129,.5);}
+.smp-fmt-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;}
+.smp-fmt{display:flex;gap:10px;align-items:center;padding:10px 12px;background:rgba(255,255,255,.02);border:1px solid var(--border);border-radius:8px;font-size:11.5px;color:var(--text);line-height:1.4;}
+.smp-fmt-ico{font-size:20px;flex-shrink:0;}
+.smp-fmt strong{color:#c4b5fd;}
+@media(max-width:760px){
+  .smp-head{flex-direction:column;align-items:stretch;}
+  .smp-head-r{align-items:flex-start;}
+  .smp-mix-grid{grid-template-columns:1fr;}
+  .smp-checks{grid-template-columns:1fr;}
+}
+/* Live Listening (comments + sentiment) */
+.lst-status{font-size:9px;font-weight:700;padding:2px 7px;border-radius:5px;letter-spacing:.4px;text-transform:uppercase;margin-left:auto;background:rgba(107,114,128,.10);color:#9ca3af;border:1px solid rgba(107,114,128,.25);}
+.lst-status-ok{background:rgba(16,185,129,.10);color:#34d399;border-color:rgba(16,185,129,.25);}
+.lst-status-err{background:rgba(239,68,68,.10);color:#fca5a5;border-color:rgba(239,68,68,.25);}
+.lst-empty{padding:14px;display:flex;flex-direction:column;gap:8px;}
+.lst-empty-title{font-size:12.5px;color:var(--text);font-weight:600;}
+.lst-empty-hint{font-size:11px;color:var(--sub);line-height:1.6;}
+.lst-empty-hint code{background:var(--light);padding:1px 5px;border-radius:4px;font-size:10.5px;color:#a5b4fc;}
+.lst-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;padding:10px 0;border-bottom:1px dashed var(--border);}
+.lst-stats div{display:flex;flex-direction:column;gap:2px;}
+.lst-stats span{font-size:9.5px;color:var(--sub);letter-spacing:.4px;text-transform:uppercase;}
+.lst-stats strong{font-size:15px;color:var(--text);font-weight:700;}
+.lst-src{display:inline-block;font-size:9px;font-weight:700;letter-spacing:.4px;padding:2px 7px;border-radius:5px;margin-left:6px;vertical-align:middle;}
+.lst-src-ai{background:linear-gradient(135deg,rgba(167,139,250,.18),rgba(99,102,241,.10));color:#c4b5fd;border:1px solid rgba(167,139,250,.35);}
+.lst-src-h{background:rgba(251,191,36,.10);color:#fbbf24;border:1px solid rgba(251,191,36,.30);}
+.lst-sent{display:flex;flex-direction:column;gap:8px;padding-top:6px;}
+.lst-sent-head{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:11px;color:var(--sub);}
+.lst-sent-counts{font-size:10px;}
+.lst-sent-bar{display:flex;height:24px;border-radius:6px;overflow:hidden;background:var(--light);}
+.lst-sent-seg{display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.25);transition:width .35s ease;}
+.lst-sent-pos{background:linear-gradient(135deg,#10b981,#059669);}
+.lst-sent-neu{background:linear-gradient(135deg,#6b7280,#4b5563);}
+.lst-sent-neg{background:linear-gradient(135deg,#ef4444,#dc2626);}
+.lst-hint{font-size:10.5px;color:var(--sub);line-height:1.55;padding:8px 10px;background:rgba(99,102,241,.05);border-left:2px solid rgba(99,102,241,.35);border-radius:4px;margin-top:2px;}
+.lst-hint code{background:var(--light);padding:1px 5px;border-radius:4px;font-size:10px;color:#a5b4fc;}
+.lst-section-title{font-size:10.5px;font-weight:700;color:var(--sub);text-transform:uppercase;letter-spacing:.5px;margin-top:8px;padding-top:8px;border-top:1px dashed var(--border);}
+.lst-feed{display:flex;flex-direction:column;gap:8px;max-height:380px;overflow-y:auto;padding-right:4px;}
+.lst-comment{padding:10px 12px;border-radius:8px;background:rgba(255,255,255,.02);border-left:3px solid #6b7280;}
+.lst-c-pos{border-left-color:#10b981;}
+.lst-c-neg{border-left-color:#ef4444;}
+.lst-c-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px;}
+.lst-c-author{font-size:11.5px;font-weight:600;color:var(--text);}
+.lst-c-time{font-size:10px;color:var(--sub);white-space:nowrap;}
+.lst-c-msg{font-size:12px;color:var(--text);line-height:1.5;word-break:break-word;}
+.lst-c-meta{font-size:10px;color:var(--sub);margin-top:5px;}
+.lst-c-meta a{color:#a5b4fc;text-decoration:none;}
+.lst-c-meta a:hover{text-decoration:underline;}
+.lst-toppers{display:flex;flex-wrap:wrap;gap:6px;}
+.lst-topper{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:6px;background:var(--light);border:1px solid var(--border);font-size:11px;}
+.lst-topper-name{color:var(--text);font-weight:500;max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.lst-topper-count{color:var(--sub);font-weight:700;font-size:10px;}
 
 /* ── MINI FOLLOWERS CHART ── */
 .mini-fl-wrap{display:grid;grid-template-columns:1fr 220px;gap:18px;align-items:center;}
@@ -1349,7 +1432,7 @@ body.module-no-filters .filters{display:none;}
       <button class="icon-btn" id="btnExportCSV" title="Deschide modulul Reports pentru export"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>Export CSV</button>
       <a class="social-btn social-btn-wa creator-btn" href="https://wa.me/40752026257" target="_blank" rel="noopener" title="Contact creator pe WhatsApp: +40 752 026 257" aria-label="Contact creator pe WhatsApp"><svg viewBox="0 0 24 24"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg></a>
       <a class="social-btn social-btn-li creator-btn" href="https://www.linkedin.com/in/bataguimihaiflavian/" target="_blank" rel="noopener" title="Contact creator pe LinkedIn" aria-label="Contact creator pe LinkedIn"><svg viewBox="0 0 24 24"><path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 0 1-2.063-2.065 2.062 2.062 0 0 1 2.063-2.063 2.062 2.062 0 0 1 2.063 2.063 2.062 2.062 0 0 1-2.063 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/></svg></a>
-      <a class="social-btn social-btn-bmc creator-btn" href="https://buymeacoffee.com/flavian" target="_blank" rel="noopener" title="Buy me a coffee — susține dezvoltarea" aria-label="Buy me a coffee"><svg viewBox="0 0 24 24"><path d="M20.216 6.415l-.132-.666c-.119-.598-.388-1.163-1.001-1.379-.197-.069-.42-.098-.57-.241-.152-.143-.196-.366-.231-.572-.065-.378-.125-.756-.192-1.133-.057-.325-.102-.69-.25-.987-.195-.4-.597-.634-.996-.788a5.723 5.723 0 0 0-.626-.194c-1-.263-2.05-.36-3.077-.416a25.834 25.834 0 0 0-3.7.062c-.915.083-1.88.184-2.75.5-.318.116-.646.256-.888.501-.297.302-.393.77-.177 1.146.154.267.415.456.692.58.36.162.737.284 1.123.366 1.075.238 2.189.331 3.287.37 1.218.05 2.437.01 3.65-.118.299-.033.598-.073.896-.119.352-.054.578-.513.474-.834-.124-.383-.457-.531-.834-.473-.466.074-.96.108-1.382.146-1.177.08-2.358.082-3.536.006a22.228 22.228 0 0 1-1.157-.107c-.086-.01-.18-.025-.258-.036-.243-.036-.484-.08-.724-.13-.111-.027-.111-.185 0-.212h.005c.277-.06.557-.108.838-.147h.002c.131-.009.263-.032.394-.048a25.076 25.076 0 0 1 3.426-.12c.674.019 1.347.067 2.017.144l.228.031c.267.04.533.088.798.145.392.085.895.113 1.07.542.055.137.08.288.111.431l.319 1.484a.237.237 0 0 1-.199.284h-.003c-.037.006-.075.01-.112.015a36.704 36.704 0 0 1-4.743.295 37.059 37.059 0 0 1-4.699-.304c-.14-.017-.293-.042-.417-.06-.326-.048-.649-.108-.973-.161-.393-.065-.768-.032-1.123.161-.29.16-.527.404-.675.701-.154.316-.199.66-.267 1-.069.34-.176.707-.135 1.056.087.753.613 1.365 1.37 1.502a39.69 39.69 0 0 0 11.343.376.483.483 0 0 1 .535.53l-.071.697-1.018 9.907c-.041.41-.047.832-.125 1.237-.122.637-.553 1.028-1.182 1.171-.577.131-1.165.2-1.756.205-.656.004-1.31-.025-1.966-.022-.699.004-1.556-.06-2.095-.58-.475-.458-.54-1.174-.605-1.793l-.731-7.013-.322-3.094c-.037-.351-.286-.695-.678-.678-.336.015-.718.3-.678.679l.228 2.185.949 9.112c.147 1.344 1.174 2.068 2.446 2.272.742.12 1.503.144 2.257.156.966.016 1.942.053 2.892-.122 1.408-.258 2.465-1.198 2.616-2.657.34-3.332.683-6.663 1.024-9.995l.215-2.087a.484.484 0 0 1 .39-.426c.402-.078.787-.212 1.074-.518.455-.488.546-1.124.385-1.766zm-1.478.772c-.145.137-.363.201-.578.233-2.416.359-4.866.54-7.308.46-1.748-.06-3.477-.254-5.207-.498-.17-.024-.353-.055-.47-.18-.22-.236-.111-.71-.054-.995.052-.26.152-.609.463-.646.484-.057 1.046.148 1.526.22.577.088 1.156.159 1.737.212 2.48.226 5.002.19 7.472-.14.45-.06.899-.13 1.345-.21.399-.072.84-.206 1.08.206.166.281.188.657.162.974a.544.544 0 0 1-.169.364zm-6.159 3.9c-.862.37-1.84.788-3.109.788a5.884 5.884 0 0 1-1.569-.217l.877 9.004c.065.78.717 1.38 1.5 1.38 0 0 1.243.065 1.658.065.447 0 1.786-.065 1.786-.065.783 0 1.434-.6 1.499-1.38l.94-9.95a3.996 3.996 0 0 0-1.322-.238c-.826 0-1.491.284-2.26.613z"/></svg></a>
+      <a class="social-btn social-btn-bmc creator-btn" href="https://buymeacoffee.com/supportsmp" target="_blank" rel="noopener" title="Buy me a coffee" aria-label="Buy me a coffee"><svg viewBox="0 0 24 24"><path d="M20.216 6.415l-.132-.666c-.119-.598-.388-1.163-1.001-1.379-.197-.069-.42-.098-.57-.241-.152-.143-.196-.366-.231-.572-.065-.378-.125-.756-.192-1.133-.057-.325-.102-.69-.25-.987-.195-.4-.597-.634-.996-.788a5.723 5.723 0 0 0-.626-.194c-1-.263-2.05-.36-3.077-.416a25.834 25.834 0 0 0-3.7.062c-.915.083-1.88.184-2.75.5-.318.116-.646.256-.888.501-.297.302-.393.77-.177 1.146.154.267.415.456.692.58.36.162.737.284 1.123.366 1.075.238 2.189.331 3.287.37 1.218.05 2.437.01 3.65-.118.299-.033.598-.073.896-.119.352-.054.578-.513.474-.834-.124-.383-.457-.531-.834-.473-.466.074-.96.108-1.382.146-1.177.08-2.358.082-3.536.006a22.228 22.228 0 0 1-1.157-.107c-.086-.01-.18-.025-.258-.036-.243-.036-.484-.08-.724-.13-.111-.027-.111-.185 0-.212h.005c.277-.06.557-.108.838-.147h.002c.131-.009.263-.032.394-.048a25.076 25.076 0 0 1 3.426-.12c.674.019 1.347.067 2.017.144l.228.031c.267.04.533.088.798.145.392.085.895.113 1.07.542.055.137.08.288.111.431l.319 1.484a.237.237 0 0 1-.199.284h-.003c-.037.006-.075.01-.112.015a36.704 36.704 0 0 1-4.743.295 37.059 37.059 0 0 1-4.699-.304c-.14-.017-.293-.042-.417-.06-.326-.048-.649-.108-.973-.161-.393-.065-.768-.032-1.123.161-.29.16-.527.404-.675.701-.154.316-.199.66-.267 1-.069.34-.176.707-.135 1.056.087.753.613 1.365 1.37 1.502a39.69 39.69 0 0 0 11.343.376.483.483 0 0 1 .535.53l-.071.697-1.018 9.907c-.041.41-.047.832-.125 1.237-.122.637-.553 1.028-1.182 1.171-.577.131-1.165.2-1.756.205-.656.004-1.31-.025-1.966-.022-.699.004-1.556-.06-2.095-.58-.475-.458-.54-1.174-.605-1.793l-.731-7.013-.322-3.094c-.037-.351-.286-.695-.678-.678-.336.015-.718.3-.678.679l.228 2.185.949 9.112c.147 1.344 1.174 2.068 2.446 2.272.742.12 1.503.144 2.257.156.966.016 1.942.053 2.892-.122 1.408-.258 2.465-1.198 2.616-2.657.34-3.332.683-6.663 1.024-9.995l.215-2.087a.484.484 0 0 1 .39-.426c.402-.078.787-.212 1.074-.518.455-.488.546-1.124.385-1.766zm-1.478.772c-.145.137-.363.201-.578.233-2.416.359-4.866.54-7.308.46-1.748-.06-3.477-.254-5.207-.498-.17-.024-.353-.055-.47-.18-.22-.236-.111-.71-.054-.995.052-.26.152-.609.463-.646.484-.057 1.046.148 1.526.22.577.088 1.156.159 1.737.212 2.48.226 5.002.19 7.472-.14.45-.06.899-.13 1.345-.21.399-.072.84-.206 1.08.206.166.281.188.657.162.974a.544.544 0 0 1-.169.364zm-6.159 3.9c-.862.37-1.84.788-3.109.788a5.884 5.884 0 0 1-1.569-.217l.877 9.004c.065.78.717 1.38 1.5 1.38 0 0 1.243.065 1.658.065.447 0 1.786-.065 1.786-.065.783 0 1.434-.6 1.499-1.38l.94-9.95a3.996 3.996 0 0 0-1.322-.238c-.826 0-1.491.284-2.26.613z"/></svg></a>
       <button class="bug-btn" id="btnBugReport" title="Raportează un bug" aria-label="Raportează un bug">
         <svg viewBox="0 0 24 24"><path d="M8 2l1.88 1.88"/><path d="M14.12 3.88L16 2"/><path d="M9 7.13v-1a3.003 3.003 0 0 1 6 0v1"/><path d="M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6z"/><path d="M12 20v-9"/><path d="M6.53 9C4.6 8.8 3 7.1 3 5"/><path d="M6 13H2"/><path d="M3 21c0-2.1 1.7-3.9 3.8-4"/><path d="M20.97 5c0 2.1-1.6 3.8-3.5 4"/><path d="M22 13h-4"/><path d="M17.2 17c2.1.1 3.8 1.9 3.8 4"/></svg>
       </button>
@@ -1465,11 +1548,11 @@ function fmt(n){if(!n||isNaN(n))return'0';return Number(n).toLocaleString('ro-RO
 function getFilters(){var ds=document.getElementById('dateStart').value||'';var de=document.getElementById('dateEnd').value||'';return{dateStart:ds,dateEnd:de};}
 
 /* ── RANGE CALENDAR PICKER (redesigned) ──
-   - Dual-month view + preset sidebar
-   - Draft state: clicks don't fire loadData until user presses Apply (or picks a preset)
-   - Type DD/MM/YYYY - DD/MM/YYYY directly into the field
-   - Future dates beyond DB_LAST_DATE are disabled
-   - Range persisted per client via localStorage
+  - Dual-month view + preset sidebar
+  - Draft state: clicks don't fire loadData until user presses Apply (or picks a preset)
+  - Type DD/MM/YYYY - DD/MM/YYYY directly into the field
+  - Future dates beyond DB_LAST_DATE are disabled
+  - Range persisted per client via localStorage
 */
 (function(){
   var MN_RO=['Ianuarie','Februarie','Martie','Aprilie','Mai','Iunie','Iulie','August','Septembrie','Octombrie','Noiembrie','Decembrie'];
@@ -1964,14 +2047,14 @@ function getFilters(){var ds=document.getElementById('dateStart').value||'';var 
 function _token(){return localStorage.getItem('dash_token')||'';}
 
 // Fire-and-forget UI event audit. The backend whitelists `action`, so an
-// unknown string is silently dropped — but to avoid noise, only call this
+// unknown string is silently dropped - but to avoid noise, only call this
 // for discrete user actions (clicks, state changes), never for hover /
 // mousemove / keystroke events.
 function _audit(action, details){
   try {
     if(typeof google === 'undefined' || !google.script || !google.script.run) return;
     var token = _token();
-    if(!token) return;          // not logged in yet — skip silently
+    if(!token) return;          // not logged in yet - skip silently
     var ctx = {
       client:   window.ACTIVE_CLIENT || '',
       platform: window.ACTIVE_PLATFORM || '',
@@ -1982,7 +2065,7 @@ function _audit(action, details){
     };
     google.script.run
       .withSuccessHandler(function(){})
-      .withFailureHandler(function(){})    // silent on failure — audit is best-effort
+      .withFailureHandler(function(){})    // silent on failure - audit is best-effort
       .logUiEvent(token, action, details == null ? '' : String(details), ctx);
   } catch(_) {}
 }
@@ -2053,7 +2136,7 @@ var MODULES=[
   {id:'integrations',label:'Integrations',icon:'<svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>', badge:'Soon'}
 ];
 // Ads has its own dedicated endpoint (getAdsForClient) so it stays out
-// of getDashboardData but still loads live data — not a STATIC module.
+// of getDashboardData but still loads live data - not a STATIC module.
 var STATIC_MODULES={goals:1,reports:1,integrations:1};
 
 function renderModuleTabs(){
@@ -2078,7 +2161,7 @@ function selectModule(id){
   if(STATIC_MODULES[id]){renderActiveModule(null);}
   else if(id==='ads'){
     // Ads has its own Marketing-API endpoint and doesn't ride on
-    // getDashboardData — render directly; the renderer kicks off its
+    // getDashboardData - render directly; the renderer kicks off its
     // own RPC against the dashboard's current date filters.
     renderActiveModule(null);
   }
@@ -2153,7 +2236,7 @@ function renderClientPicker(){
       return (sources.fb && sources.fb[k]) || (sources.ig && sources.ig[k]);
     });
     var adsOnlyChip = (!anyOrganic && (sources.fb && sources.fb.ads))
-      ? '<span class="cp-tag-ads" title="Doar Ads — niciun export de conținut sau follower data pentru acest client">Ads only</span>'
+      ? '<span class="cp-tag-ads" title="Doar Ads - niciun export de conținut sau follower data pentru acest client">Ads only</span>'
       : '';
     return '<div class="cp-card" data-client-id="'+_esc(c.id)+'">'+
              '<div class="cp-name">'+_esc(c.name)+'</div>'+
@@ -2242,7 +2325,7 @@ function loadData(){
     console.warn('[loadData] aborted - no ACTIVE_CLIENT');
     return;
   }
-  // Ads module has its own endpoint — don't fetch the full dashboard
+  // Ads module has its own endpoint - don't fetch the full dashboard
   // payload when the operator is on Ads and just adjusts dates.
   if(ACTIVE_MODULE==='ads'){
     renderAdsModule();
@@ -2394,7 +2477,7 @@ function _repositionDbPopover(){
   pop.style.top = (r.bottom + 8) + 'px';
   pop.style.left = left + 'px';
 }
-// Throttle reposition via requestAnimationFrame — scroll-capture fires
+// Throttle reposition via requestAnimationFrame - scroll-capture fires
 // for every nested scroller, and the popover only cares about the final
 // position per frame.
 var _reposRaf = 0;
@@ -2555,9 +2638,251 @@ function renderCadence(c){
     '<div class="cad-stat"><div class="cad-stat-label">Consistență</div><div style="display:flex;align-items:center;gap:10px;"><div class="cad-stat-val">'+(c.consistencyScore||0)+'</div><div class="cad-grade '+gCls+'">'+grade+'</div></div><div class="cad-stat-sub">scor 0-100</div></div>';
 }
 
+// ── Strategy SMP card ──────────────────────────────────
+// Coaching card based on SMP's "Instagram cheat codes" posting cadence.
+// Four intensity levels (basic / moderate / growth / maximum); the
+// selector persists in localStorage so the operator's preference
+// survives reloads. The card surfaces:
+//   - Today's recommended plan (per the active intensity)
+//   - Outperformer detection from data.top10 (any post with ER > 1.5x
+//     the median is flagged - rule: next day, NO feed, use trial reels)
+//   - Format-mix audit (data.byType vs the recommended distribution)
+//   - Pre / post posting checklists
+//   - Content format purpose guide
+//
+// The card is a pure-frontend renderer over the same `data` payload the
+// rest of the Content module uses - no extra RPC.
+var SMP_SCHEDULE = {
+  monday:    { basic:'1 feed post',                    moderate:'1 feed post + 2 trial reels',          growth:'2 feed posts + 2 trial reels',           maximum:'2 feed posts + 1 reel + 3 trial reels' },
+  tuesday:   { basic:'2 trial reels',                  moderate:'1 feed post',                          growth:'1 feed post + 1 reel + 2 trial reels',   maximum:'2 feed posts + 1 reel + 3 trial reels' },
+  wednesday: { basic:'1 feed post',                    moderate:'1 reel + 2 trial reels',               growth:'2 feed posts + 2 trial reels',           maximum:'2 feed posts + 1 reel + 3 trial reels' },
+  thursday:  { basic:'2 trial reels',                  moderate:'1 feed post',                          growth:'1 feed post + 2 trial reels',            maximum:'2 feed posts + 1 reel + 3 trial reels' },
+  friday:    { basic:'1 feed post',                    moderate:'1 feed post + 3 trial reels',          growth:'2 feed posts + 1 reel + 2 trial reels',  maximum:'2 feed posts + 1 reel + 3 trial reels' },
+  saturday:  { basic:'pauză',                          moderate:'pauză',                                growth:'1 feed post + 2 trial reels',            maximum:'2 feed posts + 1 reel + 3 trial reels' },
+  sunday:    { basic:'pauză',                          moderate:'1 feed post + 1 trial reel',           growth:'2 feed posts + 2 trial reels',           maximum:'2 feed posts + 1 reel + 3 trial reels' }
+};
+var SMP_INTENSITY_LABEL = { basic:'Basic', moderate:'Moderat', growth:'Growth focused', maximum:'Maximum growth' };
+var SMP_DAY_LABEL_RO    = { monday:'Luni', tuesday:'Marți', wednesday:'Miercuri', thursday:'Joi', friday:'Vineri', saturday:'Sâmbătă', sunday:'Duminică' };
+var SMP_DAY_ORDER       = ['monday','tuesday','wednesday','thursday','friday','saturday','sunday'];
+// Weekly target counts derived from the schedule above - used for the
+// "actual vs recommended" cadence audit. Numbers are total per format
+// across the 7-day window for each intensity.
+var SMP_WEEKLY_TARGETS = {
+  basic:   { feed:5, reel:0, carousel:0, trial:4 },
+  moderate:{ feed:5, reel:1, carousel:0, trial:8 },
+  growth:  { feed:11,reel:2, carousel:0, trial:14 },
+  maximum: { feed:14,reel:7, carousel:0, trial:21 }
+};
+
+function _smpDayKey(d){
+  var keys=['sunday','monday','tuesday','wednesday','thursday','friday','saturday'];
+  return keys[(d||new Date()).getDay()];
+}
+
+function _smpClassifyType(t){
+  // Map the dashboard's post-type labels onto SMP's four format buckets.
+  // The actual `byType.type` strings come from the data sheet so this
+  // mapping is fuzzy on purpose - we lowercase + substring-match.
+  var s = String(t||'').toLowerCase();
+  if (s.indexOf('trial') >= 0)               return 'trial';
+  if (s.indexOf('reel') >= 0 || s === 'igtv') return 'reel';
+  if (s.indexOf('carousel') >= 0 || s.indexOf('album') >= 0) return 'carousel';
+  if (s.indexOf('story') >= 0)               return 'story';
+  if (s.indexOf('feed') >= 0 || s.indexOf('photo') >= 0 || s.indexOf('image') >= 0 || s.indexOf('post') >= 0 || s.indexOf('status') >= 0 || s.indexOf('link') >= 0) return 'feed';
+  return 'other';
+}
+
+function _strategySmpCard(data){
+  // Active intensity (persisted in localStorage; default = growth).
+  var intensity;
+  try { intensity = localStorage.getItem('smp_intensity') || 'growth'; } catch(_){ intensity = 'growth'; }
+  if (!SMP_WEEKLY_TARGETS[intensity]) intensity = 'growth';
+
+  var todayKey = _smpDayKey(new Date());
+  var todayPlan = (SMP_SCHEDULE[todayKey] || {})[intensity] || '-';
+
+  // ── Outperformer detection ─────────────────────────────
+  // Take ER values from the top-10 (and worstPost / bestPost) - flag
+  // any post with ER > 1.5x the median as a winner. SMP's rule: don't
+  // post to feed the next day - use trial reels to compound the lift.
+  var posts = (data.top10 || []).filter(function(p){ return Number(p.engagementRate) > 0; });
+  var ers = posts.map(function(p){ return Number(p.engagementRate)||0; }).sort(function(a,b){return a-b;});
+  var median = ers.length ? ers[Math.floor(ers.length/2)] : 0;
+  var outperformers = posts.filter(function(p){
+    return median > 0 && Number(p.engagementRate) > median * 1.5;
+  }).slice(0, 4);
+
+  // ── Format mix audit ───────────────────────────────────
+  // Count posts per format bucket from data.byType (which has `count`
+  // per type) and compare against the weekly target for the active
+  // intensity. The period might be longer than a week, so we scale
+  // the target by approximate weeks-in-period.
+  var byType = data.byType || [];
+  var bucketCounts = { feed:0, reel:0, carousel:0, trial:0, story:0, other:0 };
+  byType.forEach(function(t){
+    var b = _smpClassifyType(t.type);
+    bucketCounts[b] += (Number(t.count)||0);
+  });
+  // Estimate the number of weeks in the data window: count posts and
+  // divide by avg-posts-per-week so we don't claim a 30-day-period
+  // ratio against a single-week target. Falls back to 4 weeks if we
+  // can't infer.
+  var totalPosts = (bucketCounts.feed + bucketCounts.reel + bucketCounts.carousel + bucketCounts.trial + bucketCounts.story);
+  var weeksEstimate = Math.max(1, Math.round(totalPosts / 5));
+  var target = SMP_WEEKLY_TARGETS[intensity];
+  var scaledTarget = {
+    feed:  target.feed  * weeksEstimate,
+    reel:  target.reel  * weeksEstimate,
+    trial: target.trial * weeksEstimate
+  };
+  function _smpGap(actual, recommended){
+    if (recommended === 0) return { label: (actual>0?'extra ':''), cls: actual>0?'pos':'neu', delta: actual };
+    if (actual >= recommended) return { label:'în țintă', cls:'pos', delta: actual-recommended };
+    var pct = Math.round((actual/recommended)*100);
+    return { label: (pct<50?'sub țintă':'aproape'), cls:(pct<50?'neg':'neu'), delta: actual-recommended };
+  }
+
+  // ── HTML ─────────────────────────────────────────────
+  function _ico(t){
+    return { feed:'📌', reel:'🎬', carousel:'📚', trial:'🆕', story:'📖' }[t] || '•';
+  }
+  var intensityPicker = ['basic','moderate','growth','maximum'].map(function(k){
+    return '<button type="button" class="smp-int-pill'+(k===intensity?' active':'')+'" data-int="'+k+'">'+_esc(SMP_INTENSITY_LABEL[k])+'</button>';
+  }).join('');
+
+  var scheduleRows = SMP_DAY_ORDER.map(function(d){
+    var row = SMP_SCHEDULE[d];
+    var isToday = d === todayKey;
+    return '<tr'+(isToday?' class="smp-today"':'')+'>'+
+      '<td class="smp-day">'+_esc(SMP_DAY_LABEL_RO[d])+(isToday?'<span class="smp-today-pill">azi</span>':'')+'</td>'+
+      '<td'+(intensity==='basic'?' class="smp-active-col"':'')+'>'+_esc(row.basic)+'</td>'+
+      '<td'+(intensity==='moderate'?' class="smp-active-col"':'')+'>'+_esc(row.moderate)+'</td>'+
+      '<td'+(intensity==='growth'?' class="smp-active-col"':'')+'>'+_esc(row.growth)+'</td>'+
+      '<td'+(intensity==='maximum'?' class="smp-active-col"':'')+'>'+_esc(row.maximum)+'</td>'+
+    '</tr>';
+  }).join('');
+
+  var outperformerBlock = '';
+  if(outperformers.length){
+    outperformerBlock =
+      '<div class="smp-outpf">'+
+        '<div class="smp-outpf-title">🔥 '+outperformers.length+' postări outperforming - regulă SMP: <strong>nu posta pe feed în ziua următoare</strong>, folosește <strong>trial reels</strong> ca să prinzi audiența nouă atrasă de winner.</div>'+
+        outperformers.map(function(p){
+          return '<div class="smp-outpf-row">'+
+            '<span class="smp-outpf-er">'+(Number(p.engagementRate)||0).toFixed(2)+'%</span>'+
+            '<span class="smp-outpf-name" title="'+_esc(p.descriere||'')+'">'+_esc((p.descriere||p.pagina||'').substring(0,70))+'</span>'+
+            '<span class="smp-outpf-vs">vs ER median '+median.toFixed(2)+'%</span>'+
+          '</div>';
+        }).join('')+
+      '</div>';
+  }
+
+  var bucketAudit = ['feed','reel','trial'].map(function(b){
+    var actual = bucketCounts[b];
+    var rec    = scaledTarget[b];
+    var g      = _smpGap(actual, rec);
+    return '<div class="smp-mix-cell">'+
+      '<div class="smp-mix-ico">'+_ico(b)+'</div>'+
+      '<div class="smp-mix-label">'+(b==='trial'?'Trial reels':(b==='feed'?'Feed posts':'Reels'))+'</div>'+
+      '<div class="smp-mix-actual">'+actual+'</div>'+
+      '<div class="smp-mix-target">țintă: '+rec+'</div>'+
+      '<div class="smp-mix-verdict '+g.cls+'">'+_esc(g.label)+'</div>'+
+    '</div>';
+  }).join('');
+
+  var preList = [
+    'Hook puternic în primele 2 secunde',
+    'CTA clar - ce vrei să facă viewer-ul?',
+    'Engagement cu alți creatori azi',
+    'Branding consistent (font, paletă, ton)',
+    'SEO keywords în caption + alt-text'
+  ];
+  var postList = [
+    'Share postarea la story + în afara Instagram',
+    '10 min de comentat pe alte conturi',
+    'Like la comentariile postărilor anterioare',
+    'Reply DM-uri + start conversation cu lead-uri'
+  ];
+  function _checklist(items, cls){
+    return '<ul class="smp-check '+cls+'">'+
+      items.map(function(i){ return '<li>'+_esc(i)+'</li>'; }).join('')+
+    '</ul>';
+  }
+
+  var formatGuide =
+    '<div class="smp-fmt-grid">'+
+      '<div class="smp-fmt"><div class="smp-fmt-ico">🎬</div><div><strong>Reel</strong> - reach (followers + non-followers)</div></div>'+
+      '<div class="smp-fmt"><div class="smp-fmt-ico">📚</div><div><strong>Carousel</strong> - viewer → follower</div></div>'+
+      '<div class="smp-fmt"><div class="smp-fmt-ico">📌</div><div><strong>Feed Post</strong> - update-uri importante</div></div>'+
+      '<div class="smp-fmt"><div class="smp-fmt-ico">🆕</div><div><strong>Trial Reel</strong> - reach pe non-followers</div></div>'+
+      '<div class="smp-fmt"><div class="smp-fmt-ico">📖</div><div><strong>Story</strong> - engagement + trust de followers</div></div>'+
+    '</div>';
+
+  var html =
+    '<div><div class="section-title">🎯 Strategie SMP - coaching automat</div>'+
+      '<div class="glass-card smp-card">'+
+        '<div class="smp-head">'+
+          '<div class="smp-head-l">'+
+            '<div class="smp-head-today">Azi: <strong>'+_esc(SMP_DAY_LABEL_RO[todayKey])+'</strong></div>'+
+            '<div class="smp-head-plan">'+_esc(todayPlan)+'</div>'+
+          '</div>'+
+          '<div class="smp-head-r">'+
+            '<div class="smp-int-label">Intensitate</div>'+
+            '<div class="smp-int-row">'+intensityPicker+'</div>'+
+          '</div>'+
+        '</div>'+
+        outperformerBlock+
+        '<div class="smp-section">'+
+          '<div class="smp-section-title">Audit cadență (ce ai postat vs țintă SMP)</div>'+
+          '<div class="smp-mix-grid">'+bucketAudit+'</div>'+
+          '<div class="smp-mix-note">Țintele sunt scalate pentru ~'+weeksEstimate+' săptămâni (perioada selectată).</div>'+
+        '</div>'+
+        '<div class="smp-section">'+
+          '<div class="smp-section-title">Programul săptămânal SMP</div>'+
+          '<div class="smp-table-wrap"><table class="smp-table">'+
+            '<thead><tr><th>Zi</th><th'+(intensity==='basic'?' class="smp-active-col"':'')+'>Basic</th><th'+(intensity==='moderate'?' class="smp-active-col"':'')+'>Moderat</th><th'+(intensity==='growth'?' class="smp-active-col"':'')+'>Growth focused</th><th'+(intensity==='maximum'?' class="smp-active-col"':'')+'>Maximum growth</th></tr></thead>'+
+            '<tbody>'+scheduleRows+'</tbody>'+
+          '</table></div>'+
+        '</div>'+
+        '<div class="smp-section smp-checks">'+
+          '<div class="smp-check-col">'+
+            '<div class="smp-section-title">Înainte să postezi</div>'+
+            _checklist(preList,'smp-check-pre')+
+          '</div>'+
+          '<div class="smp-check-col">'+
+            '<div class="smp-section-title">După ce ai postat</div>'+
+            _checklist(postList,'smp-check-post')+
+          '</div>'+
+        '</div>'+
+        '<div class="smp-section">'+
+          '<div class="smp-section-title">Scopul formatelor</div>'+
+          formatGuide+
+        '</div>'+
+      '</div>'+
+    '</div>';
+
+  // Wire intensity picker AFTER the parent innerHTML lands. The card
+  // is part of a larger innerHTML assignment in renderContentModule,
+  // so we use a microtask to attach listeners once the DOM is up.
+  setTimeout(function(){
+    document.querySelectorAll('.smp-int-pill').forEach(function(btn){
+      btn.addEventListener('click', function(){
+        var k = btn.getAttribute('data-int');
+        try { localStorage.setItem('smp_intensity', k); } catch(_){}
+        // Re-render the whole content module so plan / scaled targets
+        // / highlighted column refresh consistently. CURRENT_DATA was
+        // set in renderDashboard.
+        if (typeof CURRENT_DATA !== 'undefined' && CURRENT_DATA) renderContentModule(CURRENT_DATA);
+      });
+    });
+  }, 0);
+
+  return html;
+}
+
 function renderContentModule(data){
   var isIg=data.platform==='ig';
-  // Top 10 by Reach — column 6 is "Clicks" for FB and "Saves" for IG.
+  // Top 10 by Reach - column 6 is "Clicks" for FB and "Saves" for IG.
   var top10Html=data.top10.map(function(p,i){
     var midMetric = isIg
       ? (p.saves?fmt(p.saves):'-')
@@ -2584,6 +2909,7 @@ function renderContentModule(data){
   document.getElementById('mainContent').innerHTML=
     renderSummaryCard(data)+
     _kpiBlock(data)+
+    _strategySmpCard(data)+
     '<div><div class="section-title">📈 Trend Urmăritori (perioada selectată)</div><div class="glass-card" id="miniFollowersWrap"></div></div>'+
     '<div class="bw-grid">'+_bwCardHtml(data.bestPost,'best')+_bwCardHtml(data.worstPost,'worst')+'</div>'+
     '<div class="two-col">'+
@@ -2702,17 +3028,146 @@ function renderTopics(t){
       '<div class="tag-meta"><div class="tag-meta-label">Hashtag-uri unice</div><div class="tag-meta-val">'+unique+'</div></div>'+
       '<div class="tag-meta"><div class="tag-meta-label">% fără hashtag</div><div class="tag-meta-val">'+withoutPct+'%</div></div>'+
     '</div>'+
-    '<div class="lst-card">'+
-      '<div class="lst-hdr"><div class="lst-icon">👂</div><div class="lst-title">Listening extern</div><span class="lst-pill">Soon</span></div>'+
-      '<div class="lst-body">Această secțiune analizează doar conținutul propriu al paginii. Pentru a urmări <strong>menționări externe</strong>, <strong>sentiment</strong> și <strong>discuții despre brand</strong> în afara paginii, e nevoie de:</div>'+
-      '<div class="lst-features">'+
-        '<div class="lst-feat">Meta Graph API + Page Access Token (pentru comentarii și menționări)</div>'+
-        '<div class="lst-feat">Sentiment AI (Gemini / Claude) aplicat pe comentarii</div>'+
-        '<div class="lst-feat">Mentions provider (Talkwalker, Brandwatch, Mention.com)</div>'+
+    // Listening card - heavy lifting is done by the asynchronous
+    // _loadListening() call below. We render a placeholder shell here
+    // so the layout doesn't jump when comments come in.
+    '<div class="lst-card" id="lstCard">'+
+      '<div class="lst-hdr">'+
+        '<div class="lst-icon">👂</div>'+
+        '<div class="lst-title">Listening (comentarii live)</div>'+
+        '<span class="lst-status" id="lstStatus">se încarcă...</span>'+
       '</div>'+
+      '<div class="lst-body" id="lstBody"><div class="empty" style="padding:14px;font-size:11.5px">Pornesc apelul către Meta Graph API pentru a citi comentariile din perioada selectată...</div></div>'+
     '</div>';
 
   wrap.innerHTML='<div class="topics-grid"><div>'+leftHtml+'</div><div>'+rightHtml+'</div></div>';
+
+  // Fire the listening RPC after the topics card is in the DOM. The
+  // call is heavy (Graph API + optional Claude classification) so we
+  // don't block hashtags rendering on it.
+  _loadListening();
+}
+
+// ── Listening section RPC + render ─────────────────────────
+// Lives outside renderTopics so it can be re-invoked independently
+// (e.g. if we later add a "refresh comments" button on the card).
+function _loadListening(){
+  var card = document.getElementById('lstCard');
+  if(!card) return;
+  var f = (typeof getFilters === 'function') ? getFilters() : {};
+  google.script.run
+    .withSuccessHandler(_paintListening)
+    .withFailureHandler(function(err){
+      _paintListening({ configured:false, reason:'rpc-error', error: err && err.message ? err.message : String(err) });
+    })
+    .getListeningForClient(_token(), ACTIVE_CLIENT, ACTIVE_PLATFORM, f);
+}
+
+function _paintListening(res){
+  var body = document.getElementById('lstBody');
+  var status = document.getElementById('lstStatus');
+  if(!body) return;
+  function setStatus(label, kind){
+    if(!status) return;
+    status.textContent = label;
+    status.className = 'lst-status lst-status-' + (kind||'neutral');
+  }
+  if(!res || res.configured === false){
+    var msg, hint;
+    switch(res && res.reason){
+      case 'no-page-id':
+        msg = 'Clientul nu are <code>pageId</code> setat.';
+        hint = 'Adaugă <code>pageId</code> în intrarea din proprietatea <code>CLIENTS</code> pentru a debloca citirea comentariilor.';
+        break;
+      case 'no-token':
+        msg = 'Token-ul Meta nu este setat.';
+        hint = 'Setează <code>META_SYSTEM_TOKEN</code> în Script Properties.';
+        break;
+      case 'api-error':
+        msg = 'Meta Graph API a returnat eroare.';
+        hint = 'Asigură-te că System User-ul are pe pagină scope-urile <code>pages_read_engagement</code> + <code>pages_read_user_content</code>.' + (res.error ? '<br><br>Detaliu: <code>'+_esc(res.error)+'</code>' : '');
+        break;
+      case 'rpc-error':
+        msg = 'Eroare la apelul backend.';
+        hint = res.error ? ('Detaliu: <code>'+_esc(res.error)+'</code>') : '';
+        break;
+      default:
+        msg = 'Listening nu este disponibil pentru acest client / perioadă.';
+        hint = res && res.reason ? ('Reason: <code>'+_esc(res.reason)+'</code>') : '';
+    }
+    setStatus('indisponibil', 'err');
+    body.innerHTML =
+      '<div class="lst-empty">'+
+        '<div class="lst-empty-title">'+msg+'</div>'+
+        (hint ? '<div class="lst-empty-hint">'+hint+'</div>' : '')+
+      '</div>';
+    return;
+  }
+  var t = res.totals || {};
+  var s = res.sentiment || { positive:0, neutral:0, negative:0, source:'heuristic' };
+  var total = (s.positive||0) + (s.neutral||0) + (s.negative||0);
+  var pctP = total ? Math.round(s.positive/total*100) : 0;
+  var pctN = total ? Math.round(s.negative/total*100) : 0;
+  var pctNu= total ? (100 - pctP - pctN) : 0;
+  var sourceBadge = s.source === 'ai'
+    ? '<span class="lst-src lst-src-ai">🧠 AI</span>'
+    : '<span class="lst-src lst-src-h">⚙ Heuristic</span>';
+  setStatus(t.totalComments + ' comentarii · ' + t.postsScanned + ' postări', 'ok');
+
+  var metrics =
+    '<div class="lst-stats">'+
+      '<div><span>Comentarii</span><strong>'+fmt(t.totalComments)+'</strong></div>'+
+      '<div><span>Postări analizate</span><strong>'+fmt(t.postsScanned)+'</strong></div>'+
+      '<div><span>Comentatori unici</span><strong>'+fmt(t.uniqueCommenters)+'</strong></div>'+
+      '<div><span>Avg / postare</span><strong>'+(Number(t.avgCommentsPerPost)||0).toFixed(1)+'</strong></div>'+
+    '</div>';
+
+  var sentBar =
+    '<div class="lst-sent">'+
+      '<div class="lst-sent-head"><span>Sentiment '+sourceBadge+'</span><span class="lst-sent-counts">'+s.positive+' pozitive · '+s.neutral+' neutre · '+s.negative+' negative</span></div>'+
+      (total > 0
+        ? '<div class="lst-sent-bar">'+
+            (pctP>0?'<div class="lst-sent-seg lst-sent-pos" style="width:'+pctP+'%" title="'+pctP+'% pozitive">'+(pctP>=10?pctP+'%':'')+'</div>':'')+
+            (pctNu>0?'<div class="lst-sent-seg lst-sent-neu" style="width:'+pctNu+'%" title="'+pctNu+'% neutre">'+(pctNu>=10?pctNu+'%':'')+'</div>':'')+
+            (pctN>0?'<div class="lst-sent-seg lst-sent-neg" style="width:'+pctN+'%" title="'+pctN+'% negative">'+(pctN>=10?pctN+'%':'')+'</div>':'')+
+          '</div>'
+        : '<div class="empty" style="padding:8px;font-size:11px">Niciun comentariu în perioada selectată.</div>')+
+      (s.source === 'heuristic' && total > 0
+        ? '<div class="lst-hint">Clasificare heuristică (dicționar RO/EN). Adaugă <code>ANTHROPIC_API_KEY</code> în Script Properties pentru clasificare Claude - gestionează ironie, context și emoji corect.</div>'
+        : '')+
+    '</div>';
+
+  var recent = (res.recentComments || []).slice(0, 10);
+  var feed = recent.length
+    ? '<div class="lst-section-title">Comentarii recente</div><div class="lst-feed">'+
+        recent.map(function(c){
+          var sentClass = c.sentiment === 'positive' ? 'pos' : (c.sentiment === 'negative' ? 'neg' : 'neu');
+          var dt = '';
+          try { var d = new Date(c.createdTime); dt = d.toLocaleString('ro-RO', { day:'2-digit', month:'short', hour:'2-digit', minute:'2-digit' }); } catch(_){}
+          return '<div class="lst-comment lst-c-'+sentClass+'">'+
+            '<div class="lst-c-head"><span class="lst-c-author">'+_esc(c.fromName||'Anonim')+'</span><span class="lst-c-time">'+_esc(dt)+'</span></div>'+
+            '<div class="lst-c-msg">'+_esc((c.message||'').substring(0,240))+(c.message&&c.message.length>240?'…':'')+'</div>'+
+            (c.likeCount > 0 || c.postPermalink
+              ? '<div class="lst-c-meta">'+(c.likeCount>0?(c.likeCount+' like'+(c.likeCount>1?'-uri':'')):'')+(c.likeCount>0 && c.postPermalink?' · ':'')+(c.postPermalink?'<a href="'+_safeHref(c.postPermalink)+'" target="_blank" rel="noopener">vezi postarea</a>':'')+'</div>'
+              : '')+
+          '</div>';
+        }).join('')+
+      '</div>'
+    : '';
+
+  var topers = res.topCommenters || [];
+  var commentersHtml = '';
+  if(topers.length > 1){
+    commentersHtml =
+      '<div class="lst-section-title">Top comentatori</div>'+
+      '<div class="lst-toppers">'+
+        topers.slice(0, 6).map(function(p){
+          return '<div class="lst-topper"><span class="lst-topper-name">'+_esc(p.name)+'</span><span class="lst-topper-count">'+p.count+'×</span></div>';
+        }).join('')+
+      '</div>';
+  }
+
+  body.innerHTML = metrics + sentBar + feed + commentersHtml;
 }
 
 /* ── Integrations module ── */
@@ -3060,7 +3515,7 @@ function renderHeatmap(byHour, targetId){
       var n=parseInt(cell.getAttribute('data-count'),10);
       var a=parseInt(cell.getAttribute('data-avg'),10);
       // textContent path: WD lookup is bounded, but n/a/fmt come from
-      // sheet-derived numbers — keep all inputs typed numeric and write
+      // sheet-derived numbers - keep all inputs typed numeric and write
       // through the DOM rather than innerHTML.
       tt.textContent='';
       var strong=document.createElement('strong');
@@ -3143,7 +3598,7 @@ function renderAudienceModule(data){
     renderTopList(demo.topCities||[],'demoCities',false);
   }
   if(hasHour){
-    // Render straight into the audience module's container — no more
+    // Render straight into the audience module's container - no more
     // id-swap trick that left orphaned listeners on the renamed wrap.
     renderHeatmap(byHour, 'audHeatmapWrap');
   }
@@ -3179,7 +3634,7 @@ function _audKpiCards(h){
       tfSub='sursă: tab competitors (self row)';
     } else { tfSub=''; }
   } else {
-    tf='—';
+    tf=' - ';
     tfSub='Conectează Meta Graph API (fbPageId în CLIENTS) pentru numărul live, sau adaugă "Followers | 89800" în tab-ul audience.';
   }
 
@@ -3193,16 +3648,16 @@ function _audKpiCards(h){
 
   // MoM
   var mom = h.momGrowthPct;
-  var momStr = (mom!=null) ? ((mom>=0?'+':'')+mom+'%') : '—';
+  var momStr = (mom!=null) ? ((mom>=0?'+':'')+mom+'%') : ' - ';
   var momCls = mom==null?'':(mom>=0?'pos':'neg');
   var momSub = mom==null ? 'necesită >60 zile de date fl' : 'ultimele 30 zile vs cele dinainte';
 
-  // ER per follower — only honest when totalFollowers is absolute (audience
+  // ER per follower - only honest when totalFollowers is absolute (audience
   // tab or competitors self row). If source is fl-cumulative we don't show
   // a number (it would be wildly wrong, e.g. 800%).
   var hasAbsoluteFollowers = (h.totalFollowersSource==='audience-tab' || h.totalFollowersSource==='self-comp');
   var er = hasAbsoluteFollowers ? h.erPerFollower : null;
-  var erStr = (er!=null) ? er.toFixed(2)+'%' : '—';
+  var erStr = (er!=null) ? er.toFixed(2)+'%' : ' - ';
   var erSub = (er!=null)
     ? 'engagement / total followers (period)'
     : 'necesită un număr absolut de followers (Total followers KPI)';
@@ -3213,7 +3668,7 @@ function _audKpiCards(h){
   var qLabel = q==null?'':(q>=70?'BUN':(q>=40?'MEDIU':'SLAB'));
   var qStr = (q!=null)
     ? q+'/100 <span class="aud-q-pill q-'+qCls+'">'+qLabel+'</span>'
-    : '—';
+    : ' - ';
   var qSub = h.qualityTrend==='up'?'engagement crește odată cu audiența':(h.qualityTrend==='down'?'engagement în scădere':'stabil');
 
   return card('Total followers', tf, tfSub, '', tfBadge)+
@@ -3289,7 +3744,7 @@ function _loadAudienceCrossPlatform(){
         var isActive=r.platform===current;
         var color=palette[r.platform]||'#a5b4fc';
         var label=labels[r.platform]||r.platform;
-        // No-data state — keep the card visible but make it clear no
+        // No-data state - keep the card visible but make it clear no
         // audience metrics are tracked yet for that platform.
         if(!r.hasData){
           return '<div class="aud-cross-card empty '+(isActive?'active':'')+'" data-platform="'+r.platform+'">'+
@@ -3307,7 +3762,7 @@ function _loadAudienceCrossPlatform(){
                       : (r.totalFollowersSource==='audience-tab' ? ' <span class="aud-live-pill aud-live-manual">MANUAL</span>' : '');
         return '<div class="aud-cross-card '+(isActive?'active':'')+'" data-platform="'+r.platform+'">'+
           '<div class="aud-cross-head"><span class="aud-cross-dot" style="background:'+color+'"></span><strong>'+label+'</strong>'+(isActive?' <span class="aud-cross-tag">activ</span>':'')+'</div>'+
-          '<div class="aud-cross-row"><span>Followers'+liveBadge+'</span><strong>'+(r.totalFollowers?fmt(r.totalFollowers):'—')+'</strong></div>'+
+          '<div class="aud-cross-row"><span>Followers'+liveBadge+'</span><strong>'+(r.totalFollowers?fmt(r.totalFollowers):' - ')+'</strong></div>'+
           '<div class="aud-cross-track"><div class="aud-cross-fill" style="width:'+fPct+'%;background:'+color+'"></div></div>'+
           '<div class="aud-cross-row"><span>Net growth (tot)</span><strong class="'+arrowCls+'">'+arrow+' '+fmt(Math.abs(r.netGrowth||0))+'</strong></div>'+
           '<div class="aud-cross-track"><div class="aud-cross-fill" style="width:'+nPct+'%;background:'+color+';opacity:.6"></div></div>'+
@@ -3468,7 +3923,7 @@ function renderCompetitorsModule(data){
     '</div>';
   }).join('');
 
-  // Three rankings — followers, posts/week, growth velocity (new follows).
+  // Three rankings - followers, posts/week, growth velocity (new follows).
   function rankingBars(metric, formatter){
     var max=Math.max.apply(null, entries.map(function(e){return e[metric]||0;}))||1;
     return entries.slice().sort(function(a,b){return (b[metric]||0)-(a[metric]||0);}).map(function(e){
@@ -3488,7 +3943,7 @@ function renderCompetitorsModule(data){
     ? rankingBars('newFollows', function(v){return v>0?'+'+fmt(v):'-';})
     : '';
 
-  // Auto-insight — scale / growth / cadence. No engagement.
+  // Auto-insight - scale / growth / cadence. No engagement.
   var insight='';
   var selfEntry=entries.find(function(e){return e.isSelf;});
   var competitorEntries=entries.filter(function(e){return !e.isSelf;});
@@ -3547,7 +4002,7 @@ function renderCompetitorsModule(data){
   _wireCompetitorsForm();
 }
 
-// Inline form panel — the operator types competitor data here and the
+// Inline form panel - the operator types competitor data here and the
 // dashboard appends it to the <slug>-<plat>-competitors tab via the
 // addCompetitorSnapshot endpoint.
 function _competitorsHelp(plat, tabName){
@@ -3629,7 +4084,7 @@ function _wireCompetitorsForm(){
         console.error('[Competitors] write failed', err);
         msg.className='cm-form-msg err';
         var detail = err && err.message ? err.message : (typeof err === 'string' ? err : JSON.stringify(err));
-        // textContent (not innerHTML) — backend error text can contain markup.
+        // textContent (not innerHTML) - backend error text can contain markup.
         msg.textContent='Eroare la salvare: '+detail+'  ·  Dacă apare "Method not found" - redeploy Apps Script.';
         btn.disabled=false; btn.textContent='Adaugă snapshot';
       })
@@ -3701,7 +4156,7 @@ function _wireCompetitorsDatePicker(){
     }
   });
   // Remove any previously bound outside-click handler before adding a
-  // fresh one — wiring this picker on every Competitors render used to
+  // fresh one - wiring this picker on every Competitors render used to
   // pile up anonymous listeners that the GC could never reach.
   if(window._cmDocClickHandler){
     document.removeEventListener('click', window._cmDocClickHandler);
@@ -3771,7 +4226,7 @@ function buildCompetitorTrend_(cd){
          '<div class="cm-trend-legend">'+legend.join('')+'</div>';
 }
 
-// Tracks the latest Ads in-flight request — stale callbacks (after the
+// Tracks the latest Ads in-flight request - stale callbacks (after the
 // operator switches client or date range fast) must not overwrite a
 // newer payload.
 var _adsReqId = 0;
@@ -3784,10 +4239,7 @@ function renderAdsModule(){
   }
   main.innerHTML =
     '<div class="ads-wrap" style="padding:18px 0;display:flex;flex-direction:column;gap:18px">'+
-      '<div class="section-title ads-header-row">'+
-        '<span>📢 Meta Ads <span class="aud-loading" id="adsLoading">(se încarcă...)</span></span>'+
-        '<button class="bw-btn ads-export-btn" id="adsPrintBtn" type="button" title="Exportă raport PDF (deschide dialogul de print al browser-ului)"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v8H6z"/></svg> Export PDF</button>'+
-      '</div>'+
+      '<div class="section-title">📢 Meta Ads <span class="aud-loading" id="adsLoading">(se încarcă...)</span></div>'+
       '<div id="adsBody"><div class="empty" style="padding:24px">Se încarcă datele Marketing API...</div></div>'+
     '</div>';
   var myReq = ++_adsReqId;
@@ -3806,9 +4258,9 @@ function renderAdsModule(){
 }
 
 // Render the always-visible AI Recommendations card. `mode` is one of:
-//   'ai'        - Claude generated recs (recs array provided)
+//   'ai'       - Claude generated recs (recs array provided)
 //   'heuristic' - rule-based recs (recs array provided, no API key)
-//   'no-data'   - rendered even when the module has no data, as a
+//   'no-data'  - rendered even when the module has no data, as a
 //                 placeholder + cost notes
 // Always ends with a fixed cost-notes block so the operator can see
 // what enabling Claude actually costs before committing.
@@ -3821,7 +4273,7 @@ function _adsRecsCard(mode, recs){
   else if(mode === 'heuristic') badge = '<span class="rec-src rec-src-h">⚙ Heuristic · fără API key</span>';
   else                     badge = '<span class="rec-src rec-src-locked">🔒 Așteaptă API key</span>';
 
-  // Lead block — only when no API key (heuristic or no-data). Explains
+  // Lead block - only when no API key (heuristic or no-data). Explains
   // what unlocks when the key is added.
   var keyBanner = '';
   if(mode !== 'ai'){
@@ -3837,7 +4289,7 @@ function _adsRecsCard(mode, recs){
       '</div>';
   }
 
-  // Recs themselves — when present.
+  // Recs themselves - when present.
   var recRows = '';
   if(recs && recs.length){
     recRows = recs.map(function(r){
@@ -3853,7 +4305,7 @@ function _adsRecsCard(mode, recs){
       '</div>';
     }).join('');
     if(mode === 'heuristic'){
-      recRows = '<div class="rec-section-label">Între timp — analiză heuristică pe baza datelor:</div>' + recRows;
+      recRows = '<div class="rec-section-label">Între timp - analiză heuristică pe baza datelor:</div>' + recRows;
     }
   } else if(mode === 'no-data'){
     recRows =
@@ -3861,22 +4313,22 @@ function _adsRecsCard(mode, recs){
         '<div class="rec-prio" style="color:#6b7280">EXEMPLU</div>'+
         '<div>'+
           '<div class="rec-title">Aici vor apărea recomandări specifice clientului</div>'+
-          '<div class="rec-body">Ex: „Frecvența pe campania <em>BlackFriday-Cold</em> este 4.2, CTR a scăzut sub 0.8% în ultimele 7 zile — pauză-o și testează 3 variante noi cu hook diferit."</div>'+
+          '<div class="rec-body">Ex: „Frecvența pe campania <em>BlackFriday-Cold</em> este 4.2, CTR a scăzut sub 0.8% în ultimele 7 zile - pauză-o și testează 3 variante noi cu hook diferit."</div>'+
         '</div>'+
       '</div>';
   }
 
-  // Cost notes — always present, expandable later.
+  // Cost notes - always present, expandable later.
   var costNotes =
     '<div class="ai-cost-notes">'+
       '<div class="ai-cost-title">📊 Cost estimat (Anthropic API)</div>'+
       '<ul class="ai-cost-list">'+
         '<li><strong>~1.5k input tokens</strong> per dashboard load (snapshot compact: totaluri + top-N capate)</li>'+
         '<li><strong>~500–1000 output tokens</strong> per răspuns (3–5 recomandări)</li>'+
-        '<li><strong>Cache server-side 30 min</strong> per (client × perioadă × conturi) — un singur apel chiar dacă re-deschizi tab-ul</li>'+
+        '<li><strong>Cache server-side 30 min</strong> per (client × perioadă × conturi) - un singur apel chiar dacă re-deschizi tab-ul</li>'+
         '<li>Model: <code>claude-opus-4-7</code></li>'+
         '<li>Estimare practică: sub <strong>$0.05 / client / zi</strong> chiar la utilizare intensă</li>'+
-        '<li>Fără cheie configurată, modulul rulează în mod heuristic — aceleași reguli, fără cost LLM</li>'+
+        '<li>Fără cheie configurată, modulul rulează în mod heuristic - aceleași reguli, fără cost LLM</li>'+
       '</ul>'+
     '</div>';
 
@@ -3914,7 +4366,7 @@ function _paintAdsBody(res){
         break;
       case 'rpc-error':
         msg  = 'Eroare la apelul backend (frontend RPC wrapper).';
-        hint = 'Deschide <strong>Apps Script → Executions</strong> și caută ultima rulare <code>getAdsForClient</code> — log-ul va arăta excepția exactă.';
+        hint = 'Deschide <strong>Apps Script → Executions</strong> și caută ultima rulare <code>getAdsForClient</code> - log-ul va arăta excepția exactă.';
         break;
       case 'exception':
         msg  = 'Backend-ul a aruncat o excepție în <code>getAdsData_</code>.';
@@ -3931,7 +4383,7 @@ function _paintAdsBody(res){
     body.innerHTML =
       '<div class="mod-empty" style="margin-bottom:18px;padding:24px">'+
         '<div class="mod-empty-icon">📢</div>'+
-        '<div class="mod-empty-title">Meta Ads — fără date</div>'+
+        '<div class="mod-empty-title">Meta Ads - fără date</div>'+
         '<div class="mod-empty-sub">'+msg+(hint?'<br><br>'+hint:'')+'</div>'+
       '</div>'+
       _adsRecsCard('no-data', null);
@@ -3976,7 +4428,7 @@ function _paintAdsBody(res){
   if(anyFallback){
     fallbackWarn = '<div class="aud-quality-note quality-flat" style="margin-top:6px">'+
       '<span class="aud-quality-ico">◆</span>'+
-      '<span>Cel puțin un Ad Account returnează doar metricile de bază (spend / impresii / clicks). ROAS / video / funnel-leak nu sunt disponibile pentru aceste conturi — probabil lipsește permisiunea <code>read_insights</code> avansată sau Pixel-ul nu e legat. Verifică în Meta Business Settings.</span>'+
+      '<span>Cel puțin un Ad Account returnează doar metricile de bază (spend / impresii / clicks). ROAS / video / funnel-leak nu sunt disponibile pentru aceste conturi - probabil lipsește permisiunea <code>read_insights</code> avansată sau Pixel-ul nu e legat. Verifică în Meta Business Settings.</span>'+
     '</div>';
   }
 
@@ -3985,11 +4437,11 @@ function _paintAdsBody(res){
   if(res.mixedCurrencies){
     mixedWarn = '<div class="aud-quality-note quality-down" style="margin-top:6px">'+
       '<span class="aud-quality-ico">⚠️</span>'+
-      '<span>Conturile clientului au monede diferite. Totalurile sunt în <strong>'+_esc(cur)+'</strong> (moneda cu cel mai mare spend), dar valorile ne-convertite din celelalte conturi sunt însumate în această coloană — interpretează cu prudență sau separă-le în conturi cu aceeași monedă.</span>'+
+      '<span>Conturile clientului au monede diferite. Totalurile sunt în <strong>'+_esc(cur)+'</strong> (moneda cu cel mai mare spend), dar valorile ne-convertite din celelalte conturi sunt însumate în această coloană - interpretează cu prudență sau separă-le în conturi cu aceeași monedă.</span>'+
     '</div>';
   }
 
-  // ── KPI strip — core 8 metrics ────────────────────────
+  // ── KPI strip - core 8 metrics ────────────────────────
   var kpis = [
     { label:'Spend',       val: money(t.spend) },
     { label:'Impresii',    val: fmt(t.impressions) },
@@ -4045,7 +4497,7 @@ function _paintAdsBody(res){
                 '</div></div>'
               : '<div class="kpi-card" style="opacity:.55"><div class="kpi-accent"></div><div class="kpi-body">'+
                   '<div class="kpi-label">Blended ROAS</div>'+
-                  '<div class="kpi-val">—</div>'+
+                  '<div class="kpi-val"> - </div>'+
                   '<div class="kpi-sub">Adaugă venitul lunar în <code>REVENUE_BY_CLIENT</code></div>'+
                 '</div></div>'
             )+
@@ -4115,7 +4567,7 @@ function _paintAdsBody(res){
             '</div></div>'+
           '</div>'+
           (leak > 30 ? '<div class="aud-quality-note quality-down" style="margin-top:12px"><span class="aud-quality-ico">⚠️</span><span>Peste 30% din useri închid pagina înainte să se încarce complet. Verifică viteza site-ului (Core Web Vitals) și asigură-te că Pixel-ul <code>PageView</code> + <code>landing_page_view</code> sunt funcționale.</span></div>'
-                     : leak > 15 ? '<div class="aud-quality-note quality-flat" style="margin-top:12px"><span class="aud-quality-ico">◆</span><span>Pierdere moderată (15–30%) — încadrare normală pentru anunțuri pe mobile. Verifică LCP &lt; 2.5s.</span></div>'
+                     : leak > 15 ? '<div class="aud-quality-note quality-flat" style="margin-top:12px"><span class="aud-quality-ico">◆</span><span>Pierdere moderată (15–30%) - încadrare normală pentru anunțuri pe mobile. Verifică LCP &lt; 2.5s.</span></div>'
                      : '')+
         '</div>'+
       '</div>';
@@ -4124,7 +4576,7 @@ function _paintAdsBody(res){
   // ── Daily trend (Spend + CPM) ──────────────────────────
   var trendHtml = '<div><div class="section-title">📈 Trend zilnic (Spend + CPM)</div><div class="glass-card" id="adsTrendWrap"><div id="adsTrendSvg"></div><div id="adsCpmSvg" style="margin-top:14px"></div></div></div>';
 
-  // Top campaigns table — now with account label.
+  // Top campaigns table - now with account label.
   var cmps = res.topCampaigns || [];
   var cmpHtml;
   if(!cmps.length){
@@ -4269,7 +4721,7 @@ function _paintAdsBody(res){
       '</div>';
   }
 
-  // ── Top creative — ce să scalezi, ce să înlocuiești ───
+  // ── Top creative - ce să scalezi, ce să înlocuiești ───
   // Same creative (identical image/video) reused across campaigns is
   // grouped into one row with summed spend / CTR / impressions, then
   // tagged with a verdict so the operator can decide at a glance.
@@ -4309,8 +4761,8 @@ function _paintAdsBody(res){
       '</div>';
     }).join('');
     clHtml =
-      '<div><div class="section-title">🎨 Top creative — ce să scalezi vs. ce să înlocuiești</div>'+
-        '<div class="cl-help">Aceleași imagini / video-uri rulează adesea în mai multe campanii. Vedem aici performanța lor agregată — un verdict per creative, nu per anunț.</div>'+
+      '<div><div class="section-title">🎨 Top creative - ce să scalezi vs. ce să înlocuiești</div>'+
+        '<div class="cl-help">Aceleași imagini / video-uri rulează adesea în mai multe campanii. Vedem aici performanța lor agregată - un verdict per creative, nu per anunț.</div>'+
         '<div class="cl-grid">'+cards+'</div>'+
       '</div>';
   }
@@ -4326,14 +4778,14 @@ function _paintAdsBody(res){
       good:    { label:'✅ Performant', col:'#10b981', sub:'CTR peste medie' + (cv.some(function(x){return x.purchases>0;}) ? ' / ROAS bun' : '') + ', frecvență sănătoasă' },
       neutral: { label:'◆ Stabil',     col:'#6b7280', sub:'Metrici în limite normale, fără semnale critice' },
       warn:    { label:'⚠️ Atenție',   col:'#f59e0b', sub:'Una sau mai multe metrici sub prag' },
-      bad:     { label:'❌ Slab',      col:'#ef4444', sub:'Metrici critice — necesită intervenție urgentă' }
+      bad:     { label:'❌ Slab',      col:'#ef4444', sub:'Metrici critice - necesită intervenție urgentă' }
     };
     var recIcon = {
       fatigue:'🔥', creative:'🎨', audience:'🎯', roas:'💰',
       landing:'🚪', scale:'🚀', monitor:'👁'
     };
     campaignAnalysisHtml =
-      '<div><div class="section-title">🎯 Analiza campaniilor — verdict & recomandări</div>'+
+      '<div><div class="section-title">🎯 Analiza campaniilor - verdict & recomandări</div>'+
         '<div class="ca-help">Pentru fiecare campanie activă: ce funcționează, ce nu, și ce să faci concret în săptămâna asta.</div>'+
         '<div class="ca-grid">'+
           cv.map(function(c){
@@ -4341,7 +4793,7 @@ function _paintAdsBody(res){
             var hasPurchases = c.purchases > 0;
             var roasCell = hasPurchases
               ? '<div><span>ROAS</span><strong>'+(Number(c.roas)||0).toFixed(2)+'×</strong></div>'
-              : '<div><span>Purchases</span><strong>—</strong></div>';
+              : '<div><span>Purchases</span><strong> - </strong></div>';
             return '<div class="ca-card" style="border-left:4px solid '+v.col+'">'+
               '<div class="ca-head">'+
                 '<div class="ca-verdict-row">'+
@@ -4402,23 +4854,19 @@ function _paintAdsBody(res){
       '</div>';
   }
 
+  // Wrap every section in a flex column with consistent 18px gap so
+  // sections never butt up against each other and helper notes don't
+  // float into the previous card.
   body.innerHTML =
-    accountsHtml + fallbackWarn + mixedWarn + kpiHtml +
-    recsHtml +
-    roasHtml + videoHtml + leakHtml +
-    trendHtml + fmtHtml +
-    campaignAnalysisHtml +
-    fatigueHtml + clHtml + bpHtml +
-    cmpHtml + note;
-
-  var printBtn = document.getElementById('adsPrintBtn');
-  if(printBtn && !printBtn._wired){
-    printBtn._wired = true;
-    printBtn.addEventListener('click', function(){
-      document.body.classList.add('ads-printing');
-      setTimeout(function(){ window.print(); setTimeout(function(){ document.body.classList.remove('ads-printing'); }, 400); }, 100);
-    });
-  }
+    '<div class="ads-body-flex">'+
+      accountsHtml + fallbackWarn + mixedWarn + kpiHtml +
+      recsHtml +
+      roasHtml + videoHtml + leakHtml +
+      trendHtml + fmtHtml +
+      campaignAnalysisHtml +
+      fatigueHtml + clHtml + bpHtml +
+      cmpHtml + note +
+    '</div>';
 
   _renderAdsTrend(res.dailySeries||[]);
   _renderAdsCpm(res.dailySeries||[]);
@@ -5025,7 +5473,7 @@ document.getElementById('btnLogout').addEventListener('click', function(){
   }
 });
 
-// Sidebar platform switch — clicking a non-disabled FB or IG nav-item
+// Sidebar platform switch - clicking a non-disabled FB or IG nav-item
 // switches the active platform for the current client.
 ['tab-facebook','tab-instagram'].forEach(function(id){
   var el=document.getElementById(id);
@@ -5075,7 +5523,7 @@ function _showToast(msg, kind){
   var t=document.getElementById('toast');
   if(!t)return;
   t.className='toast '+(kind||'')+' show';
-  // textContent (not innerHTML) — toast messages frequently carry
+  // textContent (not innerHTML) - toast messages frequently carry
   // backend error text that can contain HTML / script.
   t.textContent=String(msg==null?'':msg);
   setTimeout(function(){t.classList.remove('show');},3200);
