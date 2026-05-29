@@ -1,6 +1,8 @@
 # Social Media Dashboard
 
-A multi-client, multi-platform social media analytics platform built on **Google Apps Script**. It turns raw Meta (Facebook and Instagram) exports, together with live Graph API data, into an operator-facing analytics console for content performance, audience health, and competitor benchmarking.
+A multi-client social-media analytics console for agencies, built on **Google Apps Script**. Turns Meta exports + live Graph API data + Marketing API data into one operator-facing dashboard with content, audience, ads, listening, goals, and competitive intelligence — for any number of client pages from a single console.
+
+Optional Anthropic Claude integration powers on-demand AI recommendations and sentiment classification. No third-party JS frameworks. No external infrastructure.
 
 ---
 
@@ -9,18 +11,34 @@ A multi-client, multi-platform social media analytics platform built on **Google
 - [Overview](#overview)
 - [Tech stack](#tech-stack)
 - [Project structure](#project-structure)
-- [Features](#features)
-  - [Authentication](#authentication)
-  - [Modules](#modules)
+- [Modules](#modules)
+  - [Content](#content)
+  - [Audience](#audience)
+  - [Competitors](#competitors)
+  - [Meta Ads](#meta-ads)
+  - [Listening](#listening)
+  - [Goals](#goals)
+  - [Reports](#reports)
+  - [Google Ads (Soon)](#google-ads)
+  - [Integrations (Soon)](#integrations)
 - [Architecture](#architecture)
-  - [Data model: live vs sheet](#data-model-live-vs-sheet)
-  - [Spreadsheet layout and tab naming](#spreadsheet-layout-and-tab-naming)
-  - [QUERY formulas](#query-formulas)
-- [Setup and deployment](#setup-and-deployment)
+  - [Data sources](#data-sources)
+  - [Spreadsheet layout](#spreadsheet-layout)
+  - [AI integration model](#ai-integration-model)
+  - [Caching strategy](#caching-strategy)
+- [Authentication & permissions](#authentication--permissions)
+- [Setup & deployment](#setup--deployment)
 - [Configuration reference](#configuration-reference)
+  - [Script Properties](#script-properties)
+  - [CLIENTS schema](#clients-schema)
+  - [USERS schema](#users-schema)
+  - [GOALS schema](#goals-schema)
+  - [REVENUE_BY_CLIENT schema](#revenue_by_client-schema)
 - [Editor helper functions](#editor-helper-functions)
+- [Meta API setup](#meta-api-setup)
+- [Anthropic API setup](#anthropic-api-setup)
+- [Audit logging](#audit-logging)
 - [Roadmap](#roadmap)
-- [Changelog](#changelog)
 - [Author](#author)
 - [Copyright](#copyright)
 - [Terms of use](#terms-of-use)
@@ -30,22 +48,25 @@ A multi-client, multi-platform social media analytics platform built on **Google
 
 ## Overview
 
-The dashboard is a single Apps Script web app. An operator logs in, picks a client, picks a platform (Facebook or Instagram), and navigates analytics modules. Data comes from two sources:
+The dashboard is a single Apps Script web app. An operator logs in, picks a client, picks a platform (Facebook or Instagram), and navigates analytics modules. Data comes from three sources:
 
-- **Sheet data**: Meta exports the operator pastes into a Google Spreadsheet (content, follower growth, audience demographics, competitor snapshots).
-- **Live data**: the Meta Graph API, called server-side for genuinely live numbers (current follower counts, organic vs paid reach).
+- **Sheet data**: Meta exports the operator pastes into a Google Spreadsheet (content rows, follower growth, audience demographics, competitor snapshots).
+- **Live Meta APIs**: Graph API for follower counts and Page Insights, Marketing API for ad accounts, all server-side via a Business **system-user token**.
+- **Opt-in AI**: Anthropic Claude for ad recommendations, comment sentiment classification, goals strategy. AI is **never** invoked on page load — only when the operator clicks an explicit "Generate with Claude" button. Cost-controlled by design.
 
-It is designed for an agency managing many client pages from one console.
+The dashboard is designed for an agency managing many client pages from one console with role-scoped access.
 
 ---
 
 ## Tech stack
 
-- **Google Apps Script** for the backend (`code.gs`), served as a web app.
-- **HtmlService**: `Login.html` and `Index.html` are served and swapped client-side via `google.script.run`.
-- **Google Sheets** as the data layer (one spreadsheet, one tab per client, platform and data type).
-- **Meta Graph API** for live follower counts and Page Insights, via a Business **system-user token**.
-- No external frontend frameworks. Vanilla JS, hand-rolled SVG charts, CSS custom properties for theming (dark and light).
+- **Google Apps Script** backend (`code.gs`), served as a web app.
+- **HtmlService**: `Login.html` and `Index.html` served and swapped client-side via `google.script.run`.
+- **Google Sheets** as the persistence layer (one spreadsheet, one tab per client/platform/data type).
+- **Meta Graph + Marketing APIs** for live engagement, follower, ad and comment data.
+- **Anthropic Claude** (`claude-opus-4-7`) for opt-in AI features.
+- **Vanilla JS + hand-rolled SVG** for all charts and UI. No external frontend frameworks.
+- CSS custom properties for dark theme.
 
 ---
 
@@ -53,84 +74,139 @@ It is designed for an agency managing many client pages from one console.
 
 | File | Purpose |
 |---|---|
-| `code.gs` | Backend: auth, data parsing, aggregation, Meta API calls, all `google.script.run` endpoints. |
-| `Login.html` | Login screen: username and password, session-token resume, theme toggle. |
-| `Index.html` | The dashboard SPA: sidebar, module tabs, all renderers and charts. |
-| `vectorial-smp` | Inline SVG wordmark used on the login screen. |
+| `code.gs` | Backend: auth, data parsing, aggregation, Meta + Anthropic API calls, every `google.script.run` endpoint. |
+| `Login.html` | Login screen with username/password + theme toggle + animated wordmark. |
+| `Index.html` | The dashboard SPA: sidebar, module tabs, all renderers, charts, modals. |
+| `vectorial-smp` | Inline SVG brand mark used on the login screen. |
 | `README.md` | This file. |
 
 ---
 
-## Features
+## Modules
 
-### Authentication
+The sidebar holds the platform switch (Facebook / Instagram). The top tab bar holds the module switch.
 
-- **User accounts** are defined in the `USERS` constant in `code.gs`. Passwords are stored as SHA-256 hex hashes.
-- Login takes a **username and password**. On success the backend mints a **30-day session token** (UUID) stored in Script Properties.
-- **Rate limiting**: 5 failed attempts per username per 10-minute window.
-- Roles: `root` (full access). All current accounts share the `root` scope.
-- Sessions are garbage-collected by `gcSessions()` (wire it to a daily time-driven trigger).
-- To rotate a password, run `setUserPassword_('username', 'newPassword')` in the editor, copy the printed hash into `USERS`, and redeploy.
+### Content
 
-### Modules
+Post-level performance for the selected period, sheet-backed:
 
-The sidebar switches **platform** (Facebook or Instagram). The module tabs switch **view**.
-
-#### Content
-Post-level performance for the selected period:
-- KPI strip (Reach, Views, Reactions or Likes, Comments, Shares, Link Clicks or Saves, Engagement Rate; plus Saves and Follows on Instagram).
+- **KPI strip**: Reach, Views, Reactions/Likes, Comments, Shares, Link Clicks/Saves, ER %. IG also surfaces Saves and Follows.
+- **Strategy SMP card** (live coaching): today's recommended posting plan based on a 4-level intensity matrix (Basic / Moderat / Growth focused / Maximum growth), outperformer detection vs ER median, cadence audit (actual vs target per format), full weekly schedule, pre/post-posting checklists, format-purpose guide.
 - Narrative summary card with prior-period comparison.
-- Best and worst post cards.
-- Reach-over-time line chart, engagement-mix donut, reach distribution histogram (with median and percentile stats), day-of-week performance.
+- Best- and worst-post cards.
+- Reach-over-time line chart, engagement-mix donut, reach distribution histogram with median + percentile stats, day-of-week performance.
 - Post-type performance table.
-- Best-time-to-post heatmap (7 by 24).
-- Topics and hashtags mining.
-- Top 10 posts by reach. On Instagram: also **Top 10 by Saves** and a **Reels duration vs reach** panel.
+- Best-time heatmap (7 × 24).
+- Topics & hashtags table.
+- **Listening card** in the Topics view: live comments from Meta Graph API + sentiment classification (heuristic by default, Claude on demand).
+- Top 10 posts by Reach. On Instagram: also Top 10 by Saves + a Reels duration vs reach panel.
 - Posting cadence and consistency score.
 
-#### Audience
-Audience health and demographics:
-- **Health KPI strip**: Total Followers (live via Graph API), Net Growth, Month-over-Month percent, Engagement Rate per follower, Quality Score (0 to 100 with BUN, MEDIU or SLAB status).
+### Audience
+
+Audience health + demographics:
+
+- **Health KPI strip**: Total Followers (live Graph API), Net Growth, MoM %, ER per follower, Quality Score with `BUN` / `MEDIU` / `SLAB` status.
 - Daily follower-growth chart.
-- Demographics: age by gender pyramid, top countries (with flags), top cities. Parsed from a Meta "Audience demographics" export.
+- Demographics: age × gender pyramid, top countries with flags, top cities. Parsed from a Meta Audience-demographics export.
 - Active-hours heatmap.
-- **Cross-platform compare**: side-by-side per-platform follower and growth tiles.
-- **Calitate audienta**: Organic vs Paid reach (live, Page Insights API). Sentiment and fake-follower detection are placeholders pending an LLM or external provider.
+- Cross-platform compare (Facebook ↔ Instagram side-by-side tiles).
+- Organic vs Paid reach (live Page Insights API).
 
-#### Competitors
-Manual biweekly benchmarking (no third-party API):
-- Snapshot cards: you vs each competitor (followers, new follows, posts per week).
+### Competitors
+
+Manual biweekly benchmarking:
+
+- Snapshot cards: you vs each competitor (followers, new follows, posts/week).
 - Multi-line follower-growth chart.
-- Rankings: audience size, posting frequency, growth velocity.
-- Auto-insight comparing your scale, cadence and growth to the top competitor.
-- Inline form to append a competitor snapshot directly to the sheet.
+- Rankings: audience size, posting cadence, growth velocity.
+- Auto-insight comparing your scale / cadence / growth to the top competitor.
+- Inline form appends a snapshot directly to the sheet (header-mapped, auto-creates the tab).
 
-#### Reports
+### Meta Ads
+
+Live from the Meta Marketing API, no sheet involved:
+
+- **Per-account chips** showing each ad account contributing to the totals; `CORE` pill when the account only returned baseline metrics.
+- **Core KPI strip**: Spend, Impressions, Reach, Clicks, CPM, CPC, CTR, Frequency.
+- **AI Recommendations card** with manual "✨ Generează cu Claude" trigger. Heuristic recs always available; AI recs swap in on click. Cached 1h.
+- **ROAS & Attribution**: Meta ROAS + Blended ROAS side-by-side, with an attribution-window toggle (1d click / 7d click / 1d view / 7d view).
+- **Video engagement card**: Hook rate (3s / impressions), Hold rate (p75 / 3s), completions, plus a 5-step funnel bar (3s → 25% → 50% → 75% → 100%).
+- **Funnel-leak card**: % of `link_click` that didn't fire `landing_page_view`, with severity colouring.
+- **Daily trend (Spend + CPM)**: dual SVG line charts with shared tooltip.
+- **Format breakdown** (Reels / Feed / Stories / Carousel / etc.) with Spend / Impressions / Clicks / CTR / CPM / Purchases / CPA + "% of spend".
+- **🎯 Analiza campaniilor**: per-campaign verdict (`✅ Performant` / `◆ Stabil` / `⚠️ Atenție` / `❌ Slab`) with 1-3 concrete recommendations grounded in that campaign's own numbers.
+- **🔥 Ad fatigue** table with thumbnails, frequency, CTR, estimated wasted spend.
+- **🎨 Top creative** library — same image/video reused across campaigns is grouped into one row with a verdict pill (`Scalează` / `Atenție` / `Înlocuiește` / `Performanță medie` / `Date insuficiente`).
+- **💸 Budget pacing**: per-campaign actual vs target spend with verdict (`under` / `on` / `over`).
+- **Top campanii** (raw list, by spend).
+
+Graceful per-account fallback: if Meta rejects the enriched fields for some accounts (no Pixel, no advanced insights scope), those accounts contribute their baseline KPIs while accounts with full access show the enriched data — module never goes dark on a partial-permission portfolio.
+
+### Listening
+
+Live Meta Graph comments on the client's own page, with sentiment:
+
+- **Status pill**: total comments + posts scanned.
+- 4-cell stats: total comments, posts analyzed, unique commenters, avg per post.
+- **Sentiment bar** with positive / neutral / negative segments and source badge.
+- "✨ Clasifică cu Claude" button — heuristic (RO/EN keyword dictionary) by default, AI when clicked. Cached 1h.
+- Recent comments feed (top 10): sentiment-coloured left border, author, timestamp, like count, permalink to the original post.
+- Top commenters chip row.
+
+Handles Meta's **New Pages Experience** automatically by exchanging the System User token for a per-page access token (`/{page-id}?fields=access_token`).
+
+### Goals
+
+Monthly targets per client per metric with live pacing:
+
+- **Summary pills**: count of goals hit / on pace / under pace / critical.
+- **In-card month picker** (`<input type="month">`) to navigate months.
+- **Add / edit / delete** via in-dashboard modal (root-only). One goal per metric per month.
+- **Goal cards** with:
+  - Metric icon in a tinted square + verdict-coloured left border.
+  - Actual / Target.
+  - Progress bar with an absolute marker at the expected linear-pace position.
+  - Verdict pill (`Atins` / `Peste pace` / `Pe pace` / `Sub pace` / `În pericol` / `Ratat`).
+  - Days remaining.
+- **"✨ Strategie cu Claude"** button — opt-in. Generates per-goal recovery plays with priority, headline, action plan, single-sentence leverage. Cached 1h.
+
+Available metrics: `reach`, `followers_delta`, `engagement_rate`, `posts_count`, `ads_roas`, `ads_spend`, `ads_purchases`, `blended_roas`, `comments`, `positive_sentiment`. Sources are pulled lazily — a month with only content goals never hits the Marketing API.
+
+### Reports
+
 CSV export of the current data, plus forward-looking "coming soon" report cards.
 
-#### Ads, Goals, Integrations
-Placeholder modules. See [Roadmap](#roadmap).
+### Google Ads
+
+Soon. Placeholder module with the structure (Spend / Impressions / CTR / Conversii / CPA / ROAS) it will replicate from the Meta Ads pattern.
+
+### Integrations
+
+Soon. Connector hub placeholder (CRM, project management, communication, video, influencer, DAM, marketing).
 
 ---
 
 ## Architecture
 
-### Data model: live vs sheet
+### Data sources
 
 | Data | Source | Freshness |
 |---|---|---|
-| Total followers (absolute) | Meta Graph API | Live (5-minute cache) |
-| Organic vs paid reach | Meta Page Insights API | Live (30-minute cache) |
-| Content and post metrics | shared `<portfolio>-db-<platform>` tab | As exported |
-| Follower daily growth | `<slug>-<platform>-fl` tab | Auto-synced or as exported |
-| Audience demographics | `<slug>-<platform>-audience` (or `-fl`) tab | As exported |
+| Total followers (absolute) | Meta Graph API | Live, 5-min cache |
+| Organic vs paid reach | Meta Page Insights API | Live, 30-min cache |
+| Content + post metrics | shared `<portfolio>-db-<platform>` tab | As exported (or scheduled sync) |
+| Follower daily growth | `<slug>-<platform>-fl` tab | Auto-synced (`syncFollowerGrowth`) or pasted |
+| Audience demographics | `<slug>-<platform>-audience` tab | As exported |
 | Competitor snapshots | `<slug>-<platform>-competitors` tab | Manual, biweekly |
+| Ad accounts | Meta Marketing API | Live, 30-min cache |
+| Page comments | Meta Graph API (page access token) | Live, 30-min cache |
+| Goals | `GOALS` Script Property | Persisted; actuals recomputed per request |
+| AI recommendations | Anthropic Claude (opt-in) | Cached 1h per request |
 
-The long-term plan is a scheduled Apps Script trigger that auto-populates the sheet tabs from the Graph API, so the sheets become an auto-synced cache and historical archive rather than a manual paste target. See [Roadmap](#roadmap).
+### Spreadsheet layout
 
-### Spreadsheet layout and tab naming
-
-One spreadsheet (its ID in the `MAIN_SHEET_ID` script property) holds every client's data.
+One spreadsheet (its ID in the `MAIN_SHEET_ID` Script Property) holds every client's data.
 
 **Content** is exported once at the Business-portfolio level into two shared tabs:
 
@@ -139,55 +215,99 @@ One spreadsheet (its ID in the `MAIN_SHEET_ID` script property) holds every clie
 <portfolio>-db-ig
 ```
 
-- `<portfolio>`: the `PORTFOLIO` script property (default `ttm`).
-- Each tab is the raw Meta content export for every page in the portfolio. Rows are told apart by a **Page ID** column (Facebook) or **Account ID** column (Instagram).
-- The dashboard reads the shared tab and filters rows by the active client's `fbPageId` / `igBusinessId`. There are no per-client content tabs.
+The dashboard reads the shared tab and filters rows by the active client's `fbPageId` / `igBusinessId`. There are no per-client content tabs.
 
-**Per-client** data still uses one tab per client, platform and type:
+**Per-client** data still uses one tab per client / platform / type:
 
 ```
 <slug>-<platform>-<type>
 ```
 
-- `<slug>`: the client's `slug` from the `CLIENTS` config.
+- `<slug>`: from the client's `CLIENTS` entry.
 - `<platform>`: `fb` or `ig`.
 - `<type>`:
   - `fl`: follower daily growth (auto-synced from the API, or pasted).
-  - `audience`: Meta "Audience demographics" export.
+  - `audience`: Meta Audience-demographics export.
   - `competitors`: biweekly competitor snapshots.
 
 Shared tabs: `_audit-log`, `_bug-reports`.
 
-### Content columns
+The dashboard reads the raw portfolio export directly and maps columns by case-insensitive header name (`COL_ALIASES`) — column order is flexible. Post-type values are normalised across platforms (`video` / `IG reel` → `Reels`; `photo` / `IG image` → `Feed posts`; `IG carousel` → `Carousel`).
 
-The dashboard reads the raw portfolio export directly and maps columns by case-insensitive header name (`COL_ALIASES`), so column order is flexible. Key columns it looks for: `Page ID` / `Account ID`, `Page name` / `Account username`, `Publish time`, `Post type`, `Description`, `Reach`, `Views`, `Reactions` / `Likes`, `Comments`, `Shares`, `Link Clicks`, `Saves`, `Follows`, `Duration (sec)`, `Permalink`.
+### AI integration model
 
-Post-type values are normalised (`video`, `videos`, `IG reel` map to `Reels`; `photo`, `IG image` map to `Feed posts`; `IG carousel` maps to `Carousel`).
+AI features are **opt-in by design**. Default behaviour:
+
+- All recommendations cards show **heuristic** results immediately, computed in pure JS from the existing data.
+- A clearly-labelled gradient button (`✨ Generează cu Claude` / `✨ Clasifică cu Claude` / `✨ Strategie cu Claude`) sits beside each AI-capable section.
+- Click the button → loading state → Anthropic API call → result swaps in.
+- Result cached server-side **1 hour** per (client × period). Re-clicks within the hour reuse the cached output at zero cost.
+- Source badge flips from `⚙ Heuristic` to `✨ AI · Claude` when AI mode is active.
+
+A reload or filter change **never** triggers Claude. Cost stays predictable; the operator decides every spend.
+
+### Caching strategy
+
+| Cache layer | TTL | Keyed by |
+|---|---|---|
+| Live follower count | 5 min | client + platform |
+| Page Insights (organic vs paid) | 30 min | client + platform + period |
+| Ad-account fetcher | 30 min | client + period + ad accounts |
+| Listening (comments) | 30 min | client + period + page id |
+| Page access token (NPE) | 6 hours | page id |
+| AI recommendations (Ads) | 1 hour | client + period |
+| AI sentiment (Listening) | 1 hour | client + period |
+| AI strategy (Goals) | 1 hour | client + month |
+| Dashboard data (rows + aggregates) | 30 min | client + period + platform |
+
+Negative caches (5 min) on API errors so a transient Meta failure doesn't spam-retry.
 
 ---
 
-## Setup and deployment
+## Authentication & permissions
+
+- **User accounts** stored in the `USERS` Script Property (JSON array). Passwords stored as salted SHA-256 hashes (iterated).
+- Login = username + password. Success mints a **30-day session token** (UUID) stored in Script Properties.
+- **Rate limiting**: 5 failed attempts per username per 10-minute window.
+- Roles:
+  - `root` — full access to all clients (`clientIds: ["*"]`), can add/edit/delete goals.
+  - `tester` — scoped access (`clientIds: ["<client-id>", ...]`). Sees only listed clients. Read-only on goals.
+- Backend gates every endpoint with `requireClientAccess_(token, clientId)` — even if a tester edits a payload to target another client, the backend refuses.
+- Sessions are garbage-collected by `gcSessions()` (wire to a daily time-driven trigger).
+
+To **rotate a password** or **mint a new user**, use the editor helpers:
+- `createOrUpdateUser()` — mints a root user. Edit `USERNAME` / `PASSWORD` constants in the function, run it, paste the printed JSON array into `USERS`.
+- `createTesterUser()` — mints a client-scoped tester. Edit `USERNAME` / `PASSWORD` / `CLIENT_ID` constants, run it, paste. The helper merges with existing users on username match — your other accounts stay intact.
+
+---
+
+## Setup & deployment
 
 ### 1. Apps Script project
+
 Create an Apps Script project and add `code.gs`, `Index.html`, `Login.html`.
 
 ### 2. Script Properties
-Project Settings, then Script Properties. See [Configuration reference](#configuration-reference) for every key.
+
+**Project Settings → Script Properties**. See [Configuration reference](#configuration-reference) for every key.
 
 ### 3. Spreadsheet
-Create the data spreadsheet, put its ID in `MAIN_SHEET_ID`, and add per-client tabs following the [naming convention](#spreadsheet-layout-and-tab-naming).
 
-### 4. Meta Graph API integration (live followers)
-1. Create a Meta app at developers.facebook.com.
-2. In Meta Business Settings, then System users, create a system user, assign the client Pages to it, and Generate token (app set to your Meta app, expiration set to Never, scopes: `pages_show_list`, `pages_read_engagement`, `read_insights`, `instagram_basic`, `instagram_manage_insights`).
-3. Store that token in the `META_SYSTEM_TOKEN` script property.
-4. Add each client's `fbPageId` and `igBusinessId` to the `CLIENTS` config.
-5. Verify with `testMetaPage()` (edit the hardcoded `PAGE_ID`) or `testMetaConnection('<clientId>')`.
+Create the data spreadsheet, put its ID in `MAIN_SHEET_ID`, configure the shared content tabs + per-client tabs following the [Spreadsheet layout](#spreadsheet-layout).
 
-### 5. Deploy
-Deploy, then New deployment, then Web app. Re-deploy a **new version** after every code change for it to take effect.
+### 4. Meta API integration
 
-Run `checkSetup()` once from the editor to verify required properties are present.
+See [Meta API setup](#meta-api-setup) below.
+
+### 5. Anthropic API (optional)
+
+See [Anthropic API setup](#anthropic-api-setup) below.
+
+### 6. Deploy
+
+**Deploy → New deployment → Web app**. Pick an execute-as identity and access scope appropriate for your operators. Re-deploy a **new version** after every code change.
+
+Run `checkSetup()` once from the editor to verify required Script Properties are present.
 
 ---
 
@@ -195,129 +315,246 @@ Run `checkSetup()` once from the editor to verify required properties are presen
 
 ### Script Properties
 
-| Key | Purpose |
-|---|---|
-| `MAIN_SHEET_ID` | ID of the spreadsheet holding all client tabs. |
-| `PORTFOLIO` | Prefix for the shared content tabs (default `ttm`, giving `ttm-db-fb` / `ttm-db-ig`). |
-| `CLIENTS` | JSON array of client configs (see below). |
-| `META_SYSTEM_TOKEN` | Meta Business system-user token (non-expiring). |
-| `ADMIN_EMAIL` | Recipient for bug-report emails. |
-| `BRAND_NAME`, `BRAND_TITLE`, `BRAND_SUBTITLE` | Branding strings. |
-| `CONTACT_WHATSAPP`, `CONTACT_LINKEDIN` | Brand contact links shown in the topbar. |
-| `ROOT_PW_HASH`, `GUEST_PW_HASH` | Legacy, superseded by the `USERS` constant. |
-| `sessions`, `loginFails` | Runtime state, not set by hand. |
+| Key | Required | Purpose |
+|---|---|---|
+| `MAIN_SHEET_ID` | yes | Spreadsheet ID holding all client tabs. |
+| `PORTFOLIO` | yes | Prefix for the shared content tabs (e.g. `ttm` → `ttm-db-fb` / `ttm-db-ig`). |
+| `CLIENTS` | yes | JSON array of client configs. See [schema](#clients-schema). |
+| `USERS` | yes | JSON array of user accounts. See [schema](#users-schema). |
+| `META_SYSTEM_TOKEN` | for live data | Meta Business system-user token (non-expiring). |
+| `META_API_VERSION` | no | Graph API version override (default tracks a recent stable). |
+| `GOALS` | no | JSON of monthly targets. Managed in-dashboard. See [schema](#goals-schema). |
+| `REVENUE_BY_CLIENT` | for blended ROAS | JSON of monthly revenue per client. See [schema](#revenue_by_client-schema). |
+| `ANTHROPIC_API_KEY` | for AI features | Anthropic API key (enables the AI buttons). |
+| `ADMIN_EMAIL` | no | Recipient for bug-report emails. |
+| `BRAND_NAME`, `BRAND_TITLE`, `BRAND_SUBTITLE` | no | Branding strings. |
+| `CONTACT_WHATSAPP`, `CONTACT_LINKEDIN` | no | Brand contact links shown in the topbar. |
+| `sessions`, `loginFails` | auto | Runtime state, not set by hand. |
 
-### CLIENTS
+### CLIENTS schema
 
-`CLIENTS` is a JSON array. Each entry:
+JSON array of client configs:
+
+```json
+[
+  {
+    "id": "avaten",
+    "name": "Avaten",
+    "slug": "avaten",
+    "platform": "fb",
+    "pageId": "483994054806445",
+    "fbPageId": "483994054806445",
+    "igBusinessId": "17841472163657278",
+    "adAccountIds": ["act_1234567890"],
+    "whatsapp": "https://wa.me/...",
+    "linkedin": "https://www.linkedin.com/..."
+  }
+]
+```
+
+- `id`: stable internal identifier (used in URLs, audit logs, GOALS / REVENUE_BY_CLIENT keys).
+- `name`: display name in the picker.
+- `slug`: drives tab names (`<slug>-fb-fl` etc).
+- `platform`: default platform when the client is first selected.
+- `pageId`: the FB Page ID used for live Graph calls (Listening, Insights). Falls back to `fbPageId` / `igPageId`.
+- `fbPageId` / `igBusinessId`: optional. Enable live Graph data when present.
+- `adAccountIds`: optional array of `act_<id>` strings for the Meta Ads module.
+- `whatsapp` / `linkedin`: optional contact links shown on the client picker.
+
+### USERS schema
+
+```json
+[
+  {
+    "username": "admin",
+    "salt": "<random hex 16 bytes>",
+    "hash": "<iterated SHA-256>",
+    "role": "root",
+    "clientIds": ["*"]
+  },
+  {
+    "username": "ttm-tester",
+    "salt": "...",
+    "hash": "...",
+    "role": "tester",
+    "clientIds": ["ttm"]
+  }
+]
+```
+
+- `clientIds: ["*"]` = unrestricted.
+- `clientIds: ["a", "b"]` = scoped to those clients only.
+
+### GOALS schema
 
 ```json
 {
-  "id": "avaten",
-  "name": "Avaten",
-  "slug": "avaten",
-  "fbPageId": "483994054806445",
-  "igBusinessId": "17841472163657278"
+  "avaten": {
+    "2026-05": [
+      {
+        "id": "<uuid>",
+        "metric": "ads_roas",
+        "target": 2.5,
+        "label": "ROAS Meta",
+        "createdAt": "2026-05-01T08:32:14.123Z",
+        "createdBy": "admin"
+      }
+    ]
+  }
 }
 ```
 
-- `id`: stable internal identifier.
-- `name`: display name in the picker.
-- `slug`: drives tab names (`<slug>-fb-qr` and so on).
-- `fbPageId`, `igBusinessId`: optional. They enable live Graph API data when present.
+Managed in-dashboard via the Goals tab. Direct JSON editing is supported but not necessary.
 
-### Users
+### REVENUE_BY_CLIENT schema
 
-Defined in the `USERS` constant in `code.gs` as `{ username, hash (SHA-256), role }`.
+For Blended ROAS:
+
+```json
+{
+  "avaten": { "2026-04": 50000, "2026-05": 62000 },
+  "noir":   { "2026-04": 8000,  "2026-05": 9200 }
+}
+```
+
+Partial-month periods are pro-rated (revenue × days-overlapping-month / days-in-month).
 
 ---
 
 ## Editor helper functions
 
-Run these from the Apps Script editor (the Run button passes no arguments, so use the no-argument variants or hardcode values):
+Run these from the Apps Script editor (Run dropdown):
 
 | Function | Purpose |
 |---|---|
-| `checkSetup()` | Verify required script properties and spreadsheet access. |
-| `setUserPassword_(username, plaintext)` | Print the SHA-256 hash for a new password. |
-| `testMetaPage()` | Hardcode a `PAGE_ID`, run, and see the raw Graph API response. |
+| `checkSetup()` | Verify required Script Properties and spreadsheet access. |
+| `createOrUpdateUser()` | Mint or rotate a `root` user (full access). Edit constants inside the function, run, paste printed JSON. |
+| `createTesterUser()` | Mint or rotate a client-scoped `tester` user. Edit constants, run, paste. |
+| `setUserPassword_(username, plaintext, role, clientIds)` | Lower-level: generate the hash + entry for any user shape. |
+| `listAdAccounts()` | Print all Meta Ad Accounts visible to the System User. |
+| `testMetaPage()` | Hardcode a `PAGE_ID`, run, see the raw Graph API response. |
 | `testMetaConnection(clientId)` | Log a client's Meta IDs and live follower counts. |
+| `syncFollowerGrowth()` | Pull follower data from Meta Insights and write to each client's `-fl` tab. |
+| `installFollowerSyncTrigger()` | Wire `syncFollowerGrowth` to a daily time-driven trigger. |
 | `gcSessions()` | Purge expired session tokens (wire to a daily trigger). |
+
+---
+
+## Meta API setup
+
+The dashboard uses **one System User token** to access many pages + ad accounts.
+
+### 1. Meta App
+
+Create an app at **developers.facebook.com**.
+
+### 2. System User
+
+**Business Settings → Users → System Users → Add**. Give it a name like `dashboard-bot`.
+
+### 3. Assign assets
+
+For each client, assign their **Pages** and **Ad Accounts** to the System User:
+- **Business Settings → Accounts → Pages → [page] → Add People → System User → Full Control**
+- **Business Settings → Accounts → Ad Accounts → [account] → Add People → System User → Analyst (or higher)**
+
+### 4. Generate token
+
+**Business Settings → Users → System Users → [user] → Generate New Token**:
+
+- App: your Meta App
+- Expiration: **Never**
+- Scopes (tick all):
+  - `pages_show_list`
+  - `pages_read_engagement`
+  - `pages_read_user_content` *(required for Listening)*
+  - `read_insights`
+  - `ads_read`
+  - `instagram_basic`
+  - `instagram_manage_insights`
+  - `business_management` (optional, useful for asset discovery)
+
+Copy the token → paste into **Script Properties → META_SYSTEM_TOKEN**.
+
+### 5. Verify
+
+- `testMetaConnection('<clientId>')` — confirms live follower counts work
+- `listAdAccounts()` — confirms ad-account visibility for the Ads module
+- Open Listening in the dashboard — confirms `pages_read_user_content` is active
+
+### Common errors
+
+| Error | Cause | Fix |
+|---|---|---|
+| `(#190) Invalid OAuth access token` | Token expired/revoked | Regenerate System User token |
+| `(#10) Application does not have permission` | App in dev mode + page in different Business | Submit for App Review or move page to your BM |
+| `error_subcode: 2069032` | New Pages Experience | Handled automatically: dashboard exchanges System User token for a page access token via `/{page-id}?fields=access_token` |
+
+---
+
+## Anthropic API setup
+
+AI features are entirely optional. Without an API key the dashboard runs in heuristic mode at zero cost.
+
+### 1. Get a key
+
+**console.anthropic.com → Settings → API Keys → Create Key**.
+
+### 2. Add to Script Properties
+
+**Project Settings → Script Properties → ANTHROPIC_API_KEY** → paste → Save.
+
+### 3. Use
+
+The AI buttons appear immediately:
+- Meta Ads → Recomandări card → **✨ Generează cu Claude**
+- Content → Listening → **✨ Clasifică cu Claude**
+- Goals → **✨ Strategie cu Claude**
+
+Each click is one Anthropic API request. Results cached 1 hour per (client × period).
+
+### Cost ballpark
+
+Per click (uncached):
+- Ads recs: ~1.5k input / ~600 output tokens (~$0.02)
+- Listening sentiment (50 comments): ~1k input / ~400 output tokens (~$0.01)
+- Goals strategy: ~1k input / ~800 output tokens (~$0.02)
+
+Repeated clicks within the cache window are free.
+
+---
+
+## Audit logging
+
+Every backend operation that touches data or AI writes a row to the `_audit-log` tab:
+
+| Action | When |
+|---|---|
+| `LOGIN`, `LOGOUT` | Auth state changes |
+| `CONTENT_FETCH`, `AUDIENCE_FETCH`, `COMPETITORS_FETCH` | Module data loads |
+| `ADS_FETCH` | Ads module data loads |
+| `LISTEN_FETCH` | Listening data loads |
+| `ADS_AI_RECS`, `LISTEN_AI_SENTIMENT`, `GOALS_AI_STRATEGY` | Opt-in AI buttons |
+| `GOALS_WRITE`, `GOALS_DELETE` | Goal mutations |
+| `COMPETITOR_ADD` | Competitor snapshot writes |
+| `BUG_REPORT` | Bug-report submissions |
+| `UI_PERIOD_CUSTOM`, `UI_CLIENT_SWITCH` | Operator navigation events |
+
+Each row carries: timestamp, session fingerprint, username, role, action, client, platform, period, details, status.
 
 ---
 
 ## Roadmap
 
-- **Scheduled Graph API sync**: follower growth is done (see Changelog). Next phases: demographics (`-audience` tab), then content (`-qr` tab).
-- **Automated client reports**: scheduled per-client PDF/HTML report emailed monthly.
-- **Agency portfolio overview**: multi-client rollup ranking all clients by growth, engagement and health.
-- **Alerts and anomaly detection**: scheduled watcher for follower drops, viral posts, ER thresholds.
-- **Ads module**: needs the Meta Marketing API (`ads_read` scope plus a per-client Ad Account ID).
-- **Goals module**: target-setting and pacing.
-- **Integrations module**: connector hub.
-- **Sentiment analysis**: comment-text sentiment, pending an LLM integration.
+- **Google Ads module**: structure mirrors Meta Ads (KPIs, ROAS, campaign analysis, AI recs). Requires per-client Google Ads Customer ID + MCC access.
+- **Audience module integration into Goals**: wire `followers_delta` to read live from the audience tap.
+- **Goal templates**: copy last month's goals forward + library of "starter packs" per client size.
+- **Historical goals view**: per-metric performance vs target trended across months.
+- **Alerts**: scheduled watcher for follower drops, viral posts, fatigue spikes, goal-pacing critical thresholds.
+- **Email digests**: scheduled per-client monthly report PDF/HTML.
+- **Multi-client portfolio overview**: rollup ranking all clients by growth / engagement / health.
+- **Additional platforms**: TikTok, YouTube, LinkedIn.
 - **Fake or inactive follower detection**: requires a paid third-party provider (Meta does not expose per-follower data).
-- Additional platforms: TikTok, YouTube, LinkedIn.
-
----
-
-## Changelog
-
-Most recent first. This section is maintained alongside feature changes.
-
-### Shared portfolio content model
-- Content moved from 27 per-client `qr` tabs to two shared portfolio-wide raw-export tabs (`<portfolio>-db-fb`, `<portfolio>-db-ig`).
-- The dashboard reads the shared tab and filters rows by the client's Page ID (`getContentRows_`), reading the raw export columns directly via `COL_ALIASES`.
-- Per-client `db` and `qr` tabs are no longer used; `fl`, `audience` and `competitors` stay per-client.
-- New `PORTFOLIO` script property; `findClient_` exposes an optional `igExportId` for when the IG export's Account ID differs from the Graph API id.
-
-### Scheduled sync (Phase 1: follower growth)
-- `syncFollowerGrowth()` pulls follower data from the Meta Insights API and writes it into each client's `-fl` tab, replacing manual exports.
-- Facebook uses `page_fan_adds` minus `page_fan_removes` for net daily follows; Instagram uses the `follower_count` daily metric.
-- The writer merges with existing single-block rows (API data wins per date) so manual history is preserved, and refuses to overwrite a multi-country-format tab.
-- `installFollowerSyncTrigger()` wires a daily trigger; `testFollowerSyncProbe()` verifies the metrics before enabling it.
-
-### Documentation
-- Added this README, with author credit, copyright, terms of use and security policy.
-
-### Meta Graph API integration
-- Live follower counts via the Graph API (`getLiveFollowers_`), 5-minute cache, with `fbPageId` and `igBusinessId` per client.
-- Organic vs Paid reach in the Audience module via the Page Insights API (`getOrganicPaidReach_`).
-- `getCrossPlatformAudience` endpoint for the side-by-side platform card.
-- Editor helpers `testMetaPage()` and `testMetaConnection()`.
-- Client picker: removed avatar and icon, cards show name and platform chips only.
-
-### Audience module
-- Full rebuild: health KPI strip (total followers, net growth, MoM percent, ER per follower, quality score), demographics, active hours, cross-platform compare, organic and paid.
-- Dedicated `<slug>-<platform>-audience` tab support, with fallback to demographics embedded in the `fl` tab.
-- Quality score with BUN, MEDIU or SLAB status, plus a live-followers source pill.
-
-### Competitors module
-- Per-platform biweekly benchmarking from a `<slug>-<platform>-competitors` tab.
-- Snapshot cards, multi-line growth chart, rankings (audience, cadence, growth velocity), auto-insight.
-- Inline add-snapshot form that appends rows straight to the sheet (header-mapped, tab auto-created).
-- Always-visible help panel, live-from-sheet refresh.
-
-### Instagram support
-- Per-platform tab detection, sidebar Facebook and Instagram switcher.
-- IG-specific KPIs (Saves, Follows), engagement-mix re-tuned for IG, Reels duration analysis, Top 10 by Saves.
-- Post-type label normalisation across platforms.
-
-### Authentication
-- Replaced role-pill and shared-password login with username and password user accounts.
-- 30-day session tokens, per-username rate limiting, working logout.
-
-### Content module
-- Smart prior-period comparison, narrative summary, best and worst posts, day-of-week, cadence and consistency score.
-- Engagement-mix donut, reach distribution with median and percentile stats, post-type performance, hashtag mining, best-time heatmap.
-
-### Platform and foundation
-- Single-spreadsheet, per-client-tab data model.
-- Multi-client picker landing screen, module tabs.
-- Range calendar with dual-month picker and presets.
-- Bug-report flow, DB status pill, dark and light theme.
-- Login screen redesign with animated wordmark.
-- Typography: em and en dashes purged in favour of plain hyphens.
 
 ---
 
@@ -326,6 +563,7 @@ Most recent first. This section is maintained alongside feature changes.
 This project is created, developed and maintained by **Batagui Mihai Flavian** (`mb-dl1`).
 
 - LinkedIn: https://www.linkedin.com/in/bataguimihaiflavian/
+- Support development: https://buymeacoffee.com/supportsmp
 
 For questions, access requests, or to report a security issue, contact the author directly.
 
@@ -344,7 +582,7 @@ This software, its source code, design and documentation are the intellectual pr
 - This software is **proprietary**. It is provided for use by authorized operators only.
 - Access is granted at the sole discretion of the author and may be revoked at any time.
 - Unauthorized copying, distribution, modification, reverse engineering or use of this software, in whole or in part, is strictly prohibited.
-- The dashboard processes third-party social media data from Meta (Facebook and Instagram). Operators are responsible for complying with Meta's Platform Terms and Developer Policies, and with applicable data-protection law (for example the GDPR) when handling client and audience data.
+- The dashboard processes third-party social media data from Meta (Facebook and Instagram) and may send compact analytics snapshots to Anthropic when the operator explicitly opts in. Operators are responsible for complying with Meta's Platform Terms and Developer Policies, Anthropic's Usage Policies, and applicable data-protection law (for example the GDPR) when handling client and audience data.
 - The software is provided "as is", without warranty of any kind, express or implied. The author accepts no liability for any loss or damage arising from its use, including data loss, service interruption, or reliance on the analytics it presents.
 - Continued use of the dashboard constitutes acceptance of these terms.
 
@@ -352,10 +590,12 @@ This software, its source code, design and documentation are the intellectual pr
 
 ## Security policy
 
-- **Secrets** (the Meta system-user token, the Meta app secret, password hashes) must live only in Apps Script Script Properties. They must never be committed to source control, pasted into chats, or shared in plain text.
-- **Passwords** are stored exclusively as SHA-256 hashes. Plaintext passwords are never persisted.
+- **Secrets** (Meta system-user token, Anthropic API key, password hashes) must live only in Apps Script Script Properties. They must never be committed to source control, pasted into chats, or shared in plain text.
+- **Passwords** are stored exclusively as salted, iterated SHA-256 hashes. Plaintext passwords are never persisted.
 - **Session tokens** are 30-day UUIDs. Expired tokens are purged by `gcSessions()`.
 - **Login** is rate-limited to 5 failed attempts per username per 10-minute window.
-- The **Meta integration** uses a least-privilege Business system-user token with read-only scopes.
-- Access tokens that are ever exposed must be treated as compromised: rotate the Meta app secret, revoke the app, and regenerate the system-user token immediately.
+- **Client scoping**: every backend endpoint enforces the session's `clientIds` allowlist via `requireClientAccess_`. A tester account cannot read another client's data even by crafting a custom payload.
+- **Meta integration** uses a least-privilege Business System User token with read-only scopes.
+- **Anthropic integration** sends only compact analytical snapshots (totals + top-N) — never raw audience PII. Comments sent for sentiment classification are limited to publicly visible page comments.
+- Access tokens that are ever exposed must be treated as compromised: rotate immediately via Business Settings → System Users → Generate New Token, and Anthropic Console → API Keys → Revoke.
 - **Reporting a vulnerability**: report any suspected vulnerability privately to the author (see [Author](#author)). Do not open a public issue for security matters. Please allow reasonable time for a fix before any disclosure.
