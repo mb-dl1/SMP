@@ -127,21 +127,22 @@ Manual biweekly benchmarking:
 
 Live from the Meta Marketing API, no sheet involved:
 
-- **Per-account chips** showing each ad account contributing to the totals; `CORE` pill when the account only returned baseline metrics.
+- **Per-account chips** with 3-tier enrichment state: `FULL` (default, all enriched fields), blue `PARTIAL` pill (ROAS / video / funnel work but per-window attribution toggle is disabled), amber `CORE` pill (only spend / impressions / clicks). Fallback banners explain exactly what Meta rejected.
 - **Core KPI strip**: Spend, Impressions, Reach, Clicks, CPM, CPC, CTR, Frequency.
+- **🔎 Ad search bar** at the top of the module — type any part of an ad name, pick status filter (Active / Paused / Archived / All), click Search. Calls Meta's `/{act}/ads?filtering=[{field:'name',operator:'CONTAIN',...}]` per ad account, returns matched ads with thumbnails + 30-day insights and a deep-link to that ad in Meta Ads Manager. Manual trigger, cached 15 min per (client × query × status).
 - **AI Recommendations card** with manual "✨ Generează cu Claude" trigger. Heuristic recs always available; AI recs swap in on click. Cached 1h.
-- **ROAS & Attribution**: Meta ROAS + Blended ROAS side-by-side, with an attribution-window toggle (1d click / 7d click / 1d view / 7d view).
+- **ROAS & Attribution**: Meta ROAS + Blended ROAS side-by-side, with an attribution-window toggle (1d click / 7d click / 1d view / 7d view). Toggle is disabled on accounts in `PARTIAL` mode.
 - **Video engagement card**: Hook rate (3s / impressions), Hold rate (p75 / 3s), completions, plus a 5-step funnel bar (3s → 25% → 50% → 75% → 100%).
 - **Funnel-leak card**: % of `link_click` that didn't fire `landing_page_view`, with severity colouring.
 - **Daily trend (Spend + CPM)**: dual SVG line charts with shared tooltip.
 - **Format breakdown** (Reels / Feed / Stories / Carousel / etc.) with Spend / Impressions / Clicks / CTR / CPM / Purchases / CPA + "% of spend".
 - **🎯 Analiza campaniilor**: per-campaign verdict (`✅ Performant` / `◆ Stabil` / `⚠️ Atenție` / `❌ Slab`) with 1-3 concrete recommendations grounded in that campaign's own numbers.
 - **🔥 Ad fatigue** table with thumbnails, frequency, CTR, estimated wasted spend.
-- **🎨 Top creative** library — same image/video reused across campaigns is grouped into one row with a verdict pill (`Scalează` / `Atenție` / `Înlocuiește` / `Performanță medie` / `Date insuficiente`).
+- **🎨 Top creative** library — same image/video reused across campaigns is grouped into one row with a verdict pill (`Scalează` / `Atenție` / `Înlocuiește` / `Performanță medie` / `Date insuficiente`). Thumbnails resolved deeply from `creative.object_story_spec` (carousel `child_attachments`, video `video_data.image_url`, dynamic `template_data.image_url`) so real previews render for every ad format.
 - **💸 Budget pacing**: per-campaign actual vs target spend with verdict (`under` / `on` / `over`).
 - **Top campanii** (raw list, by spend).
 
-Graceful per-account fallback: if Meta rejects the enriched fields for some accounts (no Pixel, no advanced insights scope), those accounts contribute their baseline KPIs while accounts with full access show the enriched data — module never goes dark on a partial-permission portfolio.
+**3-tier enrichment fetch**: each ad account is tried with (1) full enriched fields + attribution windows, (2) enriched fields without attribution windows, (3) baseline-only as a last resort. The dominant cause of "partial" mode is a BM-level locked **Unified Attribution Setting** — fixable in Business Settings → Brand Safety → Attribution. The fallback banner surfaces Meta's verbatim error body so the operator can pinpoint the exact cause instead of guessing.
 
 ### Listening
 
@@ -175,7 +176,35 @@ Available metrics: `reach`, `followers_delta`, `engagement_rate`, `posts_count`,
 
 ### Reports
 
-CSV export of the current data, plus forward-looking "coming soon" report cards.
+Professional per-module CSV exports scoped to the active client + selected period. Every module the dashboard tracks has its own dedicated export with a structured multi-section CSV. All exports are manual-trigger — opening the Reports tab does nothing until you click a download button.
+
+**Layout**
+- Header strip with the active client name + the live period range.
+- 7 export cards (auto-fill grid). Each card has: icon + title, 2-3 sentence description, collapsible "Ce conține" details listing the exact CSV sections it produces, gradient download button.
+
+**Available exports**
+
+| Card | CSV sections |
+|---|---|
+| **Content Performance** | Summary KPIs (with prev-period delta), Top 10 posts by reach, Performance by post type, Performance by day of week, Top hashtags |
+| **Audience** | Growth summary, Daily follower growth, Age × gender demographics, Top countries, Top cities |
+| **Competitors** | Snapshots (all dates), Rankings (audience / cadence / growth) |
+| **Meta Ads** | Summary KPIs (incl. ROAS / Blended / hook / hold / funnel-leak), Per-ad-account with enrichment mode, Top campaigns by spend, Campaign analysis with verdict + first recommendation, Format breakdown, Ad fatigue list, Top creatives, Budget pacing, Heuristic recommendations |
+| **Listening** | Summary (totals / unique commenters / avg per post), Sentiment distribution, Top commenters, Recent comments with sentiment + permalink |
+| **Goals & Pacing** | Summary by verdict, Goals full table with target / actual / achieved % / expected % / pacing verdict / days remaining |
+| **Full Snapshot** | All of the above stitched into one CSV with one shared header — for monthly archives or client delivery |
+
+**CSV format**
+- UTF-8 BOM prefix so Excel opens with correct encoding.
+- CRLF line endings (Windows-friendly).
+- 5-line standard header on every file: `# Tiny Dashboard Report / Client / Module / Period / Generated by`.
+- Each section marked with `# ── SECTION NAME ──` for easy navigation.
+- Filename pattern: `<client>_<module>_<since>_<until>.csv`.
+
+**Behaviour**
+- Reuses the exact same data fetchers (`getDashboardData`, `getAdsData_`, `getListeningForClient`, `getGoalsForClient`) — numbers match the dashboard.
+- `requireClientAccess_` enforces client scoping; a tester user can only export their assigned client(s).
+- Every export writes a `REPORT_<MODULE>_CSV` row to `_audit-log` with the client + period + row count.
 
 ### Google Ads
 
@@ -199,10 +228,13 @@ Soon. Connector hub placeholder (CRM, project management, communication, video, 
 | Follower daily growth | `<slug>-<platform>-fl` tab | Auto-synced (`syncFollowerGrowth`) or pasted |
 | Audience demographics | `<slug>-<platform>-audience` tab | As exported |
 | Competitor snapshots | `<slug>-<platform>-competitors` tab | Manual, biweekly |
-| Ad accounts | Meta Marketing API | Live, 30-min cache |
+| Ad accounts (insights + campaigns + ads + budgets) | Meta Marketing API | Live, 30-min cache |
+| Ad search results | Meta Marketing API (`/{act}/ads` w/ name filter) | Live, 15-min cache per query |
+| Page access token (NPE exchange) | Meta Graph API | 6-hour cache per page |
 | Page comments | Meta Graph API (page access token) | Live, 30-min cache |
 | Goals | `GOALS` Script Property | Persisted; actuals recomputed per request |
-| AI recommendations | Anthropic Claude (opt-in) | Cached 1h per request |
+| AI recommendations (Ads / Listening / Goals) | Anthropic Claude (opt-in, button-triggered) | Cached 1h per request |
+| Reports | Built on demand from the above | No separate cache (uses upstream caches) |
 
 ### Spreadsheet layout
 
@@ -533,9 +565,11 @@ Every backend operation that touches data or AI writes a row to the `_audit-log`
 | `LOGIN`, `LOGOUT` | Auth state changes |
 | `CONTENT_FETCH`, `AUDIENCE_FETCH`, `COMPETITORS_FETCH` | Module data loads |
 | `ADS_FETCH` | Ads module data loads |
+| `ADS_SEARCH` | Ad-name search across active / paused / archived ads |
 | `LISTEN_FETCH` | Listening data loads |
 | `ADS_AI_RECS`, `LISTEN_AI_SENTIMENT`, `GOALS_AI_STRATEGY` | Opt-in AI buttons |
 | `GOALS_WRITE`, `GOALS_DELETE` | Goal mutations |
+| `REPORT_CONTENT_CSV`, `REPORT_AUDIENCE_CSV`, `REPORT_COMPETITORS_CSV`, `REPORT_ADS_CSV`, `REPORT_LISTENING_CSV`, `REPORT_GOALS_CSV`, `REPORT_FULL_CSV` | Per-module CSV exports |
 | `COMPETITOR_ADD` | Competitor snapshot writes |
 | `BUG_REPORT` | Bug-report submissions |
 | `UI_PERIOD_CUSTOM`, `UI_CLIENT_SWITCH` | Operator navigation events |
@@ -547,11 +581,12 @@ Each row carries: timestamp, session fingerprint, username, role, action, client
 ## Roadmap
 
 - **Google Ads module**: structure mirrors Meta Ads (KPIs, ROAS, campaign analysis, AI recs). Requires per-client Google Ads Customer ID + MCC access.
+- **PDF / HTML reports**: complement the CSV exports with branded printable reports (cover page, charts, narrative). Wires into the existing Reports module.
+- **Email digests**: scheduled per-client weekly / monthly snapshot delivered via email.
 - **Audience module integration into Goals**: wire `followers_delta` to read live from the audience tap.
 - **Goal templates**: copy last month's goals forward + library of "starter packs" per client size.
 - **Historical goals view**: per-metric performance vs target trended across months.
 - **Alerts**: scheduled watcher for follower drops, viral posts, fatigue spikes, goal-pacing critical thresholds.
-- **Email digests**: scheduled per-client monthly report PDF/HTML.
 - **Multi-client portfolio overview**: rollup ranking all clients by growth / engagement / health.
 - **Additional platforms**: TikTok, YouTube, LinkedIn.
 - **Fake or inactive follower detection**: requires a paid third-party provider (Meta does not expose per-follower data).
