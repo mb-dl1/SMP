@@ -641,6 +641,49 @@ function _fetchAdAccountInsights_(actId, timeRange, token) {
 //   1. /insights?level=ad → per-ad performance (sorted-by-spend top 100)
 //   2. /?ids=<ad_ids>&fields=creative{...} → batch creative lookup
 // Returns [] on any failure so the rest of the module still renders.
+// Walk Meta's creative payload (which varies wildly by ad format) and
+// return the first usable thumbnail URL. Order matters: direct image
+// fields first, then the nested object_story_spec for link / video /
+// template / carousel creatives. Falls back to the carousel's first
+// child_attachment image when nothing else is present so dynamic /
+// carousel ads still render real thumbnails instead of placeholders.
+function _extractCreativeThumb_(creative) {
+  if (!creative) return '';
+  // Top-level: covers most static and many video ads.
+  if (creative.thumbnail_url) return String(creative.thumbnail_url);
+  if (creative.image_url)     return String(creative.image_url);
+  // Nested object_story_spec - present on link_data / video_data /
+  // template_data ad creatives. link_data covers single-image / link
+  // ads; video_data covers video ads where the top-level thumbnail
+  // didn't resolve; template_data covers dynamic / catalog ads.
+  const oss = creative.object_story_spec;
+  if (oss) {
+    if (oss.link_data) {
+      if (oss.link_data.image_url) return String(oss.link_data.image_url);
+      if (oss.link_data.picture)   return String(oss.link_data.picture);
+      // Carousel ads stash their first slide here.
+      const kids = oss.link_data.child_attachments;
+      if (Array.isArray(kids) && kids.length) {
+        for (let i = 0; i < kids.length; i++) {
+          if (kids[i] && (kids[i].image_url || kids[i].picture)) {
+            return String(kids[i].image_url || kids[i].picture);
+          }
+        }
+      }
+    }
+    if (oss.video_data) {
+      if (oss.video_data.image_url) return String(oss.video_data.image_url);
+      if (oss.video_data.picture)   return String(oss.video_data.picture);
+    }
+    if (oss.template_data) {
+      if (oss.template_data.image_url) return String(oss.template_data.image_url);
+      if (oss.template_data.picture)   return String(oss.template_data.picture);
+    }
+    if (oss.photo_data && oss.photo_data.image_url) return String(oss.photo_data.image_url);
+  }
+  return '';
+}
+
 function _fetchAdLevelData_(actId, timeRange, token) {
   const v = metaApiVersion_();
   const auth = '&access_token=' + encodeURIComponent(token);
@@ -702,7 +745,7 @@ function _fetchAdLevelData_(actId, timeRange, token) {
         chunk.forEach(function (a) {
           const entry = byId[a.adId];
           if (entry && entry.creative) {
-            a.thumbnail = String(entry.creative.thumbnail_url || entry.creative.image_url || '');
+            a.thumbnail = _extractCreativeThumb_(entry.creative);
             a.imageHash = String(entry.creative.image_hash || '');
             a.videoId   = String(entry.creative.video_id   || '');
           }
@@ -1192,7 +1235,7 @@ function getAdsData_(client, platform, filters) {
     // Cache key carries a schema version so deploys that change the
     // response shape (or the upstream request) don't serve stale rows
     // from before the change. Bump on every backend schema change.
-    const ck = 'ads_v7_' + (client.id || 'x') + '_' + since + '_' + until + '_' + ids.join(',');
+    const ck = 'ads_v8_' + (client.id || 'x') + '_' + since + '_' + until + '_' + ids.join(',');
     const cached = cache.get(ck);
     if (cached) {
       try {
@@ -2543,7 +2586,7 @@ function searchAdsForClient(token, clientId, query, opts) {
 
   ids.forEach(function (actId) {
     let url = 'https://graph.facebook.com/' + apiV + '/' + actId + '/ads' +
-              '?fields=' + encodeURIComponent('id,name,status,effective_status,created_time,updated_time,campaign{id,name},creative{thumbnail_url,image_url,video_id}') +
+              '?fields=' + encodeURIComponent('id,name,status,effective_status,created_time,updated_time,campaign{id,name},creative{thumbnail_url,image_url,video_id,object_story_spec}') +
               '&limit=' + limit + auth;
     if (statusFilter) {
       url += '&effective_status=' + encodeURIComponent(JSON.stringify(statusFilter));
@@ -2567,7 +2610,7 @@ function searchAdsForClient(token, clientId, query, opts) {
             updatedTime:      String(ad.updated_time || ''),
             campaignName:     (ad.campaign && ad.campaign.name) ? String(ad.campaign.name) : '',
             campaignId:       (ad.campaign && ad.campaign.id)   ? String(ad.campaign.id)   : '',
-            thumbnail:        (ad.creative && (ad.creative.thumbnail_url || ad.creative.image_url)) || '',
+            thumbnail:        _extractCreativeThumb_(ad.creative),
             videoId:          (ad.creative && ad.creative.video_id) || '',
             // Deep-link straight to this ad in Meta Ads Manager.
             managerUrl:       'https://www.facebook.com/ads/manager/manage/ads?act=' +
