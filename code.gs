@@ -2723,6 +2723,514 @@ function searchAdsForClient(token, clientId, query, opts) {
   return out;
 }
 
+// ── REPORTS module ───────────────────────────────────────
+// Professional per-module CSV exports scoped to the active client +
+// selected period. Each exporter reuses the same data fetchers the
+// dashboard already uses (zero duplication, identical numbers).
+//
+// Output CSV shape:
+//   # Tiny Dashboard Report
+//   # Client: <name>  Module: <module>
+//   # Period: <since> to <until>   Generated: <iso-ts> by <user>
+//   #
+//   # ── SECTION NAME ──
+//   header1,header2,header3
+//   row,row,row
+//   ...
+//   # ── NEXT SECTION ──
+//   ...
+//
+// Each public endpoint returns { ok, filename, csv } so the frontend
+// can wrap in a Blob and trigger a download.
+
+function _csvEsc_(v) {
+  if (v == null) return '';
+  const s = String(v);
+  return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+}
+function _csvRow_(arr) { return arr.map(_csvEsc_).join(','); }
+function _csvSection_(title, headers, rows) {
+  const out = [];
+  out.push('');
+  out.push('# ── ' + title.toUpperCase() + ' ──');
+  if (headers && headers.length) out.push(_csvRow_(headers));
+  (rows || []).forEach(function (r) { out.push(_csvRow_(r)); });
+  return out.join('\r\n');
+}
+function _reportHeader_(client, moduleName, period, username) {
+  const now = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm:ss');
+  const lines = [
+    '# Tiny Dashboard Report',
+    '# Client: ' + (client && client.name ? client.name : (client && client.id) || '?'),
+    '# Module: ' + moduleName,
+    '# Period: ' + (period && period.since ? period.since : '?') + ' to ' + (period && period.until ? period.until : '?'),
+    '# Generated: ' + now + ' by ' + (username || '?')
+  ];
+  return lines.join('\r\n');
+}
+function _slug_(s) {
+  return String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'report';
+}
+function _reportFilename_(client, module, period) {
+  const slug = _slug_((client && client.id) || 'client');
+  const mod  = _slug_(module);
+  const dates = (period && period.since && period.until) ? '_' + period.since + '_' + period.until : '';
+  return slug + '_' + mod + dates + '.csv';
+}
+function _resolvePeriod_(filters) {
+  const tz = Session.getScriptTimeZone();
+  const dEnd   = filters && filters.dateEnd   ? new Date(filters.dateEnd)   : new Date();
+  const dStart = filters && filters.dateStart ? new Date(filters.dateStart) : new Date(dEnd.getTime() - 29 * 86400000);
+  return {
+    since: Utilities.formatDate(dStart, tz, 'yyyy-MM-dd'),
+    until: Utilities.formatDate(dEnd,   tz, 'yyyy-MM-dd')
+  };
+}
+function _bomCsv_(parts) {
+  // BOM so Excel opens with UTF-8 correctly.
+  return '﻿' + parts.filter(function (p) { return p; }).join('\r\n');
+}
+function _logReport_(token, v, clientId, action, period, rowCount, ok) {
+  writeAuditLog({
+    session:  sessionFingerprint_(token),
+    username: v.username,
+    role:     v.role,
+    action:   action,
+    client:   clientId,
+    period:   (period && period.since) ? (period.since + '..' + period.until) : '',
+    details:  'rows=' + (rowCount || 0),
+    status:   ok ? 'OK' : 'EMPTY'
+  });
+}
+
+// ── Content report ───────────────────────────────────────
+function getContentReportCsv(token, clientId, platform, filters) {
+  const v = requireClientAccess_(token, clientId);
+  const client = findClient_(clientId);
+  if (!client) throw new Error('Client necunoscut: ' + clientId);
+
+  const data = getDashboardData(filters, token, clientId, platform);
+  const period = _resolvePeriod_(filters);
+
+  const sections = [];
+  sections.push(_reportHeader_(client, 'Content Performance', period, v.username));
+
+  // KPI summary
+  if (data && data.summary) {
+    const s = data.summary;
+    sections.push(_csvSection_('Summary KPIs', ['Metric', 'Value', 'Prev. period', 'Change %'], [
+      ['Reach',        s.reach || 0,       s.reachPrev || 0,       s.reachPctChange || 0],
+      ['Views',        s.views || 0,       s.viewsPrev || 0,       s.viewsPctChange || 0],
+      ['Reactions',    s.reactions || 0,   s.reactionsPrev || 0,   s.reactionsPctChange || 0],
+      ['Comments',     s.comments || 0,    s.commentsPrev || 0,    s.commentsPctChange || 0],
+      ['Shares',       s.shares || 0,      s.sharesPrev || 0,      s.sharesPctChange || 0],
+      ['Link Clicks',  s.linkClicks || 0,  s.linkClicksPrev || 0,  s.linkClicksPctChange || 0],
+      ['Saves',        s.saves || 0,       s.savesPrev || 0,       s.savesPctChange || 0],
+      ['Posts count',  s.postsCount || 0,  s.postsCountPrev || 0,  s.postsCountPctChange || 0],
+      ['Engagement Rate %', (s.engagementRate || 0).toFixed(2), (s.engagementRatePrev || 0).toFixed(2), s.engagementRatePctChange || 0]
+    ]));
+  }
+
+  // Top 10 posts
+  if (data && data.top10 && data.top10.length) {
+    const top = data.top10.map(function (p, i) {
+      return [i + 1, p.pagina || '', (p.descriere || '').substring(0, 280), p.data || '', p.reach || 0, p.views || 0,
+              p.linkClicks || 0, p.saves || 0, (Number(p.engagementRate) || 0).toFixed(2), p.link || ''];
+    });
+    sections.push(_csvSection_('Top 10 Posts by Reach',
+      ['Rank', 'Page', 'Description', 'Date', 'Reach', 'Views', 'Link Clicks', 'Saves', 'ER %', 'Link'], top));
+  }
+
+  // Post type performance
+  if (data && data.byType && data.byType.length) {
+    sections.push(_csvSection_('Performance by Post Type',
+      ['Type', 'Count', 'Avg Reach', 'Avg ER %'],
+      data.byType.map(function (t) {
+        return [t.type, t.count || 0, t.avgReach || 0, (Number(t.avgEr) || 0).toFixed(2)];
+      })));
+  }
+
+  // Day of week
+  if (data && data.byDayOfWeek && data.byDayOfWeek.length) {
+    sections.push(_csvSection_('Performance by Day of Week',
+      ['Day', 'Posts', 'Avg Reach', 'Avg ER %'],
+      data.byDayOfWeek.map(function (d) {
+        return [d.day || d.name || '?', d.count || 0, d.avgReach || 0, (Number(d.avgEr) || 0).toFixed(2)];
+      })));
+  }
+
+  // Top hashtags
+  if (data && data.topHashtags && data.topHashtags.length) {
+    sections.push(_csvSection_('Top Hashtags',
+      ['Hashtag', 'Count', 'Avg Reach', 'Avg ER %'],
+      data.topHashtags.map(function (h) {
+        return [h.tag, h.count || 0, h.avgReach || 0, (Number(h.avgEr) || 0).toFixed(2)];
+      })));
+  }
+
+  const csv = _bomCsv_(sections);
+  const rowCount = (data && data.top10 || []).length + (data && data.byType || []).length;
+  _logReport_(token, v, clientId, 'REPORT_CONTENT_CSV', period, rowCount, true);
+  return { ok: true, filename: _reportFilename_(client, 'content', period), csv: csv };
+}
+
+// ── Audience report ──────────────────────────────────────
+function getAudienceReportCsv(token, clientId, platform, filters) {
+  const v = requireClientAccess_(token, clientId);
+  const client = findClient_(clientId);
+  if (!client) throw new Error('Client necunoscut: ' + clientId);
+
+  const data = getDashboardData(filters, token, clientId, platform);
+  const period = _resolvePeriod_(filters);
+  const sections = [_reportHeader_(client, 'Audience', period, v.username)];
+
+  if (data && data.followersData && data.followersData.all) {
+    const a = data.followersData.all;
+    sections.push(_csvSection_('Follower Growth Summary', ['Metric', 'Value'], [
+      ['Total followers (period)', a.total || 0],
+      ['Avg per day',              a.avgPerDay || 0],
+      ['vs previous period',       (a.prevPct != null ? (a.prevPct + '%') : '-')]
+    ]));
+    if (Array.isArray(a.daily) && a.daily.length) {
+      sections.push(_csvSection_('Daily Follower Growth',
+        ['Date', 'New followers'],
+        a.daily.map(function (d) { return [d.date, d.value || 0]; })));
+    }
+  }
+
+  if (data && data.audienceData) {
+    const ad = data.audienceData;
+    if (ad.ageGender && ad.ageGender.length) {
+      sections.push(_csvSection_('Demographics: Age x Gender',
+        ['Age band', 'Female', 'Male', 'Unknown'],
+        ad.ageGender.map(function (r) { return [r.age, r.f || 0, r.m || 0, r.u || 0]; })));
+    }
+    if (ad.countries && ad.countries.length) {
+      sections.push(_csvSection_('Top Countries',
+        ['Country', 'Followers', '%'],
+        ad.countries.map(function (c) { return [c.country || c.name, c.value || c.count || 0, (c.pct || 0).toFixed(2)]; })));
+    }
+    if (ad.cities && ad.cities.length) {
+      sections.push(_csvSection_('Top Cities',
+        ['City', 'Followers', '%'],
+        ad.cities.map(function (c) { return [c.city || c.name, c.value || c.count || 0, (c.pct || 0).toFixed(2)]; })));
+    }
+  }
+
+  const csv = _bomCsv_(sections);
+  _logReport_(token, v, clientId, 'REPORT_AUDIENCE_CSV', period,
+    (data && data.followersData && data.followersData.all && data.followersData.all.daily || []).length, true);
+  return { ok: true, filename: _reportFilename_(client, 'audience', period), csv: csv };
+}
+
+// ── Competitors report ───────────────────────────────────
+function getCompetitorsReportCsv(token, clientId, platform, filters) {
+  const v = requireClientAccess_(token, clientId);
+  const client = findClient_(clientId);
+  if (!client) throw new Error('Client necunoscut: ' + clientId);
+
+  const data = getDashboardData(filters, token, clientId, platform);
+  const period = _resolvePeriod_(filters);
+  const sections = [_reportHeader_(client, 'Competitors', period, v.username)];
+
+  if (data && data.competitorsData) {
+    const c = data.competitorsData;
+    if (c.snapshots && c.snapshots.length) {
+      sections.push(_csvSection_('Snapshots',
+        ['Date', 'Brand', 'Followers', 'New Follows', 'Posts/week', 'Notes'],
+        c.snapshots.map(function (s) {
+          return [s.date, s.brand || s.name, s.followers || 0, s.newFollows || 0, s.postsPerWeek || 0, s.notes || ''];
+        })));
+    }
+    if (c.rankings) {
+      ['audience', 'cadence', 'growth'].forEach(function (key) {
+        const list = c.rankings[key];
+        if (!list || !list.length) return;
+        sections.push(_csvSection_('Ranking: ' + key,
+          ['Rank', 'Brand', 'Value'],
+          list.map(function (r, i) { return [i + 1, r.brand || r.name, r.value || 0]; })));
+      });
+    }
+  }
+
+  const csv = _bomCsv_(sections);
+  _logReport_(token, v, clientId, 'REPORT_COMPETITORS_CSV', period,
+    (data && data.competitorsData && data.competitorsData.snapshots || []).length, true);
+  return { ok: true, filename: _reportFilename_(client, 'competitors', period), csv: csv };
+}
+
+// ── Meta Ads report ──────────────────────────────────────
+function getAdsReportCsv(token, clientId, platform, filters) {
+  const v = requireClientAccess_(token, clientId);
+  const client = findClient_(clientId);
+  if (!client) throw new Error('Client necunoscut: ' + clientId);
+
+  const ads = getAdsData_(client, platform, filters || {});
+  const period = _resolvePeriod_(filters);
+  const sections = [_reportHeader_(client, 'Meta Ads', period, v.username)];
+
+  if (!ads || !ads.configured) {
+    sections.push(_csvSection_('Status', ['Field', 'Value'], [
+      ['Module status', 'not-configured'],
+      ['Reason',        (ads && ads.reason) || 'unknown']
+    ]));
+    const csv = _bomCsv_(sections);
+    _logReport_(token, v, clientId, 'REPORT_ADS_CSV', period, 0, false);
+    return { ok: true, filename: _reportFilename_(client, 'ads', period), csv: csv };
+  }
+
+  const t = ads.totals || {};
+  sections.push(_csvSection_('Summary KPIs', ['Metric', 'Value'], [
+    ['Spend',            t.spend || 0],
+    ['Impressions',      t.impressions || 0],
+    ['Reach',            t.reach || 0],
+    ['Clicks',           t.clicks || 0],
+    ['CPM',              (t.cpm || 0).toFixed(2)],
+    ['CPC',              (t.cpc || 0).toFixed(2)],
+    ['CTR %',            (t.ctr || 0).toFixed(2)],
+    ['Frequency',        (t.frequency || 0).toFixed(2)],
+    ['Currency',         t.currency || ''],
+    ['Purchases',        t.purchases || 0],
+    ['Purchase value',   t.purchaseValue || 0],
+    ['Meta ROAS',        (t.roas || 0).toFixed(2)],
+    ['Blended ROAS',     t.blendedRoas != null ? t.blendedRoas.toFixed(2) : ''],
+    ['Hook rate %',      (t.hookRate || 0).toFixed(2)],
+    ['Hold rate %',      (t.holdRate || 0).toFixed(2)],
+    ['Funnel leak %',    (t.funnelLeakPct || 0).toFixed(2)],
+    ['Link clicks',      t.linkClicks || 0],
+    ['Landing page views', t.landingPageViews || 0]
+  ]));
+
+  if (ads.perAccount && ads.perAccount.length) {
+    sections.push(_csvSection_('Per Ad Account',
+      ['Account ID', 'Currency', 'Mode', 'Spend', 'Impressions', 'Clicks', 'CTR %', 'Purchases', 'ROAS'],
+      ads.perAccount.map(function (a) {
+        const at = a.totals || {};
+        return [a.accountId, at.currency || '', at.enrichmentMode || (at.enrichmentFallback ? 'baseline' : 'full'),
+                at.spend || 0, at.impressions || 0, at.clicks || 0, (at.ctr || 0).toFixed(2),
+                at.purchases || 0, (at.roas || 0).toFixed(2)];
+      })));
+  }
+
+  if (ads.topCampaigns && ads.topCampaigns.length) {
+    sections.push(_csvSection_('Top Campaigns by Spend',
+      ['Campaign', 'Account', 'Spend', 'Impressions', 'Reach', 'Clicks', 'CTR %', 'CPM', 'Currency'],
+      ads.topCampaigns.map(function (c) {
+        return [c.name, c.accountId, c.spend || 0, c.impressions || 0, c.reach || 0,
+                c.clicks || 0, (c.ctr || 0).toFixed(2), (c.cpm || 0).toFixed(2), c.accountCurrency || ''];
+      })));
+  }
+
+  if (ads.campaignVerdicts && ads.campaignVerdicts.length) {
+    sections.push(_csvSection_('Campaign Analysis (verdicts)',
+      ['Campaign', 'Verdict', 'Spend', 'CTR %', 'CPM', 'Freq', 'Purchases', 'ROAS', 'Recommendation #1'],
+      ads.campaignVerdicts.map(function (c) {
+        const r0 = (c.recommendations && c.recommendations[0]) || {};
+        return [c.name, c.verdict, c.spend || 0, (c.ctr || 0).toFixed(2), (c.cpm || 0).toFixed(2),
+                (c.frequency || 0).toFixed(2), c.purchases || 0, (c.roas || 0).toFixed(2),
+                (r0.text || '').replace(/<[^>]+>/g, '')];
+      })));
+  }
+
+  if (ads.formatBreakdown && ads.formatBreakdown.length) {
+    sections.push(_csvSection_('Format Breakdown',
+      ['Format', 'Publisher', 'Position', 'Spend', 'Impressions', 'Clicks', 'CTR %', 'CPM', 'Purchases', 'CPA'],
+      ads.formatBreakdown.map(function (r) {
+        return [r.format, r.publisher, r.position, r.spend || 0, r.impressions || 0, r.clicks || 0,
+                (r.ctr || 0).toFixed(2), (r.cpm || 0).toFixed(2), r.purchases || 0, (r.cpa || 0).toFixed(2)];
+      })));
+  }
+
+  if (ads.fatigueAds && ads.fatigueAds.length) {
+    sections.push(_csvSection_('Ad Fatigue (flagged ads)',
+      ['Ad', 'Campaign', 'Account', 'Frequency', 'CTR %', 'Impressions', 'Spend', 'Wasted spend (est.)'],
+      ads.fatigueAds.map(function (a) {
+        return [a.adName || a.name, a.campaignName, a.accountId, (a.frequency || 0).toFixed(2),
+                (a.ctr || 0).toFixed(2), a.impressions || 0, (a.spend || 0).toFixed(2),
+                (a.wastedSpend || 0).toFixed(2)];
+      })));
+  }
+
+  if (ads.creativeLibrary && ads.creativeLibrary.length) {
+    sections.push(_csvSection_('Top Creatives (cross-campaign)',
+      ['Name', 'Type', 'Verdict', 'Spend', 'Impressions', 'CTR %', 'CPM', 'Reused (×)', 'Top campaign'],
+      ads.creativeLibrary.map(function (g) {
+        return [g.name, g.typeLabel || g.type, g.verdictLabel || g.verdict, g.spend || 0, g.impressions || 0,
+                (g.ctr || 0).toFixed(2), (g.cpm || 0).toFixed(2), g.adCount || 0,
+                (g.campaignList && g.campaignList[0]) || ''];
+      })));
+  }
+
+  if (ads.budgetPacing && ads.budgetPacing.length) {
+    sections.push(_csvSection_('Budget Pacing',
+      ['Campaign', 'Verdict', 'Daily Budget', 'Days in period', 'Target Spend', 'Actual Spend', 'Ratio %'],
+      ads.budgetPacing.map(function (p) {
+        return [p.name, p.verdict, (p.dailyBudget || 0).toFixed(2), p.daysInPeriod || 0,
+                (p.targetSpend || 0).toFixed(2), (p.actualSpend || 0).toFixed(2),
+                ((p.ratio || 0) * 100).toFixed(1)];
+      })));
+  }
+
+  if (ads.recommendations && ads.recommendations.length) {
+    sections.push(_csvSection_('Heuristic Recommendations',
+      ['Priority', 'Title', 'Body', 'Evidence'],
+      ads.recommendations.map(function (r) {
+        return [r.priority || '', r.title || '', (r.body || '').replace(/\s+/g, ' '), r.evidence || ''];
+      })));
+  }
+
+  const csv = _bomCsv_(sections);
+  _logReport_(token, v, clientId, 'REPORT_ADS_CSV', period,
+    (ads.topCampaigns || []).length + (ads.fatigueAds || []).length, true);
+  return { ok: true, filename: _reportFilename_(client, 'meta-ads', period), csv: csv };
+}
+
+// ── Listening report ─────────────────────────────────────
+function getListeningReportCsv(token, clientId, platform, filters) {
+  const v = requireClientAccess_(token, clientId);
+  const client = findClient_(clientId);
+  if (!client) throw new Error('Client necunoscut: ' + clientId);
+
+  const res = getListeningForClient(token, clientId, platform, filters);
+  const period = _resolvePeriod_(filters);
+  const sections = [_reportHeader_(client, 'Listening (Comments)', period, v.username)];
+
+  if (!res || !res.configured) {
+    sections.push(_csvSection_('Status', ['Field', 'Value'], [
+      ['Module status', 'not-configured'],
+      ['Reason',        (res && res.reason) || 'unknown'],
+      ['Error',         (res && res.error)  || '']
+    ]));
+    const csv = _bomCsv_(sections);
+    _logReport_(token, v, clientId, 'REPORT_LISTENING_CSV', period, 0, false);
+    return { ok: true, filename: _reportFilename_(client, 'listening', period), csv: csv };
+  }
+
+  const t = res.totals || {};
+  sections.push(_csvSection_('Summary', ['Metric', 'Value'], [
+    ['Total comments',    t.totalComments || 0],
+    ['Posts scanned',     t.postsScanned || 0],
+    ['Posts w/ comments', t.postsWithComments || 0],
+    ['Avg / post',        (t.avgCommentsPerPost || 0).toFixed(2)],
+    ['Unique commenters', t.uniqueCommenters || 0]
+  ]));
+
+  const s = res.sentiment || {};
+  sections.push(_csvSection_('Sentiment Distribution',
+    ['Label', 'Count', 'Source'],
+    [['positive', s.positive || 0, s.source || ''],
+     ['neutral',  s.neutral  || 0, s.source || ''],
+     ['negative', s.negative || 0, s.source || '']]));
+
+  if (res.topCommenters && res.topCommenters.length) {
+    sections.push(_csvSection_('Top Commenters',
+      ['Name', 'Comments', 'Total Likes'],
+      res.topCommenters.map(function (p) { return [p.name, p.count || 0, p.totalLikes || 0]; })));
+  }
+
+  if (res.recentComments && res.recentComments.length) {
+    sections.push(_csvSection_('Recent Comments',
+      ['Date', 'Author', 'Sentiment', 'Likes', 'Message', 'Post permalink'],
+      res.recentComments.map(function (c) {
+        return [c.createdTime, c.fromName, c.sentiment || '', c.likeCount || 0,
+                (c.message || '').replace(/\s+/g, ' '), c.postPermalink || ''];
+      })));
+  }
+
+  const csv = _bomCsv_(sections);
+  _logReport_(token, v, clientId, 'REPORT_LISTENING_CSV', period,
+    (res.recentComments || []).length, true);
+  return { ok: true, filename: _reportFilename_(client, 'listening', period), csv: csv };
+}
+
+// ── Goals report ─────────────────────────────────────────
+function getGoalsReportCsv(token, clientId, filters) {
+  const v = requireClientAccess_(token, clientId);
+  const client = findClient_(clientId);
+  if (!client) throw new Error('Client necunoscut: ' + clientId);
+
+  const res = getGoalsForClient(token, clientId, filters || {});
+  const period = { since: res.month + '-01', until: res.month + '-31' };
+  const sections = [_reportHeader_(client, 'Goals & Pacing', period, v.username)];
+
+  if (!res.goals || !res.goals.length) {
+    sections.push(_csvSection_('Status', ['Field', 'Value'], [
+      ['Month',  res.month || ''],
+      ['Goals',  '0'],
+      ['Note',   'No goals configured for this month.']
+    ]));
+  } else {
+    const sum = res.summary || {};
+    sections.push(_csvSection_('Summary', ['Verdict', 'Count'], [
+      ['Hit',       sum.hit       || 0],
+      ['Ahead',     sum.ahead     || 0],
+      ['On pace',   sum.on        || 0],
+      ['Under',     sum.under     || 0],
+      ['Critical',  sum.critical  || 0],
+      ['Missed',    sum.missed    || 0]
+    ]));
+    sections.push(_csvSection_('Goals',
+      ['Metric', 'Label', 'Target', 'Actual', 'Achieved %', 'Expected %', 'Verdict', 'Days remaining', 'Created by'],
+      res.goals.map(function (g) {
+        const p = g.pacing || {};
+        return [g.metric, g.label, g.target, g.actual, (p.achievedPct || 0), (p.expectedPct || 0),
+                p.verdict || '', p.daysRemaining || 0, g.createdBy || ''];
+      })));
+  }
+
+  const csv = _bomCsv_(sections);
+  _logReport_(token, v, clientId, 'REPORT_GOALS_CSV', period, (res.goals || []).length, true);
+  return { ok: true, filename: _reportFilename_(client, 'goals-' + res.month, null), csv: csv };
+}
+
+// ── Full snapshot (everything in one CSV) ────────────────
+function getFullReportCsv(token, clientId, platform, filters) {
+  const v = requireClientAccess_(token, clientId);
+  const client = findClient_(clientId);
+  if (!client) throw new Error('Client necunoscut: ' + clientId);
+  const period = _resolvePeriod_(filters);
+
+  // Run each module's report and stitch the CSVs together (minus their
+  // individual file headers - we keep one shared header at the top).
+  const parts = [_reportHeader_(client, 'Full Snapshot', period, v.username)];
+  const submodules = [
+    { fn: getContentReportCsv,     label: 'content' },
+    { fn: getAudienceReportCsv,    label: 'audience' },
+    { fn: getCompetitorsReportCsv, label: 'competitors' },
+    { fn: getAdsReportCsv,         label: 'ads' },
+    { fn: getListeningReportCsv,   label: 'listening' }
+  ];
+  submodules.forEach(function (sm) {
+    try {
+      const out = sm.fn(token, clientId, platform, filters);
+      if (out && out.csv) {
+        // Strip the per-module header lines (everything before the first
+        // section marker '# ──') so we only carry their data sections.
+        const idx = out.csv.indexOf('# ── ');
+        if (idx >= 0) parts.push(out.csv.substring(idx));
+      }
+    } catch (e) {
+      Logger.log('full report sub ' + sm.label + ' failed: ' + e.message);
+      parts.push(_csvSection_(sm.label + ' (failed)',
+        ['Field', 'Value'], [['error', e.message]]));
+    }
+  });
+  // Goals - no platform/filter param shape
+  try {
+    const g = getGoalsReportCsv(token, clientId, filters);
+    if (g && g.csv) {
+      const idx = g.csv.indexOf('# ── ');
+      if (idx >= 0) parts.push(g.csv.substring(idx));
+    }
+  } catch (e) {
+    Logger.log('full report goals failed: ' + e.message);
+  }
+
+  const csv = _bomCsv_(parts);
+  _logReport_(token, v, clientId, 'REPORT_FULL_CSV', period, submodules.length + 1, true);
+  return { ok: true, filename: _reportFilename_(client, 'full-snapshot', period), csv: csv };
+}
+
 // Editor helper: verify the Marketing API is reachable for a client.
 // Edit CLIENT_ID and click Run.
 function testAds() {

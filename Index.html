@@ -1090,11 +1090,32 @@ body.module-no-filters .filters{display:none;}
 
 /* Reports module */
 .rep-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;}
-.rep-card{background:var(--card);backdrop-filter:blur(16px);border:1px solid var(--card-b);border-radius:var(--radius-lg);padding:20px;display:flex;flex-direction:column;gap:10px;}
-.rep-card-title{font-size:13px;font-weight:700;color:var(--text);}
-.rep-card-sub{font-size:11px;color:var(--sub);line-height:1.6;}
-.rep-card-btn{margin-top:auto;padding:10px 14px;background:linear-gradient(135deg,#6366f1,#8b5cf6);color:#fff;border:none;border-radius:9px;font-size:12px;font-weight:700;cursor:pointer;font-family:'Inter',sans-serif;transition:var(--transition-fast);box-shadow:0 3px 12px rgba(99,102,241,0.3);}
-.rep-card-btn:hover{transform:translateY(-2px);box-shadow:0 6px 18px rgba(99,102,241,0.4);}
+/* Reports module */
+.rep-wrap{padding:18px 0;display:flex;flex-direction:column;gap:14px;}
+.rep-header{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:14px 18px;background:var(--card);border:1px solid var(--card-b);border-radius:var(--radius-lg);flex-wrap:wrap;}
+.rep-header-title{display:flex;align-items:center;gap:10px;font-size:14px;font-weight:700;color:var(--text);}
+.rep-header-meta{display:flex;gap:8px;flex-wrap:wrap;}
+.rep-header-pill{font-size:11px;color:var(--sub);padding:5px 11px;border-radius:7px;background:var(--light);border:1px solid var(--border);}
+.rep-header-pill strong{color:var(--text);font-weight:700;}
+.rep-note{font-size:11.5px;color:var(--sub);line-height:1.65;padding:10px 14px;background:rgba(99,102,241,.05);border-left:2px solid rgba(99,102,241,.3);border-radius:6px;}
+.rep-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px;}
+.rep-card{background:var(--card);backdrop-filter:blur(16px);border:1px solid var(--card-b);border-radius:var(--radius-lg);padding:18px;display:flex;flex-direction:column;gap:10px;transition:var(--transition-fast);}
+.rep-card:hover{border-color:rgba(99,102,241,.35);transform:translateY(-2px);}
+.rep-card-highlight{background:linear-gradient(135deg,rgba(167,139,250,.08),rgba(99,102,241,.04));border-color:rgba(167,139,250,.35);}
+.rep-card-head{display:flex;align-items:center;gap:10px;}
+.rep-card-ico{flex-shrink:0;display:flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:8px;background:var(--light);color:#a5b4fc;}
+.rep-card-title{font-size:13.5px;font-weight:700;color:var(--text);flex:1;}
+.rep-card-sub{font-size:11.5px;color:var(--sub);line-height:1.6;}
+.rep-card-includes{font-size:11px;color:var(--sub);margin-top:2px;}
+.rep-card-includes summary{cursor:pointer;font-weight:600;letter-spacing:.3px;padding:4px 0;outline:none;transition:color .15s;list-style:none;display:flex;align-items:center;gap:6px;}
+.rep-card-includes summary::-webkit-details-marker{display:none;}
+.rep-card-includes summary::before{content:'▸';font-size:10px;transition:transform .15s;display:inline-block;color:#a5b4fc;}
+.rep-card-includes[open] summary::before{transform:rotate(90deg);}
+.rep-card-includes summary:hover{color:var(--text);}
+.rep-card-includes ul{margin:6px 0 0 0;padding-left:18px;line-height:1.65;}
+.rep-card-includes li{margin-bottom:2px;}
+.rep-card-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;margin-top:auto;padding:10px 14px;background:linear-gradient(135deg,#6366f1,#8b5cf6);color:#fff;border:none;border-radius:9px;font-size:12px;font-weight:700;cursor:pointer;font-family:'Inter',sans-serif;transition:var(--transition-fast);box-shadow:0 3px 12px rgba(99,102,241,0.3);}
+.rep-card-btn:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 6px 18px rgba(99,102,241,0.4);}
 .rep-card-btn:disabled{opacity:.45;cursor:not-allowed;transform:none;box-shadow:none;background:var(--light);color:var(--sub);}
 
 /* ── BUG REPORT ── */
@@ -5858,60 +5879,176 @@ function _renderGoalsAiPanel(plays){
     '</div>';
 }
 
+// ── Reports module ─────────────────────────────────────
+// Per-module CSV exports scoped to the active client + selected
+// period. Each card calls a dedicated backend RPC that builds a
+// multi-section CSV from the same data the rest of the dashboard
+// uses. Manual trigger only - never fires on page load.
 function renderReportsModule(){
-  var hasData=!!CURRENT_DATA;
-  document.getElementById('mainContent').innerHTML=
-    '<div style="padding:24px 0;display:flex;flex-direction:column;gap:18px;">'+
-      '<div class="rep-grid">'+
-        '<div class="rep-card">'+
-          '<div class="rep-card-title">📊 Export CSV - Top 10 postări</div>'+
-          '<div class="rep-card-sub">Descarcă topul postărilor pentru perioada și clientul selectat. Necesită ca modulul Content să fi fost încărcat cel puțin o dată.</div>'+
-          '<button class="rep-card-btn" id="repBtnCsvTop10"'+(hasData?'':' disabled')+'>Descarcă CSV</button>'+
-        '</div>'+
-        '<div class="rep-card">'+
-          '<div class="rep-card-title">📅 Snapshot săptămânal</div>'+
-          '<div class="rep-card-sub">Generează un raport HTML/PDF cu KPIs, top postări și creșterea audienței pentru ultima săptămână. <strong>În pregătire.</strong></div>'+
-          '<button class="rep-card-btn" disabled>Coming soon</button>'+
-        '</div>'+
-        '<div class="rep-card">'+
-          '<div class="rep-card-title">🗓️ Snapshot lunar</div>'+
-          '<div class="rep-card-sub">Versiune extinsă a snapshot-ului săptămânal: comparații cu luna precedentă, evoluția pe țări, top creative. <strong>În pregătire.</strong></div>'+
-          '<button class="rep-card-btn" disabled>Coming soon</button>'+
-        '</div>'+
-        '<div class="rep-card">'+
-          '<div class="rep-card-title">🌍 Demografie audiență</div>'+
-          '<div class="rep-card-sub">Distribuția reach-ului pe țări, limbi și fusuri orare pentru perioada selectată. Util pentru alinierea conținutului cu publicul real. Export <strong>PDF + CSV</strong>. <strong>În pregătire.</strong></div>'+
-          '<button class="rep-card-btn" disabled>Coming soon</button>'+
-        '</div>'+
-        '<div class="rep-card">'+
-          '<div class="rep-card-title">🕐 Heatmap ore optime</div>'+
-          '<div class="rep-card-sub">Engagement rate mediu pe zile × ore din zi. Identifică ferestrele cu performanță maximă pentru calendarul editorial. Export <strong>PDF</strong>. <strong>În pregătire.</strong></div>'+
-          '<button class="rep-card-btn" disabled>Coming soon</button>'+
-        '</div>'+
-        '<div class="rep-card">'+
-          '<div class="rep-card-title">🎬 Performanță pe tip de conținut</div>'+
-          '<div class="rep-card-sub">Comparație reach, views și engagement între video, imagine, carusel și link. Indicații concrete despre formatele care merită prioritizate. Export <strong>CSV + PDF</strong>. <strong>În pregătire.</strong></div>'+
-          '<button class="rep-card-btn" disabled>Coming soon</button>'+
-        '</div>'+
+  var clientName = '';
+  try {
+    var c = (CLIENTS || []).find(function(x){ return x.id === ACTIVE_CLIENT; });
+    if(c) clientName = c.name || c.id || '';
+  } catch(_){}
+  var hasClient = !!ACTIVE_CLIENT;
+
+  var REPORT_CARDS = [
+    {
+      key: 'content',
+      icon: 'file',
+      title: 'Content Performance',
+      desc: 'KPI-uri totale, top 10 postări după reach, performanță pe tip postare, pe zi a săptămânii și top hashtag-uri.',
+      includes: ['Summary KPIs (Reach, Views, ER, Posts)', 'Top 10 posts by Reach', 'Performance by Post Type', 'Performance by Day of Week', 'Top Hashtags'],
+      rpc: 'getContentReportCsv'
+    },
+    {
+      key: 'audience',
+      icon: 'users',
+      title: 'Audience',
+      desc: 'Creștere zilnică followers, demografie (vârstă × gen), top țări și orașe, plus comparația vs. perioada precedentă.',
+      includes: ['Follower Growth Summary', 'Daily Follower Growth', 'Demographics: Age × Gender', 'Top Countries', 'Top Cities'],
+      rpc: 'getAudienceReportCsv'
+    },
+    {
+      key: 'competitors',
+      icon: 'chart',
+      title: 'Competitors',
+      desc: 'Snapshot-urile bisăptămânale ale concurenței, plus rankings (audience size, cadență, growth velocity).',
+      includes: ['Snapshots (toate datele)', 'Ranking: Audience', 'Ranking: Cadence', 'Ranking: Growth'],
+      rpc: 'getCompetitorsReportCsv'
+    },
+    {
+      key: 'ads',
+      icon: 'meta',
+      title: 'Meta Ads',
+      desc: 'Raport complet Marketing API: KPIs, ROAS Meta + Blended, per ad account, top campanii, analiză cu verdict, format breakdown, ad fatigue, top creative, budget pacing.',
+      includes: ['Summary KPIs (incl. ROAS / Blended)', 'Per Ad Account (cu mode)', 'Top Campaigns', 'Campaign Analysis + verdict', 'Format Breakdown', 'Ad Fatigue', 'Top Creatives', 'Budget Pacing', 'Heuristic Recommendations'],
+      rpc: 'getAdsReportCsv'
+    },
+    {
+      key: 'listening',
+      icon: 'comment',
+      title: 'Listening (comentarii)',
+      desc: 'Comentariile live de pe pagina clientului din Meta Graph API: totale, distribuție sentiment, top comentatori și fluxul complet al comentariilor recente.',
+      includes: ['Summary (total / unique commenters / avg)', 'Sentiment Distribution', 'Top Commenters', 'Recent Comments (cu sentiment + permalink)'],
+      rpc: 'getListeningReportCsv'
+    },
+    {
+      key: 'goals',
+      icon: 'target',
+      title: 'Goals & Pacing',
+      desc: 'Toate obiectivele clientului pentru luna selectată: target, actual, % atins, % pace așteptat, verdict și zile rămase.',
+      includes: ['Summary (verdict counts)', 'Goals (full table cu pacing)'],
+      rpc: 'getGoalsReportCsv',
+      noPlatform: true
+    },
+    {
+      key: 'full',
+      icon: 'sparkles',
+      title: 'Full Snapshot (tot)',
+      desc: 'Toate modulele de mai sus stitched într-un singur CSV, fiecare cu propria secțiune marcată. Util pentru arhive lunare sau livrare către client.',
+      includes: ['Content + Audience + Competitors + Meta Ads + Listening + Goals'],
+      rpc: 'getFullReportCsv',
+      highlight: true
+    }
+  ];
+
+  function _cardHtml(c){
+    var disabled = !hasClient;
+    var includes = c.includes.map(function(i){ return '<li>'+_esc(i)+'</li>'; }).join('');
+    var hi = c.highlight ? ' rep-card-highlight' : '';
+    return '<div class="rep-card'+hi+'" data-rep="'+_esc(c.key)+'">'+
+      '<div class="rep-card-head">'+
+        '<div class="rep-card-ico">'+_icon(c.icon, 18)+'</div>'+
+        '<div class="rep-card-title">'+_esc(c.title)+'</div>'+
+      '</div>'+
+      '<div class="rep-card-sub">'+_esc(c.desc)+'</div>'+
+      '<details class="rep-card-includes"><summary>Ce conține</summary><ul>'+includes+'</ul></details>'+
+      '<button class="rep-card-btn" type="button" data-rep-btn="'+_esc(c.key)+'" data-rpc="'+_esc(c.rpc)+'"'+(c.noPlatform?' data-no-platform="1"':'')+(disabled?' disabled':'')+'>'+
+        _icon('external',13)+'<span>Descarcă CSV</span>'+
+      '</button>'+
+    '</div>';
+  }
+
+  var header =
+    '<div class="rep-header">'+
+      '<div class="rep-header-title">'+_icon('file',18)+'<span>Rapoarte</span></div>'+
+      '<div class="rep-header-meta">'+
+        '<span class="rep-header-pill">Client: <strong>'+_esc(clientName || '(neselectat)')+'</strong></span>'+
+        '<span class="rep-header-pill">Perioada: <strong id="repPeriodLabel">'+_esc(_repPeriodLabel())+'</strong></span>'+
       '</div>'+
     '</div>';
-  var csvBtn=document.getElementById('repBtnCsvTop10');
-  if(csvBtn) csvBtn.addEventListener('click',downloadCSV);
+  var note = !hasClient
+    ? '<div class="empty" style="padding:14px;margin-top:6px">Selectează un client din landing-page-ul de clienți pentru a activa export-urile.</div>'
+    : '<div class="rep-note">Fiecare raport este scopat la clientul activ și perioada selectată în filtru. Click pe „Ce conține" pentru a vedea secțiunile incluse. Export-urile rulează doar la click - nu generează cost AI sau apeluri Meta în plus față de cele deja făcute de modulele active.</div>';
+
+  document.getElementById('mainContent').innerHTML =
+    '<div class="rep-wrap">'+
+      header +
+      note +
+      '<div class="rep-grid">'+ REPORT_CARDS.map(_cardHtml).join('') +'</div>'+
+    '</div>';
+
+  // Wire all download buttons.
+  document.querySelectorAll('[data-rep-btn]').forEach(function(btn){
+    btn.addEventListener('click', function(){ _downloadReport(btn); });
+  });
 }
 
-function downloadCSV(){
-  if(!CURRENT_DATA||!CURRENT_DATA.top10)return;
-  _audit('UI_CSV_DOWNLOAD', 'top10·rows=' + CURRENT_DATA.top10.length);
-  var rows=[["Rank","Pagina","Data","Country","Reach","Views","Link Clicks","Engagement Rate %","Link"]];
-  CURRENT_DATA.top10.forEach(function(p,i){rows.push([i+1,p.pagina,p.data,p.country,p.reach,p.views,p.linkClicks,p.engagementRate.toFixed(2),p.link]);});
-  function esc(v){var s=v==null?'':String(v);return /[",\n\r]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;}
-  var csv='﻿'+rows.map(function(r){return r.map(esc).join(',');}).join('\r\n');
-  var blob=new Blob([csv],{type:'text/csv;charset=utf-8;'});
-  var url=URL.createObjectURL(blob);
-  var link=document.createElement('a');
-  link.href=url;link.download='dashboard_top10_posts.csv';
-  document.body.appendChild(link);link.click();document.body.removeChild(link);
-  setTimeout(function(){URL.revokeObjectURL(url);},1000);
+function _repPeriodLabel(){
+  try {
+    var f = (typeof getFilters === 'function') ? getFilters() : {};
+    if(f && f.dateStart && f.dateEnd) return f.dateStart + ' → ' + f.dateEnd;
+    return 'ultimele 30 de zile';
+  } catch(_){ return 'ultimele 30 de zile'; }
+}
+
+function _downloadReport(btn){
+  if(btn._busy) return;
+  if(!ACTIVE_CLIENT){ alert('Selectează un client mai întâi.'); return; }
+  btn._busy = true;
+  var original = btn.innerHTML;
+  btn.disabled = true;
+  btn.innerHTML = _icon('external',13)+'<span>Pregătesc...</span>';
+  btn.classList.add('ai-trigger-loading');
+  var rpc = btn.getAttribute('data-rpc');
+  var noPlat = btn.getAttribute('data-no-platform') === '1';
+  var f = (typeof getFilters === 'function') ? getFilters() : {};
+  var runner = google.script.run
+    .withSuccessHandler(function(res){
+      btn._busy = false;
+      btn.disabled = false;
+      btn.classList.remove('ai-trigger-loading');
+      btn.innerHTML = original;
+      if(res && res.ok && res.csv){
+        _saveCsvFile(res.filename || 'report.csv', res.csv);
+      } else {
+        alert('Nu am putut genera raportul.\n' + ((res && res.reason) || 'unknown'));
+      }
+    })
+    .withFailureHandler(function(err){
+      btn._busy = false;
+      btn.disabled = false;
+      btn.classList.remove('ai-trigger-loading');
+      btn.innerHTML = original;
+      alert('Eroare: ' + ((err && err.message) || err));
+    });
+  // Dispatch dynamically based on the RPC name. All endpoints take
+  // (token, clientId, [platform,] filters); goals omits platform.
+  if(noPlat){
+    runner[rpc](_token(), ACTIVE_CLIENT, f);
+  } else {
+    runner[rpc](_token(), ACTIVE_CLIENT, ACTIVE_PLATFORM, f);
+  }
+}
+
+function _saveCsvFile(filename, csv){
+  var blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  var url = URL.createObjectURL(blob);
+  var link = document.createElement('a');
+  link.href = url; link.download = filename;
+  document.body.appendChild(link); link.click(); document.body.removeChild(link);
+  setTimeout(function(){ URL.revokeObjectURL(url); }, 1500);
 }
 
 /* ── LINE CHART ── */
