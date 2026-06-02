@@ -4697,12 +4697,27 @@ function _paintAdsBody(res){
   }
   function pct(v){ return (Number(v)||0).toFixed(2)+'%'; }
 
-  // Per-account chips so the operator sees which Ad Accounts contributed.
-  // Accounts on the enrichment-fallback path (no Pixel / no video data
-  // available, or Meta rejected the extra fields) get a "core only" tag
-  // so the operator can see why the ROAS / video cards may be empty.
+  // Per-account chips with per-tier enrichment state:
+  //   FULL    -> green, full purchase / video / window data
+  //   PARTIAL -> blue, purchase + video data but no per-window split
+  //              (Meta rejected the attribution_windows param only)
+  //   CORE    -> amber, just spend / impressions / clicks (no enrichment
+  //              path worked - likely scope or field-permission issue)
   var perAccount = res.perAccount || [];
-  var anyFallback = perAccount.some(function(a){ return a.totals && a.totals.enrichmentFallback; });
+  function _enrichMode(a){
+    if(!a.totals) return null;
+    if(a.totals.enrichmentMode) return a.totals.enrichmentMode;
+    return a.totals.enrichmentFallback ? 'baseline' : 'full';
+  }
+  var anyBaseline = perAccount.some(function(a){ return _enrichMode(a) === 'baseline'; });
+  var anyPartial  = perAccount.some(function(a){ return _enrichMode(a) === 'partial'; });
+  // Collect the first Meta error body across affected accounts so the
+  // warning banner can show what Meta actually rejected.
+  var firstMetaError = '';
+  perAccount.forEach(function(a){
+    if(!firstMetaError && a.totals && a.totals.enrichmentError) firstMetaError = a.totals.enrichmentError;
+  });
+
   var accountsHtml = '';
   if(perAccount.length){
     accountsHtml = '<div class="ads-accounts" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:4px">'+
@@ -4711,23 +4726,40 @@ function _paintAdsBody(res){
           return '<span class="ads-acct-chip err" style="font-size:11px;padding:4px 10px;border-radius:8px;background:rgba(239,68,68,0.10);border:1px solid rgba(239,68,68,0.25);color:#fca5a5">'+_esc(a.accountId)+' · '+_esc(a.error)+'</span>';
         }
         var spend = (a.totals && a.totals.spend) || 0;
-        var fbTag = (a.totals && a.totals.enrichmentFallback)
-          ? '<span style="margin-left:6px;font-size:9px;font-weight:700;padding:2px 6px;border-radius:6px;background:rgba(251,191,36,0.10);border:1px solid rgba(251,191,36,0.30);color:#fbbf24">CORE</span>'
-          : '';
+        var mode  = _enrichMode(a);
+        var modeTag = '';
+        if(mode === 'partial'){
+          modeTag = '<span style="margin-left:6px;font-size:9px;font-weight:700;padding:2px 6px;border-radius:6px;background:rgba(96,165,250,0.10);border:1px solid rgba(96,165,250,0.30);color:#93c5fd" title="ROAS + video + funnel disponibile; toggle attribution dezactivat">PARTIAL</span>';
+        } else if(mode === 'baseline'){
+          modeTag = '<span style="margin-left:6px;font-size:9px;font-weight:700;padding:2px 6px;border-radius:6px;background:rgba(251,191,36,0.10);border:1px solid rgba(251,191,36,0.30);color:#fbbf24" title="Doar spend / impresii / clicks">CORE</span>';
+        }
         return '<span class="ads-acct-chip" style="font-size:11px;padding:4px 10px;border-radius:8px;background:var(--light);border:1px solid var(--border);color:var(--sub)">'+
-          _esc(a.accountId)+' · '+_esc(a.currency||'?')+' · '+money(spend, a.currency)+fbTag+
+          _esc(a.accountId)+' · '+_esc(a.currency||'?')+' · '+money(spend, a.currency)+modeTag+
         '</span>';
       }).join('')+
     '</div>';
   }
-  // Soft banner: at least one account couldn't return the enriched
-  // (purchase / video / action) fields. Surface why so the operator
-  // doesn't think the ROAS card is silently broken.
+
+  // Banners. Order: baseline first (more severe), then partial (info).
+  // Both show the first captured Meta error body when available so the
+  // operator can see exactly what Meta rejected and stop guessing.
   var fallbackWarn = '';
-  if(anyFallback){
-    fallbackWarn = '<div class="aud-quality-note quality-flat" style="margin-top:6px">'+
+  if(anyBaseline){
+    fallbackWarn += '<div class="aud-quality-note quality-down" style="margin-top:6px">'+
+      '<span class="aud-quality-ico">⚠️</span>'+
+      '<span>Cel puțin un Ad Account returnează doar metricile de bază (spend / impresii / clicks). ROAS / video / funnel-leak nu sunt disponibile pentru aceste conturi. '+
+      'Verifică în Business Settings că System User-ul are <strong>scope-ul <code>ads_read</code></strong> (nu doar <code>read_insights</code>) pe contul afectat, și că Pixel-ul este legat de cont dacă vrei ROAS.'+
+      (firstMetaError ? '<br><br><small style="opacity:.85">Răspuns Meta: <code>'+_esc(firstMetaError)+'</code></small>' : '')+
+      '</span>'+
+    '</div>';
+  }
+  if(anyPartial && !anyBaseline){
+    fallbackWarn += '<div class="aud-quality-note quality-flat" style="margin-top:6px">'+
       '<span class="aud-quality-ico">◆</span>'+
-      '<span>Cel puțin un Ad Account returnează doar metricile de bază (spend / impresii / clicks). ROAS / video / funnel-leak nu sunt disponibile pentru aceste conturi - probabil lipsește permisiunea <code>read_insights</code> avansată sau Pixel-ul nu e legat. Verifică în Meta Business Settings.</span>'+
+      '<span><strong>Mod partial:</strong> ROAS / video / funnel-leak sunt disponibile, dar Meta a respins parametrul <code>action_attribution_windows</code> - toggle-ul de atribuire (1d click / 7d click / etc.) este dezactivat. '+
+      'Cel mai probabil <strong>Unified Attribution Setting</strong> este blocat la nivelul Business Manager-ului. Schimbă din Business Settings → Brand Safety → Attribution dacă vrei să activezi toggle-ul.'+
+      (firstMetaError ? '<br><br><small style="opacity:.85">Răspuns Meta: <code>'+_esc(firstMetaError)+'</code></small>' : '')+
+      '</span>'+
     '</div>';
   }
 

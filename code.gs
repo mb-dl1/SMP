@@ -427,33 +427,59 @@ function _fetchAdAccountInsights_(actId, timeRange, token) {
     return { code: r.getResponseCode(), body: r.getContentText() };
   }
 
-  // First attempt: enriched + attribution windows.
-  let attemptedEnriched = false, attemptedFallback = false;
-  let url1 = 'https://graph.facebook.com/' + v + '/' + actId +
-             '/insights?fields=' + enrichedFields +
-             '&time_range=' + timeRange + '&level=account' + attr + auth;
-  let r1 = _try_(url1);
-  attemptedEnriched = true;
-  let usedFallback = false;
+  // 3-tier fetch strategy. The previous design was 2-tier (enriched
+  // OR baseline) but it threw away purchase / video data whenever the
+  // attribution-windows param was the only thing being rejected - which
+  // is the dominant cause in practice (locked unified-attribution at
+  // the BM level returns 400 specifically on that param).
+  //   Tier 1: enriched fields + action_attribution_windows
+  //   Tier 2: enriched fields WITHOUT attribution windows (still gets
+  //           purchase data + video + funnel; just no per-window split)
+  //   Tier 3: baseline fields only (last resort)
+  // enrichmentMode rides out to the response so the UI can be precise
+  // about what's actually available per account.
+  const url1 = 'https://graph.facebook.com/' + v + '/' + actId +
+               '/insights?fields=' + enrichedFields +
+               '&time_range=' + timeRange + '&level=account' + attr + auth;
   let acctBody = null;
+  let enrichmentMode = 'full';        // 'full' | 'partial' | 'baseline'
+  let lastError = '';                 // first non-200 body for diagnostics
+
+  const r1 = _try_(url1);
   if (r1.code === 200) {
     acctBody = r1.body;
   } else {
-    Logger.log('  ads totals ' + actId + ' enriched HTTP ' + r1.code + ': ' + (r1.body || '').substring(0, 400));
-    // Fall back to the baseline set - no purchase/video data, but core KPIs still arrive.
+    lastError = (r1.body || '').substring(0, 280);
+    Logger.log('  ads totals ' + actId + ' tier-1 HTTP ' + r1.code + ': ' + lastError);
+    // Tier 2: same fields, drop the attribution-windows param. Catches
+    // accounts whose BM-level unified attribution rejects per-window
+    // breakdown but accepts the underlying purchase / video fields.
     const url2 = 'https://graph.facebook.com/' + v + '/' + actId +
-                 '/insights?fields=' + baselineFields +
+                 '/insights?fields=' + enrichedFields +
                  '&time_range=' + timeRange + '&level=account' + auth;
     const r2 = _try_(url2);
-    attemptedFallback = true;
     if (r2.code === 200) {
       acctBody = r2.body;
-      usedFallback = true;
+      enrichmentMode = 'partial';
+      Logger.log('  ads totals ' + actId + ' tier-2 OK (no attribution windows)');
     } else {
-      Logger.log('  ads totals ' + actId + ' baseline HTTP ' + r2.code + ': ' + (r2.body || '').substring(0, 400));
-      return { ok: false, reason: 'api-error' };
+      Logger.log('  ads totals ' + actId + ' tier-2 HTTP ' + r2.code + ': ' + (r2.body || '').substring(0, 280));
+      // Tier 3: drop the enriched fields entirely. Only core KPIs.
+      const url3 = 'https://graph.facebook.com/' + v + '/' + actId +
+                   '/insights?fields=' + baselineFields +
+                   '&time_range=' + timeRange + '&level=account' + auth;
+      const r3 = _try_(url3);
+      if (r3.code === 200) {
+        acctBody = r3.body;
+        enrichmentMode = 'baseline';
+      } else {
+        Logger.log('  ads totals ' + actId + ' tier-3 HTTP ' + r3.code + ': ' + (r3.body || '').substring(0, 280));
+        return { ok: false, reason: 'api-error', error: lastError };
+      }
     }
   }
+  // Back-compat boolean: usedFallback === enrichmentMode is 'baseline'.
+  const usedFallback = (enrichmentMode === 'baseline');
   const acct = ((JSON.parse(acctBody).data) || [])[0] || {};
 
   // Derived metrics from the action arrays - all default to 0 when the
@@ -488,6 +514,8 @@ function _fetchAdAccountInsights_(actId, timeRange, token) {
     // account had to fall back. Doesn't affect the per-account totals
     // themselves - they're correct, just a smaller subset.
     enrichmentFallback: usedFallback,
+    enrichmentMode:     enrichmentMode,   // 'full' | 'partial' | 'baseline'
+    enrichmentError:    lastError,        // first non-200 Meta error body
     // Purchase / ROAS
     purchases:    purchases,
     purchaseValue:purchaseValue,
@@ -508,11 +536,12 @@ function _fetchAdAccountInsights_(actId, timeRange, token) {
   };
 
   // Per-window purchase / ROAS so the attribution toggle is fed without
-  // a second API call. Each window carries its own purchases / value /
-  // ROAS - the frontend swaps the visible numbers when the toggle moves.
-  // Skipped on the fallback path (those fields aren't present).
+  // a second API call. Only available when tier-1 (enriched + attribution
+  // windows) succeeded - tier-2 has the purchase data but no per-window
+  // split, tier-3 has nothing. UI gates the toggle on this object's
+  // presence.
   const attribution = {};
-  if (!usedFallback) {
+  if (enrichmentMode === 'full') {
     ADS_ATTRIBUTION_WINDOWS.forEach(function (w) {
       const p   = _purchaseCount_(acct.actions, w);
       const pv  = _purchaseValue_(acct.action_values, w);
@@ -1235,7 +1264,7 @@ function getAdsData_(client, platform, filters) {
     // Cache key carries a schema version so deploys that change the
     // response shape (or the upstream request) don't serve stale rows
     // from before the change. Bump on every backend schema change.
-    const ck = 'ads_v8_' + (client.id || 'x') + '_' + since + '_' + until + '_' + ids.join(',');
+    const ck = 'ads_v9_' + (client.id || 'x') + '_' + since + '_' + until + '_' + ids.join(',');
     const cached = cache.get(ck);
     if (cached) {
       try {
