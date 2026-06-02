@@ -165,11 +165,11 @@ Monthly targets per client per metric with live pacing:
 - **In-card month picker** (`<input type="month">`) to navigate months.
 - **Add / edit / delete** via in-dashboard modal (root-only). One goal per metric per month.
 - **Goal cards** with:
- - Metric icon in a tinted square + verdict-coloured left border.
- - Actual / Target.
- - Progress bar with an absolute marker at the expected linear-pace position.
- - Verdict pill (`Atins` / `Peste pace` / `Pe pace` / `Sub pace` / `În pericol` / `Ratat`).
- - Days remaining.
+  - Metric icon in a tinted square + verdict-coloured left border.
+  - Actual / Target.
+  - Progress bar with an absolute marker at the expected linear-pace position.
+  - Verdict pill (`Atins` / `Peste pace` / `Pe pace` / `Sub pace` / `În pericol` / `Ratat`).
+  - Days remaining.
 - **"Strategie cu Claude"** button - opt-in. Generates per-goal recovery plays with priority, headline, action plan, single-sentence leverage. Cached 1h.
 
 Available metrics: `reach`, `followers_delta`, `engagement_rate`, `posts_count`, `ads_roas`, `ads_spend`, `ads_purchases`, `blended_roas`, `comments`, `positive_sentiment`. Sources are pulled lazily - a month with only content goals never hits the Marketing API.
@@ -242,19 +242,25 @@ One spreadsheet (its ID in the `MAIN_SHEET_ID` Script Property) holds every clie
 
 **Content** is exported once at the Business-portfolio level into two shared tabs:
 
-```<portfolio>-db-fb
+```
+<portfolio>-db-fb
 <portfolio>-db-ig
-```The dashboard reads the shared tab and filters rows by the active client's ` fbPageId `/ ` igBusinessId `. There are no per-client content tabs.
+```
+
+The dashboard reads the shared tab and filters rows by the active client's `fbPageId` / `igBusinessId`. There are no per-client content tabs.
 
 **Per-client** data still uses one tab per client / platform / type:
 
-```<slug>-<platform>-<type>
-```- `<slug>`: from the client's ` CLIENTS `entry.
+```
+<slug>-<platform>-<type>
+```
+
+- `<slug>`: from the client's `CLIENTS` entry.
 - `<platform>`: `fb` or `ig`.
 - `<type>`:
- - `fl`: follower daily growth (auto-synced from the API, or pasted).
- - `audience`: Meta Audience-demographics export.
- - `competitors`: biweekly competitor snapshots.
+  - `fl`: follower daily growth (auto-synced from the API, or pasted).
+  - `audience`: Meta Audience-demographics export.
+  - `competitors`: biweekly competitor snapshots.
 
 Shared tabs: `_audit-log`, `_bug-reports`.
 
@@ -296,14 +302,14 @@ Negative caches (5 min) on API errors so a transient Meta failure doesn't spam-r
 - Login = username + password. Success mints a **30-day session token** (UUID) stored in Script Properties.
 - **Rate limiting**: 5 failed attempts per username per 10-minute window.
 - Roles:
- - `root`- full access to all clients (`clientIds: ["*"]`), can add/edit/delete goals.
- - `tester`- scoped access (`clientIds: ["<client-id>", ...]`). Sees only listed clients. Read-only on goals.
-- Backend gates every endpoint with `requireClientAccess_(token, clientId)`- even if a tester edits a payload to target another client, the backend refuses.
+  - `root` - full access to all clients (`clientIds: ["*"]`), can add/edit/delete goals.
+  - `tester` - scoped access (`clientIds: ["<client-id>", ...]`). Sees only listed clients. Read-only on goals.
+- Backend gates every endpoint with `requireClientAccess_(token, clientId)` - even if a tester edits a payload to target another client, the backend refuses.
 - Sessions are garbage-collected by `gcSessions()` (wire to a daily time-driven trigger).
 
-To **rotate a password** or** mint a new user**, use the editor helpers:
-- `createOrUpdateUser()`- mints a root user. Edit `USERNAME` / `PASSWORD` constants in the function, run it, paste the printed JSON array into `USERS`.
-- `createTesterUser()`- mints a client-scoped tester. Edit `USERNAME` / `PASSWORD` / `CLIENT_ID` constants, run it, paste. The helper merges with existing users on username match - your other accounts stay intact.
+To **rotate a password** or **mint a new user**, use the editor helpers:
+- `createOrUpdateUser()` - mints a root user. Edit `USERNAME` / `PASSWORD` constants in the function, run it, paste the printed JSON array into `USERS`.
+- `createTesterUser()` - mints a client-scoped tester. Edit `USERNAME` / `PASSWORD` / `CLIENT_ID` constants, run it, paste. The helper merges with existing users on username match - your other accounts stay intact.
 
 ---
 
@@ -363,19 +369,22 @@ JSON array of client configs:
 
 ```json
 [
- {
- "id": "avaten",
- "name": "Avaten",
- "slug": "avaten",
- "platform": "fb",
- "pageId": "483994054806445",
- "fbPageId": "483994054806445",
- "igBusinessId": "17841472163657278",
- "adAccountIds": ["act_1234567890"],
- "whatsapp": "https://wa.me/...",
- "linkedin": "https://www.linkedin.com/..."}
+  {
+    "id": "avaten",
+    "name": "Avaten",
+    "slug": "avaten",
+    "platform": "fb",
+    "pageId": "483994054806445",
+    "fbPageId": "483994054806445",
+    "igBusinessId": "17841472163657278",
+    "adAccountIds": ["act_1234567890"],
+    "whatsapp": "https://wa.me/...",
+    "linkedin": "https://www.linkedin.com/..."
+  }
 ]
-```- ` id `: stable internal identifier (used in URLs, audit logs, GOALS / REVENUE_BY_CLIENT keys).
+```
+
+- `id`: stable internal identifier (used in URLs, audit logs, GOALS / REVENUE_BY_CLIENT keys).
 - `name`: display name in the picker.
 - `slug`: drives tab names (`<slug>-fb-fl` etc).
 - `platform`: default platform when the client is first selected.
@@ -388,41 +397,46 @@ JSON array of client configs:
 
 ```json
 [
- {
- "username": "admin",
- "salt": "<random hex 16 bytes>",
- "hash": "<iterated SHA-256>",
- "role": "root",
- "clientIds": ["*"]
- },
- {
- "username": "ttm-tester",
- "salt": "...",
- "hash": "...",
- "role": "tester",
- "clientIds": ["ttm"]
- }
+  {
+    "username": "admin",
+    "salt": "<random hex 16 bytes>",
+    "hash": "<iterated SHA-256>",
+    "role": "root",
+    "clientIds": ["*"]
+  },
+  {
+    "username": "ttm-tester",
+    "salt": "...",
+    "hash": "...",
+    "role": "tester",
+    "clientIds": ["ttm"]
+  }
 ]
-```- ` clientIds: ["*"]`= unrestricted.
-- `clientIds: ["a", "b"]`= scoped to those clients only.
+```
+
+- `clientIds: ["*"]` = unrestricted.
+- `clientIds: ["a", "b"]` = scoped to those clients only.
 
 ### GOALS schema
 
 ```json
 {
- "avaten": {
- "2026-05": [
- {
- "id": "<uuid>",
- "metric": "ads_roas",
- "target": 2.5,
- "label": "ROAS Meta",
- "createdAt": "2026-05-01T08:32:14.123Z",
- "createdBy": "admin"}
- ]
- }
+  "avaten": {
+    "2026-05": [
+      {
+        "id": "<uuid>",
+        "metric": "ads_roas",
+        "target": 2.5,
+        "label": "ROAS Meta",
+        "createdAt": "2026-05-01T08:32:14.123Z",
+        "createdBy": "admin"
+      }
+    ]
+  }
 }
-```Managed in-dashboard via the Goals tab. Direct JSON editing is supported but not necessary.
+```
+
+Managed in-dashboard via the Goals tab. Direct JSON editing is supported but not necessary.
 
 ### REVENUE_BY_CLIENT schema
 
@@ -430,10 +444,12 @@ For Blended ROAS:
 
 ```json
 {
- "avaten": { "2026-04": 50000, "2026-05": 62000 },
- "noir": { "2026-04": 8000, "2026-05": 9200 }
+  "avaten": { "2026-04": 50000, "2026-05": 62000 },
+  "noir":   { "2026-04": 8000,  "2026-05": 9200 }
 }
-```Partial-month periods are pro-rated (revenue × days-overlapping-month / days-in-month).
+```
+
+Partial-month periods are pro-rated (revenue × days-overlapping-month / days-in-month).
 
 ---
 
@@ -479,17 +495,23 @@ For each client, assign their **Pages** and** Ad Accounts** to the System User:
 **Business Settings → Users → System Users → [user] → Generate New Token**:
 
 - App: your Meta App
-- Expiration:**Never**
+- Expiration: **Never**
 - Scopes (tick all):
- - `pages_show_list`- `pages_read_engagement`- `pages_read_user_content`*(required for Listening)*
- - `read_insights`- `ads_read`- `instagram_basic`- `instagram_manage_insights`- `business_management` (optional, useful for asset discovery)
+  - `pages_show_list`
+  - `pages_read_engagement`
+  - `pages_read_user_content` *(required for Listening)*
+  - `read_insights`
+  - `ads_read`
+  - `instagram_basic`
+  - `instagram_manage_insights`
+  - `business_management` (optional, useful for asset discovery)
 
 Copy the token → paste into **Script Properties → META_SYSTEM_TOKEN**.
 
 ### 5. Verify
 
-- `testMetaConnection('<clientId>')`- confirms live follower counts work
-- `listAdAccounts()`- confirms ad-account visibility for the Ads module
+- `testMetaConnection('<clientId>')` - confirms live follower counts work
+- `listAdAccounts()` - confirms ad-account visibility for the Ads module
 - Open Listening in the dashboard - confirms `pages_read_user_content` is active
 
 ### Common errors
