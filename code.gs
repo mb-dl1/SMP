@@ -2486,6 +2486,171 @@ function getGoalsAiStrategy(token, clientId, filters) {
   }
 }
 
+// ── Ad search across the client's ad accounts ────────────
+// Searches name + status across every ad account the client owns, via
+// Meta's filtering=[{field:'name',operator:'CONTAIN',value:q}] on the
+// /{act_id}/ads endpoint. Supports an `status` filter:
+//   active           - effective_status ACTIVE only
+//   active_paused    - ACTIVE + PAUSED (default - currently-live work)
+//   paused           - PAUSED only
+//   archived         - ARCHIVED + DELETED (past ads)
+//   all              - no filter (everything Meta will return)
+//
+// Returns matched ads with 30-day insights (spend / CTR / etc.) so the
+// frontend can rank by recency or performance without a second round-trip.
+// Cached 15 min per (client × query × status) - long enough to support
+// rapid typing-with-debounce, short enough that a newly-launched ad
+// shows up on the next reload.
+function searchAdsForClient(token, clientId, query, opts) {
+  const v = requireClientAccess_(token, clientId);
+  const client = findClient_(clientId);
+  if (!client) throw new Error('Client necunoscut: ' + clientId);
+
+  let ids = (client.adAccountIds || []).slice();
+  if (!ids.length && client.adAccountId) ids = [client.adAccountId];
+  ids = ids.map(_normalizeAdAccountId_).filter(Boolean);
+  if (!ids.length) return { ok: false, reason: 'no-ad-account' };
+
+  const metaToken = props_().getProperty(PROP.metaSystemToken);
+  if (!metaToken) return { ok: false, reason: 'no-token' };
+
+  const q      = String((query || '')).trim();
+  const status = String((opts && opts.status) || 'active_paused').toLowerCase();
+  const limit  = Math.min(Math.max(Number(opts && opts.limit) || 30, 5), 100);
+
+  const cache = CacheService.getScriptCache();
+  const ck = 'ads_search_v1_' + clientId + '_' + status + '_' + q.toLowerCase() + '_' + ids.join(',');
+  const cached = cache.get(ck);
+  if (cached) {
+    try { return JSON.parse(cached); } catch (_) { /* refetch */ }
+  }
+
+  // effective_status filter
+  let statusFilter = null;
+  switch (status) {
+    case 'active':        statusFilter = ['ACTIVE']; break;
+    case 'paused':        statusFilter = ['PAUSED']; break;
+    case 'archived':      statusFilter = ['ARCHIVED', 'DELETED']; break;
+    case 'all':           statusFilter = null; break;
+    case 'active_paused':
+    default:              statusFilter = ['ACTIVE', 'PAUSED']; break;
+  }
+
+  const apiV = metaApiVersion_();
+  const auth = '&access_token=' + encodeURIComponent(metaToken);
+  const results = [];
+  const errors  = [];
+
+  ids.forEach(function (actId) {
+    let url = 'https://graph.facebook.com/' + apiV + '/' + actId + '/ads' +
+              '?fields=' + encodeURIComponent('id,name,status,effective_status,created_time,updated_time,campaign{id,name},creative{thumbnail_url,image_url,video_id}') +
+              '&limit=' + limit + auth;
+    if (statusFilter) {
+      url += '&effective_status=' + encodeURIComponent(JSON.stringify(statusFilter));
+    }
+    if (q) {
+      const filtering = [{ field: 'name', operator: 'CONTAIN', value: q }];
+      url += '&filtering=' + encodeURIComponent(JSON.stringify(filtering));
+    }
+    try {
+      const resp = fetchWithRetry_(url, { muteHttpExceptions: true });
+      if (resp && resp.getResponseCode() === 200) {
+        const list = JSON.parse(resp.getContentText()).data || [];
+        list.forEach(function (ad) {
+          results.push({
+            id:               String(ad.id || ''),
+            accountId:        actId,
+            name:             String(ad.name || '(unnamed)'),
+            status:           String(ad.status || ''),
+            effectiveStatus:  String(ad.effective_status || ''),
+            createdTime:      String(ad.created_time || ''),
+            updatedTime:      String(ad.updated_time || ''),
+            campaignName:     (ad.campaign && ad.campaign.name) ? String(ad.campaign.name) : '',
+            campaignId:       (ad.campaign && ad.campaign.id)   ? String(ad.campaign.id)   : '',
+            thumbnail:        (ad.creative && (ad.creative.thumbnail_url || ad.creative.image_url)) || '',
+            videoId:          (ad.creative && ad.creative.video_id) || '',
+            // Deep-link straight to this ad in Meta Ads Manager.
+            managerUrl:       'https://www.facebook.com/ads/manager/manage/ads?act=' +
+                              actId.replace(/^act_/i, '') + '&selected_ad_ids=' + ad.id,
+            // Filled below by the insights pass.
+            spend30d: 0, impressions30d: 0, ctr30d: 0, cpm30d: 0, clicks30d: 0, frequency30d: 0
+          });
+        });
+      } else if (resp) {
+        const body = resp.getContentText() || '';
+        Logger.log('searchAds ' + actId + ' HTTP ' + resp.getResponseCode() + ': ' + body.substring(0, 300));
+        errors.push({ accountId: actId, code: resp.getResponseCode(), body: body.substring(0, 200) });
+      }
+    } catch (e) {
+      Logger.log('searchAds ' + actId + ' threw: ' + e.message);
+      errors.push({ accountId: actId, code: 0, body: e.message });
+    }
+  });
+
+  // Sort by created_time DESC so newest matches surface first.
+  results.sort(function (a, b) { return new Date(b.createdTime) - new Date(a.createdTime); });
+
+  // Enrich top 30 matches with last-30-days insights (single batch call
+  // per chunk of 25 ids to respect Apps Script's URL length cap).
+  if (results.length) {
+    const tz = Session.getScriptTimeZone();
+    const now = new Date();
+    const since = Utilities.formatDate(new Date(now.getTime() - 29 * 86400000), tz, 'yyyy-MM-dd');
+    const until = Utilities.formatDate(now, tz, 'yyyy-MM-dd');
+    const tr    = JSON.stringify({ since: since, until: until });
+    const topIds = results.slice(0, 30).map(function (r) { return r.id; });
+    const CHUNK = 25;
+    for (let i = 0; i < topIds.length; i += CHUNK) {
+      const chunk = topIds.slice(i, i + CHUNK);
+      const urlIns = 'https://graph.facebook.com/' + apiV + '/?ids=' + encodeURIComponent(chunk.join(',')) +
+                     '&fields=' + encodeURIComponent('insights.time_range(' + tr + '){spend,impressions,ctr,cpm,clicks,frequency}') + auth;
+      try {
+        const ir = fetchWithRetry_(urlIns, { muteHttpExceptions: true });
+        if (ir && ir.getResponseCode() === 200) {
+          const byId = JSON.parse(ir.getContentText()) || {};
+          results.forEach(function (r) {
+            const entry = byId[r.id];
+            if (entry && entry.insights && entry.insights.data && entry.insights.data.length) {
+              const ins = entry.insights.data[0];
+              r.spend30d        = Number(ins.spend)       || 0;
+              r.impressions30d  = Number(ins.impressions) || 0;
+              r.ctr30d          = Number(ins.ctr)         || 0;
+              r.cpm30d          = Number(ins.cpm)         || 0;
+              r.clicks30d       = Number(ins.clicks)      || 0;
+              r.frequency30d    = Number(ins.frequency)   || 0;
+            }
+          });
+        }
+      } catch (e) {
+        Logger.log('searchAds insights chunk threw: ' + e.message);
+      }
+    }
+  }
+
+  const out = {
+    ok:              true,
+    query:           q,
+    status:          status,
+    accountsSearched: ids.length,
+    results:         results,
+    errors:          errors,
+    totalFound:      results.length,
+    period:          { since: 'last 30 days' }
+  };
+  try { cache.put(ck, JSON.stringify(out), 900); } catch (_) { /* skip on size cap */ }
+
+  writeAuditLog({
+    session:  sessionFingerprint_(token),
+    username: v.username,
+    role:     v.role,
+    action:   'ADS_SEARCH',
+    client:   clientId,
+    details:  'q="' + q + '" status=' + status + ' found=' + results.length,
+    status:   'OK'
+  });
+  return out;
+}
+
 // Editor helper: verify the Marketing API is reachable for a client.
 // Edit CLIENT_ID and click Run.
 function testAds() {
